@@ -249,10 +249,10 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       }
       const orderNumber = 'YS-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
       const order = await client.query(
-        `INSERT INTO orders(order_number,customer_id,address_id,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,discount_toman,total_toman,customer_note,shipping_quote_status)
-         VALUES($1,$2,$3,'pending_review',$4,'unpaid',$5,0,0,$5,$6,'awaiting_store_quote')
+        `INSERT INTO orders(order_number,customer_id,address_id,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,discount_toman,total_toman,customer_note,shipping_quote_status,checkout_type)
+         VALUES($1,$2,$3,'pending_review',$4,'unpaid',$5,0,0,$5,$6,'awaiting_store_quote',$7)
          RETURNING id,order_number,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,total_toman,created_at`,
-        [orderNumber,customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null]
+        [orderNumber,customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null,req.guestCheckout?'guest':'account']
       );
       const notificationTemplate = await client.query(
         `SELECT nt.subject,nt.body FROM notification_templates nt
@@ -326,7 +326,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       await client.query('COMMIT');
     }catch(_error){await client.query('ROLLBACK');return res.status(503).json({error:'ثبت اطلاعات خریدار و نشانی ناموفق بود.'});}
     finally{client.release();}
-    req.customer=customer;req.body={...b,address_id:String(addressId)};
+    req.customer=customer;req.guestCheckout=true;req.body={...b,address_id:String(addressId)};
     return createOrderForCustomer(req,res,customer);
   });
 
