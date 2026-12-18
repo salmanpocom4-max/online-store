@@ -123,3 +123,30 @@ updateCart();
   if(slider&&settings.enabled===false)slider.hidden=true;
  } catch {}
 })();
+
+(() => {
+ const source=[...document.querySelectorAll('#productGrid .product-card')];
+ const shelves=[
+  ['bestsellerProducts',[...source].sort((x,y)=>(y.querySelector('.rating')?.textContent.match(/★/g)||[]).length-(x.querySelector('.rating')?.textContent.match(/★/g)||[]).length).slice(0,4)],
+  ['newProductCards',[...source].slice(-4).reverse()],
+  ['featuredProductCards',source.filter(x=>x.querySelector('.tag')).slice(0,4)],
+  ['dailyDealCards',source.filter(x=>x.querySelector('.tag')).slice(0,2)]
+ ];
+ shelves.forEach(([id,items])=>{
+  const target=document.getElementById(id);if(!target)return;
+  target.replaceChildren();
+  items.forEach(item=>{
+   const clone=item.cloneNode(true),tag=clone.querySelector('.tag');
+   if(id==='bestsellerProducts'&&tag)tag.textContent='پرفروش';
+   if(id==='newProductCards'&&tag)tag.textContent='جدید';
+   if(id==='featuredProductCards'&&tag)tag.textContent='پیشنهاد ویژه';
+   if(id==='dailyDealCards'&&tag)tag.textContent='تخفیف نمونه';
+   const add=clone.querySelector('.add-button');
+   if(add)add.addEventListener('click',()=>{const name=add.dataset.product,card=add.closest('.product-card');if(!cart[name])cart[name]={quantity:0,price:Number(card.dataset.price)};cart[name].quantity++;updateCart();showToast('«'+name+'» به سبد آزمایشی اضافه شد.')});
+   const fav=clone.querySelector('.favorite');
+   if(fav)fav.addEventListener('click',()=>{fav.classList.toggle('liked');fav.textContent=fav.classList.contains('liked')?'♥':'♡';showToast(fav.classList.contains('liked')?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});
+   target.appendChild(clone);
+  });
+  if(!items.length)target.innerHTML='<p class="demo-note">هنوز محصولی برای این بخش انتخاب نشده است.</p>';
+ });
+})();
