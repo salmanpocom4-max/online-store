@@ -345,3 +345,13 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Image and relation writes are additive/upsert-only. This pass does not delete existing images, relations, products, or other records. Image file upload/storage is not implemented; the current UI accepts HTTPS image URLs only.
 - Existing product-attribute API remains the route for technical specifications. The product-detail migration remains required before these endpoints can operate against PostgreSQL.
 - This is committed to the feature branch only. It has not been deployed, and no production database migration has been run. Browser/runtime integration and CI are pending confirmation.
+
+
+## Product detail integration into main admin form (2026-12-19)
+- Integrated the additional product-detail fields into the existing main product create/edit form in `prototype/admin-live.html`: original price, technical code, extra HTTPS image URLs, similar-product IDs, and complementary-product IDs.
+- Editing a product now loads its existing detail metadata, image URL list, and related-product IDs from the protected product-detail admin endpoint.
+- Saving a product sends the extra fields to the existing protected detail API. Existing images are not resubmitted or deleted; new image URLs are appended. Existing relations are safely upserted.
+- Added validation for original price, HTTPS image URLs, positive related-product IDs, and duplicate IDs.
+- Added `product-detail-admin.js` syntax validation to the GitHub Actions workflow.
+- This is committed to the feature branch only. It is not deployed. The additive product-detail migration still needs to be applied to a staging database before the connected workflow can be runtime-tested. Product image upload is not implemented; this form currently accepts HTTPS image URLs. Customer review submission/moderation and a real customer cart/checkout remain separate unfinished work.
+- No production data, existing images, WordPress/WooCommerce installation, or database was changed.
