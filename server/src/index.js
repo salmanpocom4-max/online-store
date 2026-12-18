@@ -547,7 +547,7 @@ app.get('/api/admin/orders', requireAdmin, allowRoles('owner', 'manager', 'order
   if (status && !orderStatuses.includes(status)) return res.status(400).json({ error: 'وضعیت سفارش معتبر نیست.' });
   try {
     const result = await pool.query(
-      `SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status,
+      `SELECT o.id, o.order_number, o.status, o.checkout_type, o.payment_method, o.payment_status,
               o.subtotal_toman, o.shipping_fee_toman, o.discount_toman, o.total_toman,
               o.shipping_quote_status, o.shipping_quote_note,
               o.created_at, c.full_name AS customer_name, c.phone AS customer_phone,
