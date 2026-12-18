@@ -111,9 +111,9 @@ updateCart();
  try {
   const settings=JSON.parse(localStorage.getItem('store_demo_appearance_v1')||'null');
   if(!settings)return;
-  if(settings.color)document.documentElement.style.setProperty('--green',settings.color);
+  if(settings.color){document.documentElement.style.setProperty('--green',settings.color);document.documentElement.style.setProperty('--accent',settings.color);}
   const slides=[...document.querySelectorAll('.promo-slide')];
-  slides.forEach((slide,index)=>{const image=settings['image'+(index+1)];if(image)slide.style.backgroundImage='linear-gradient(90deg,rgba(24,63,45,.88),rgba(36,100,71,.50)),url("'+image+'")';slide.style.backgroundSize='cover';slide.style.backgroundPosition='center'});
+  slides.forEach((slide,index)=>{const image=settings['image'+(index+1)];if(image)slide.style.backgroundImage='linear-gradient(90deg,rgba(35,42,51,.88),rgba(35,42,51,.50)),url("'+image+'")';slide.style.backgroundSize='cover';slide.style.backgroundPosition='center'});
   const titles=[settings.title1,settings.title2,settings.title3];
   slides.forEach((slide,index)=>{
    const heading=slide.querySelector('h2'),paragraph=slide.querySelector('p');
