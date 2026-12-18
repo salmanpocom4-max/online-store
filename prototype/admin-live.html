@@ -69,7 +69,7 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="variants">تنوع محصولات</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="variants">تنوع محصولات</button>
 </div>
 <div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="categoryTools" class="panel hidden">
 <h2>مدیریت دسته‌بندی‌ها</h2><div class="grid">
@@ -126,8 +126,9 @@
 <script>
 const $=id=>document.getElementById(id);
 let token='',kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
-const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',variants:'تنوع محصولات'};
-const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',variants:'تنوع محصولات',reviews:'دیدگاه‌ها'};
+const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory',reviews:'/api/admin/reviews'};
+const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
 const columns={
  products:[['name','نام محصول'],['sku','کد کالا'],['category_id','شناسه دسته'],['brand_id','شناسه برند'],['country_of_origin','کشور سازنده'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
  categories:[['name','نام دسته‌بندی'],['slug','شناسه نشانی'],['parent_id','شناسه والد'],['product_count','تعداد محصولات'],['sort_order','ترتیب'],['is_active','فعال']],
@@ -135,6 +136,7 @@ const columns={
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']],
  payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']]
+ reviews:[['product_name','محصول'],['customer_name','خریدار'],['rating','امتیاز'],['title','عنوان نظر'],['body','متن نظر'],['status','وضعیت'],['created_at','تاریخ ثبت']],
 };
 function base(){return $('apiUrl').value.trim().replace(/\/+$/,'')}
 try{const savedApiBase=localStorage.getItem('store_api_base_url');if(savedApiBase)$('apiUrl').value=savedApiBase}catch{}
@@ -213,6 +215,11 @@ $('refreshButton').addEventListener('click',async()=>{
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{let v=item[c[0]];if(c[0]==='receipt_image_url'){const url=typeof v==='string'&&/^https:\/\//i.test(v)?v:'';return '<td>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">مشاهده رسید</a>':'—')+'</td>'}if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.method==='card_transfer'&&item.status==='pending'?'<button data-pay-review="verified" data-pay-id="'+item.id+'">تأیید</button> <button class="danger" data-pay-review="rejected" data-pay-id="'+item.id+'">رد پرداخت</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' پرداخت دریافت شد. فقط پرداخت‌های کارت‌به‌کارتِ در انتظار بررسی قابل اقدام هستند.');
+   }else if(kind==='reviews'){
+    $('tableHead').innerHTML='<tr>'+columns.reviews.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.reviews.map(c=>{let v=item[c[0]];if(c[0]==='status')v=reviewStatuses[v]||v;if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.status==='pending'?'<button data-review-status="approved" data-review-id="'+item.id+'">تأیید</button> <button class="danger" data-review-status="rejected" data-review-id="'+item.id+'">رد نظر</button>':'—')+'</td></tr>').join('');
+    showStatus('dataStatus',items.length+' دیدگاه دریافت شد. فقط دیدگاه‌های در انتظار بررسی قابل اقدام هستند.');
+
   }else if(kind==='categories'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{
@@ -396,6 +403,14 @@ $('tableBody').addEventListener('click',async e=>{
   catch(err){showStatus('dataStatus','ثبت هزینه ارسال ناموفق بود: '+err.message)}
   return;
  }
+  const reviewButton=e.target.closest('[data-review-status]');
+  if(reviewButton){
+   const decision=reviewButton.dataset.reviewStatus;
+   if(!confirm(decision==='approved'?'این دیدگاه منتشر شود؟':'این دیدگاه رد شود؟'))return;
+   try{await request('/api/admin/reviews/'+reviewButton.dataset.reviewId+'/moderate',{method:'PATCH',body:JSON.stringify({status:decision})});showStatus('dataStatus',decision==='approved'?'دیدگاه تأیید و برای مشتریان نمایش داده شد.':'دیدگاه رد شد.');$('refreshButton').click()}
+   catch(err){showStatus('dataStatus','بررسی دیدگاه ناموفق بود: '+err.message)}
+   return;
+  }
  const paymentButton=e.target.closest('[data-pay-review]');
  if(paymentButton){
   const decision=paymentButton.dataset.payReview;
