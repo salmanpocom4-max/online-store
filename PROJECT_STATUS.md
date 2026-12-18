@@ -46,3 +46,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 4. Connect the storefront to live products and checkout.
 5. Deploy staging API/database and test the complete customer-to-admin flow.
 6. Only after staging passes, prepare production deployment and domain connection.
+
+## Maintenance review (2026-12-18)
+- Reviewed the PostgreSQL schema, API route definitions, and API README against the current repository state.
+- Fixed Persian Unicode slug validation for category creation/editing. The previous category validator accidentally treated the Unicode escape sequences as literal backslash characters, which could reject Persian slugs.
+- Corrected a literal escaped newline in the API endpoint list so the customer endpoints render as separate Markdown bullets.
+- Re-fetched both changed files after commit and confirmed the corrected validator and README line are present.
+- GitHub Actions run lookup for the latest documentation commit returned no runs; automated workflow execution is therefore still unverified. No claim is made that CI passed.
+- No database, deployment, storefront design, or customer data was changed in this maintenance pass.
