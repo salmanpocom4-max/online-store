@@ -21,7 +21,8 @@ async function claimOne() {
           OR (status='processing' AND next_attempt_at<=NOW()))
          AND attempts<$1
        ORDER BY next_attempt_at,created_at,id
-       FOR UPDATE SKIP LOCKED LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE SKIP LOCKED`,
       [MAX_ATTEMPTS]
     );
     if (!result.rowCount) {
