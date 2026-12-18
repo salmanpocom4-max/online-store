@@ -61,3 +61,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Database lookup failures return a temporary service-unavailable response instead of being misreported as an invalid token.
 - The change was committed and re-fetched from GitHub for confirmation. GitHub Actions still returned no run for the push commit, so CI execution remains unverified.
 - No UI, database schema, existing data, or deployment settings were changed.
+
+## Payment/order consistency guard (2026-12-18)
+- Reviewed the manual card-transfer payment verification flow.
+- Added a guard that prevents an administrator from marking a pending payment as verified when its order is already cancelled or returned. The transaction is rolled back and a clear conflict response is returned; the payment/order financial state is left unchanged for separate review.
+- Re-fetched the API file after commit and confirmed the guard is present.
+- This is a source-level review only; it has not been exercised against a live PostgreSQL database or deployed service.
+- No UI, schema, customer records, or existing data were changed.
