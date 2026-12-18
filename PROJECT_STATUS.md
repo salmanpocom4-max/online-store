@@ -198,3 +198,13 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Existing simple products remain compatible and continue using product-level price/stock. The public variant endpoint includes zero-stock variants so a future customer interface can show them as unavailable; checkout must reject them.
 - Updated API documentation and CI syntax checks to include the new router.
 - Not yet done: migration execution, PostgreSQL runtime tests, admin variant editor, customer option selector/cart integration, and transactional checkout validation/stock reservation. No UI was changed, no live database migration was run, and nothing was deployed.
+
+
+## Smart search and filtering foundation (2026-12-19)
+- Added additive migration `database/migrations/20261219_smart_search.sql` with PostgreSQL trigram extension/indexes and optional country-of-origin product field. Existing product data is preserved.
+- Upgraded public `GET /api/products` with search across product name, SKU/technical code, brand, category, country, specification names/values (including model), and active variant SKU/options; fuzzy trigram matching supports likely typos.
+- Added filters for category, brand, price range, stock availability, country of origin, and model; sorting supports lowest/highest price, popularity, and newest. Variant products use their lowest active variant price and variant stock availability.
+- Added `GET /api/search/suggestions?q=...` for product, category, and brand autocomplete suggestions.
+- Added optional country-of-origin to admin product API payloads; the admin form has not yet been changed.
+- Not yet done: migration execution, PostgreSQL runtime/query-plan tests, autocomplete UI, filter controls, cross-page search UI, and customer-side end-to-end testing. Popularity uses recorded paid/shipped/delivered order quantities and will become meaningful after real orders exist.
+- No storefront/admin visual change, live database migration, external service connection, or deployment was performed.
