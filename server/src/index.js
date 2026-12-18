@@ -14,6 +14,7 @@ const createGrowthAdminRouter = require('./growth-admin');
 const createVariantsRouter = require('./variants');
 const createSearchRouter = require('./search');
 const createCustomerCommerceRouter = require('./customer-commerce');
+const createShippingQuotesRouter = require('./shipping-quotes');
 
 const app = express();
 app.disable('x-powered-by');
@@ -546,6 +547,7 @@ app.get('/api/admin/orders', requireAdmin, allowRoles('owner', 'manager', 'order
     const result = await pool.query(
       `SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status,
               o.subtotal_toman, o.shipping_fee_toman, o.discount_toman, o.total_toman,
+              o.shipping_quote_status, o.shipping_quote_note,
               o.created_at, c.full_name AS customer_name, c.phone AS customer_phone,
               COALESCE(json_agg(json_build_object(
                 'product_name', oi.product_name_snapshot,
@@ -583,12 +585,16 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
   }
   try {
     await client.query('BEGIN');
-    const current = await client.query('SELECT id, status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
+    const current = await client.query('SELECT id, status, shipping_quote_status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
     if (!current.rowCount) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'سفارش پیدا نشد.' });
     }
     const previousStatus = current.rows[0].status;
+    if (nextStatus !== 'cancelled' && current.rows[0].shipping_quote_status !== 'accepted') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'ابتدا هزینه ارسال باید توسط مشتری تأیید شود.' });
+    }
     if (previousStatus === nextStatus) {
       await client.query('ROLLBACK');
       return res.json({ ok: true, message: 'وضعیت سفارش تغییری نکرد.', status: previousStatus });
@@ -683,12 +689,16 @@ app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'm
       return res.status(409).json({ error: 'این پرداخت قبلاً بررسی شده یا در وضعیت قابل بررسی نیست.' });
     }
     const order = await client.query(
-      'SELECT id, total_toman, status FROM orders WHERE id=$1 FOR UPDATE',
+      'SELECT id, total_toman, status, shipping_quote_status FROM orders WHERE id=$1 FOR UPDATE',
       [p.order_id]
     );
     if (!order.rowCount) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'سفارش مربوط به پرداخت پیدا نشد.' });
+    }
+    if (decision === 'verified' && order.rows[0].shipping_quote_status !== 'accepted') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'پرداخت تا زمان تأیید هزینه ارسال توسط مشتری قابل تأیید نیست.' });
     }
     if (decision === 'verified' && ['cancelled', 'returned'].includes(order.rows[0].status)) {
       await client.query('ROLLBACK');
@@ -944,6 +954,7 @@ const customerOtpVerifyLimiter = rateLimit({
 app.use('/api/customer/otp/request', customerOtpRequestLimiter);
 app.use('/api/customer/otp/verify', customerOtpVerifyLimiter);
 app.use(createCustomerCommerceRouter({ pool }));
+app.use(createShippingQuotesRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
