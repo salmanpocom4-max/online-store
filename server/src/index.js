@@ -3,6 +3,9 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const { pool } = require('./pool');
 
 const app = express();
@@ -13,12 +16,78 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '100kb' }));
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'تعداد تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' }
+});
+
+function requireAdmin(req, res, next) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    return res.status(503).json({ error: 'تنظیمات امنیتی ورود مدیر کامل نشده است.' });
+  }
+  const header = req.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return res.status(401).json({ error: 'ابتدا وارد حساب مدیر شوید.' });
+  try {
+    req.admin = jwt.verify(token, secret, { algorithms: ['HS256'] });
+    return next();
+  } catch (_error) {
+    return res.status(401).json({ error: 'نشست ورود معتبر نیست؛ دوباره وارد شوید.' });
+  }
+}
+
+function allowRoles(...roles) {
+  return (req, res, next) => {
+    if (!req.admin || !roles.includes(req.admin.role)) {
+      return res.status(403).json({ error: 'شما اجازه انجام این کار را ندارید.' });
+    }
+    return next();
+  };
+}
+
+function validPositiveId(value) {
+  return /^\\d+$/.test(String(value)) && Number(value) > 0;
+}
+
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
     res.json({ ok: true, service: 'online-store-api', database: 'connected' });
   } catch (_error) {
     res.status(503).json({ ok: false, service: 'online-store-api', database: 'unavailable' });
+  }
+});
+
+app.post('/api/admin/login', loginLimiter, async (req, res) => {
+  const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  if (!/^\\+?[0-9]{10,15}$/.test(phone) || password.length < 1 || password.length > 200) {
+    return res.status(400).json({ error: 'شماره موبایل یا رمز عبور معتبر نیست.' });
+  }
+  try {
+    const result = await pool.query(
+      'SELECT id, full_name, phone, password_hash, role FROM admins WHERE phone = $1 AND is_active = TRUE LIMIT 1',
+      [phone]
+    );
+    const admin = result.rows[0];
+    const valid = admin ? await bcrypt.compare(password, admin.password_hash) : false;
+    if (!valid) return res.status(401).json({ error: 'شماره موبایل یا رمز عبور اشتباه است.' });
+    const secret = process.env.JWT_SECRET;
+    if (!secret || secret.length < 32) {
+      return res.status(503).json({ error: 'تنظیمات امنیتی ورود مدیر کامل نشده است.' });
+    }
+    const token = jwt.sign(
+      { sub: String(admin.id), name: admin.full_name, role: admin.role },
+      secret,
+      { algorithm: 'HS256', expiresIn: '2h', issuer: 'online-store-api', audience: 'online-store-admin' }
+    );
+    res.json({ token, token_type: 'Bearer', expires_in: 7200, admin: { id: admin.id, full_name: admin.full_name, phone: admin.phone, role: admin.role } });
+  } catch (_error) {
+    res.status(500).json({ error: 'ورود مدیر با خطا روبه‌رو شد.' });
   }
 });
 
@@ -38,11 +107,9 @@ app.get('/api/products', async (req, res) => {
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
   const categoryId = req.query.category ? Number.parseInt(req.query.category, 10) : null;
   const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-
   if (categoryId !== null && (!Number.isInteger(categoryId) || categoryId < 1)) {
     return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
   }
-
   try {
     const result = await pool.query(
       `SELECT p.id, p.sku, p.name, p.slug, p.description, p.price_toman,
@@ -59,6 +126,126 @@ app.get('/api/products', async (req, res) => {
     res.json({ items: result.rows, limit, offset });
   } catch (_error) {
     res.status(500).json({ error: 'دریافت محصولات با خطا روبه‌رو شد.' });
+  }
+});
+
+app.get('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog', 'warehouse'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  try {
+    const result = await pool.query(
+      `SELECT id, category_id, sku, name, slug, description, price_toman,
+              stock_quantity, is_active, image_url, created_at, updated_at
+       FROM products ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت فهرست مدیریت محصولات ناموفق بود.' });
+  }
+});
+
+function validateProduct(body, partial = false) {
+  const fields = ['name', 'slug', 'price_toman', 'stock_quantity'];
+  if (!partial && fields.some(key => body[key] === undefined)) return 'نام، نشانی، قیمت و موجودی محصول الزامی است.';
+  if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 240)) return 'نام محصول معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\\u0600-\\u06FF_-]{1,260}$/.test(body.slug))) return 'شناسه نشانی محصول معتبر نیست.';
+  if (body.price_toman !== undefined && (!Number.isSafeInteger(body.price_toman) || body.price_toman < 0)) return 'قیمت باید عدد صحیح و غیرمنفی به تومان باشد.';
+  if (body.stock_quantity !== undefined && (!Number.isInteger(body.stock_quantity) || body.stock_quantity < 0)) return 'موجودی باید عدد صحیح و غیرمنفی باشد.';
+  if (body.category_id !== undefined && body.category_id !== null && !validPositiveId(body.category_id)) return 'دسته‌بندی معتبر نیست.';
+  if (body.sku !== undefined && body.sku !== null && (typeof body.sku !== 'string' || body.sku.length > 80)) return 'کد کالا معتبر نیست.';
+  if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات محصول معتبر نیست.';
+  if (body.image_url !== undefined && body.image_url !== null && (typeof body.image_url !== 'string' || body.image_url.length > 2000 || !/^https:\\/\\//i.test(body.image_url))) return 'نشانی تصویر باید با https شروع شود.';
+  if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
+  return null;
+}
+
+app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  const error = validateProduct(req.body);
+  if (error) return res.status(400).json({ error });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const b = req.body;
+    const inserted = await client.query(
+      `INSERT INTO products (category_id, sku, name, slug, description, price_toman, stock_quantity, image_url, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id, category_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+      [b.category_id || null, b.sku || null, b.name.trim(), b.slug, b.description || null, b.price_toman, b.stock_quantity, b.image_url || null, req.admin.sub]
+    );
+    if (b.stock_quantity > 0) {
+      await client.query(
+        `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+         VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ثبت محصول')`,
+        [inserted.rows[0].id, req.admin.sub, b.stock_quantity]
+      );
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ item: inserted.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'شناسه نشانی یا کد کالا تکراری است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی انتخاب‌شده وجود ندارد.' });
+    res.status(500).json({ error: 'ثبت محصول ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  const error = validateProduct(req.body, true);
+  if (error) return res.status(400).json({ error });
+  const allowed = ['category_id', 'sku', 'name', 'slug', 'description', 'price_toman', 'stock_quantity', 'image_url', 'is_active'];
+  const keys = allowed.filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
+  if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'محصول پیدا نشد.' });
+    }
+    const values = keys.map(key => key === 'name' && typeof req.body[key] === 'string' ? req.body[key].trim() : req.body[key]);
+    const assignments = keys.map((key, i) => `${key} = $${i + 1}`);
+    assignments.push('updated_at = NOW()');
+    values.push(req.params.id);
+    const updated = await client.query(
+      `UPDATE products SET ${assignments.join(', ')} WHERE id = $${values.length}
+       RETURNING id, category_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+      values
+    );
+    if (keys.includes('stock_quantity') && req.body.stock_quantity !== current.rows[0].stock_quantity) {
+      await client.query(
+        `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+         VALUES ($1,$2,'adjustment',$3,'اصلاح موجودی از پنل مدیریت')`,
+        [req.params.id, req.admin.sub, req.body.stock_quantity - current.rows[0].stock_quantity]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ item: updated.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'شناسه نشانی یا کد کالا تکراری است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی انتخاب‌شده وجود ندارد.' });
+    res.status(500).json({ error: 'ویرایش محصول ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      'UPDATE products SET is_active=FALSE, updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+    res.json({ ok: true, message: 'محصول غیرفعال شد؛ اطلاعات و سوابق آن حذف نشد.' });
+  } catch (_error) {
+    res.status(500).json({ error: 'غیرفعال‌سازی محصول ناموفق بود.' });
   }
 });
 
