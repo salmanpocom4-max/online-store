@@ -212,11 +212,11 @@ function ensureCustomerModal(){
   const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
   try{
    if(form.dataset.customerForm==='request-otp'){
-    const phone=form.elements.phone.value.trim();
+    const phone=form.elements.phone.value.trim().replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
     await customerRequest('/api/customer/otp/request',{method:'POST',body:JSON.stringify({phone})});
     customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="verify-otp"><label>شماره موبایل<input name="phone" value="'+escapeText(phone)+'" readonly></label><label>کد شش‌رقمی پیامک‌شده<input name="code" inputmode="numeric" pattern="[0-9۰-۹]{6}" maxlength="6" required autocomplete="one-time-code"></label><button type="submit">تأیید و ورود</button><button type="button" class="customer-secondary" data-customer-back>تغییر شماره</button></form>';
    }else if(form.dataset.customerForm==='verify-otp'){
-    const phone=form.elements.phone.value,code=form.elements.code.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    const phone=form.elements.phone.value,code=form.elements.code.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
     const data=await customerRequest('/api/customer/otp/verify',{method:'POST',body:JSON.stringify({phone,code})});
     customerToken=data.token;sessionStorage.setItem('store_customer_token',customerToken);
     customerModal.querySelector('.customer-modal-note').textContent='ورود با موفقیت انجام شد.';
@@ -227,7 +227,7 @@ function ensureCustomerModal(){
     const payload=Object.fromEntries(new FormData(form).entries());
     const address=await customerRequest('/api/customer/addresses',{method:'POST',body:JSON.stringify(payload)});
     showToast('نشانی ثبت شد.');
-    if(form.dataset.forCheckout==='true')placeCustomerOrder(address.item.id,form.dataset.paymentMethod);
+    if(form.dataset.forCheckout==='true')placeCustomerOrder(address.item.id,form.elements.payment_method?.value||'card_transfer');
     else showCustomerAddresses();
    }else if(form.dataset.customerForm==='place-order'){
     placeCustomerOrder(form.elements.address_id.value,form.elements.payment_method.value);
@@ -239,7 +239,7 @@ function ensureCustomerModal(){
   if(event.target.closest('[data-customer-back]'))showCustomerLogin();
   if(event.target.closest('[data-customer-checkout]'))startCustomerCheckout();
   if(event.target.closest('[data-customer-addresses]'))showCustomerAddresses();
-  if(event.target.closest('[data-customer-new-address]'))showCustomerAddressForm(false);
+  const newAddressButton=event.target.closest('[data-customer-new-address]');if(newAddressButton)showCustomerAddressForm(newAddressButton.dataset.customerNewAddress==='checkout');
   if(event.target.closest('[data-customer-logout]')){customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin();}
  });
  return customerModal;
@@ -264,7 +264,7 @@ async function showCustomerAddresses(){
 }
 function showCustomerAddressForm(forCheckout=false,paymentMethod='card_transfer'){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نشانی تحویل';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'" data-payment-method="'+paymentMethod+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" required></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی<input name="postal_code"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label><button type="submit">ذخیره نشانی</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" required></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی<input name="postal_code"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label>'+(forCheckout?'<label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label>':'')+'<button type="submit">ذخیره نشانی</button></form>';
 }
 async function startCustomerCheckout(){
  if(!customerToken){customerAfterLogin='checkout';showCustomerLogin();return}
@@ -275,7 +275,7 @@ async function startCustomerCheckout(){
   const data=await customerRequest('/api/customer/addresses');
   openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='تکمیل سفارش';
   const options=(data.items||[]).map(a=>'<option value="'+Number(a.id)+'">'+escapeText(a.title||a.city)+' — '+escapeText(a.address)+'</option>').join('');
-  customerModal.querySelector('.customer-modal-body').innerHTML=(options?'<form data-customer-form="place-order"><label>نشانی تحویل<select name="address_id" required>'+options+'</select></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button></form>':'<p>هنوز نشانی ثبت نکرده‌ای.</p>')+'<button type="button" class="customer-secondary" data-customer-new-address>ثبت نشانی جدید</button>';
+  customerModal.querySelector('.customer-modal-body').innerHTML=(options?'<form data-customer-form="place-order"><label>نشانی تحویل<select name="address_id" required>'+options+'</select></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button></form>':'<p>هنوز نشانی ثبت نکرده‌ای.</p>')+'<button type="button" class="customer-secondary" data-customer-new-address="checkout">ثبت نشانی جدید</button>';
  }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
 }
 async function placeCustomerOrder(addressId,paymentMethod){
