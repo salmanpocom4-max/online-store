@@ -11,6 +11,7 @@ const createCatalogExtraRouter = require('./catalog-extra');
 const createOperationsRouter = require('./operations-extra');
 const createGrowthRouter = require('./growth');
 const createGrowthAdminRouter = require('./growth-admin');
+const createVariantsRouter = require('./variants');
 
 const app = express();
 app.disable('x-powered-by');
@@ -810,6 +811,7 @@ app.use(createCatalogExtraRouter({ pool, requireAdmin, allowRoles, validPositive
 app.use(createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL }));
 app.use(createGrowthAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
+app.use(createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
