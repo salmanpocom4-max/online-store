@@ -1,0 +1,126 @@
+const express = require('express');
+const crypto = require('node:crypto');
+
+module.exports = function createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
+  const router = express.Router();
+  const canManage = allowRoles('owner','manager','warehouse');
+
+  async function audit(req, action, entityType, entityId, afterData) {
+    try {
+      await pool.query(
+        'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)',
+        [req.admin.sub,action,entityType,String(entityId),afterData?JSON.stringify(afterData):null,req.ip||null,
+          typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
+      );
+    } catch(error) { console.error('Admin audit write failed:',error.message); }
+  }
+
+  router.get('/api/admin/suppliers',requireAdmin,canManage,async(req,res)=>{
+    const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,100):'';
+    try {
+      const result=await pool.query('SELECT id,name,phone,email,contact_name,address,notes,is_active,created_at FROM suppliers WHERE ($1::text IS NULL OR name ILIKE $1 OR COALESCE(phone,\\'\\') ILIKE $1) ORDER BY name',[q?'%'+q+'%':null]);
+      res.json({items:result.rows});
+    } catch(_error){res.status(500).json({error:'دریافت تأمین‌کنندگان ناموفق بود.'});}
+  });
+
+  router.post('/api/admin/suppliers',requireAdmin,canManage,async(req,res)=>{
+    const b=req.body||{};
+    const name=typeof b.name==='string'?b.name.trim():'';
+    if(!name||name.length>180)return res.status(400).json({error:'نام تأمین‌کننده الزامی و حداکثر ۱۸۰ نویسه است.'});
+    for(const key of ['phone','email','contact_name','address','notes']){
+      if(b[key]!==undefined&&b[key]!==null&&typeof b[key]!=='string')return res.status(400).json({error:'اطلاعات تأمین‌کننده معتبر نیست.'});
+    }
+    if(b.phone&&b.phone.length>20)return res.status(400).json({error:'شماره تماس معتبر نیست.'});
+    if(b.email&&(b.email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(b.email)))return res.status(400).json({error:'ایمیل معتبر نیست.'});
+    try{
+      const result=await pool.query('INSERT INTO suppliers (name,phone,email,contact_name,address,notes) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,name,phone,email,contact_name,address,notes,is_active',[name,b.phone||null,b.email||null,b.contact_name||null,b.address||null,b.notes||null]);
+      await audit(req,'supplier.create','supplier',result.rows[0].id,result.rows[0]);
+      res.status(201).json({item:result.rows[0]});
+    }catch(_error){res.status(500).json({error:'ثبت تأمین‌کننده ناموفق بود.'});}
+  });
+
+  router.patch('/api/admin/suppliers/:id',requireAdmin,canManage,async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه تأمین‌کننده معتبر نیست.'});
+    const b=req.body||{}, allowed=['name','phone','email','contact_name','address','notes','is_active'];
+    const keys=allowed.filter(k=>Object.prototype.hasOwnProperty.call(b,k));
+    if(!keys.length)return res.status(400).json({error:'موردی برای ویرایش ارسال نشده است.'});
+    if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>180))return res.status(400).json({error:'نام تأمین‌کننده معتبر نیست.'});
+    if(b.is_active!==undefined&&typeof b.is_active!=='boolean')return res.status(400).json({error:'وضعیت فعال بودن معتبر نیست.'});
+    for(const key of ['phone','email','contact_name','address','notes'])if(b[key]!==undefined&&b[key]!==null&&typeof b[key]!=='string')return res.status(400).json({error:'اطلاعات تأمین‌کننده معتبر نیست.'});
+    if(b.phone&&b.phone.length>20)return res.status(400).json({error:'شماره تماس معتبر نیست.'});
+    if(b.email&&(b.email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(b.email)))return res.status(400).json({error:'ایمیل معتبر نیست.'});
+    try{
+      const values=keys.map(k=>k==='name'?b[k].trim():b[k]);const sets=keys.map((k,i)=>k+'=$'+(i+1));sets.push('updated_at=NOW()');values.push(req.params.id);
+      const result=await pool.query('UPDATE suppliers SET '+sets.join(',')+' WHERE id=$'+values.length+' RETURNING id,name,phone,email,contact_name,address,notes,is_active',values);
+      if(!result.rowCount)return res.status(404).json({error:'تأمین‌کننده پیدا نشد.'});
+      await audit(req,'supplier.update','supplier',req.params.id,result.rows[0]);res.json({item:result.rows[0]});
+    }catch(_error){res.status(500).json({error:'ویرایش تأمین‌کننده ناموفق بود.'});}
+  });
+
+  router.get('/api/admin/purchase-orders',requireAdmin,canManage,async(_req,res)=>{
+    try{
+      const result=await pool.query(
+        'SELECT po.id,po.purchase_number,po.status,po.subtotal_toman,po.notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\\'id\\',poi.id,\\'product_id\\',poi.product_id,\\'product_name\\',p.name,\\'quantity_ordered\\',poi.quantity_ordered,\\'quantity_received\\',poi.quantity_received,\\'unit_cost_toman\\',poi.unit_cost_toman)) FILTER (WHERE poi.id IS NOT NULL),\\'[]\\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100'
+      );
+      res.json({items:result.rows});
+    }catch(_error){res.status(500).json({error:'دریافت سفارش‌های خرید ناموفق بود.'});}
+  });
+
+  router.post('/api/admin/purchase-orders',requireAdmin,canManage,async(req,res)=>{
+    const b=req.body||{};
+    if(!validPositiveId(b.supplier_id)||!Array.isArray(b.items)||b.items.length<1||b.items.length>100)return res.status(400).json({error:'تأمین‌کننده و حداقل یک قلم کالای معتبر لازم است.'});
+    const seen=new Set();let subtotal=0n;
+    for(const item of b.items){
+      if(!item||!validPositiveId(item.product_id)||!Number.isSafeInteger(item.quantity_ordered)||item.quantity_ordered<1||item.quantity_ordered>1000000||!Number.isSafeInteger(item.unit_cost_toman)||item.unit_cost_toman<0||seen.has(String(item.product_id)))return res.status(400).json({error:'اقلام سفارش خرید نامعتبر یا تکراری هستند.'});
+      seen.add(String(item.product_id));subtotal+=BigInt(item.quantity_ordered)*BigInt(item.unit_cost_toman);
+      if(subtotal>BigInt(Number.MAX_SAFE_INTEGER))return res.status(400).json({error:'مبلغ کل سفارش خرید بیش از حد مجاز است.'});
+    }
+    if(b.notes!==undefined&&b.notes!==null&&(typeof b.notes!=='string'||b.notes.length>2000))return res.status(400).json({error:'توضیحات سفارش خرید معتبر نیست.'});
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'اتصال به پایگاه داده موقتاً در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const supplier=await client.query('SELECT id FROM suppliers WHERE id=$1 AND is_active=TRUE FOR UPDATE',[b.supplier_id]);
+      if(!supplier.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'تأمین‌کننده فعال پیدا نشد.'});}
+      for(const item of b.items){const p=await client.query('SELECT id FROM products WHERE id=$1 FOR SHARE',[item.product_id]);if(!p.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از محصولات سفارش خرید پیدا نشد.'});}}
+      const purchaseNumber='PUR-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();
+      const po=await client.query('INSERT INTO purchase_orders (purchase_number,supplier_id,status,subtotal_toman,notes,created_by) VALUES ($1,$2,\\'ordered\\',$3,$4,$5) RETURNING id,purchase_number,status,subtotal_toman',[purchaseNumber,b.supplier_id,subtotal.toString(),b.notes||null,req.admin.sub]);
+      for(const item of b.items)await client.query('INSERT INTO purchase_order_items (purchase_order_id,product_id,quantity_ordered,unit_cost_toman) VALUES ($1,$2,$3,$4)',[po.rows[0].id,item.product_id,item.quantity_ordered,item.unit_cost_toman]);
+      await client.query('COMMIT');await audit(req,'purchase_order.create','purchase_order',po.rows[0].id,po.rows[0]);
+      res.status(201).json({item:po.rows[0]});
+    }catch(error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت سفارش خرید ناموفق بود.'});}finally{client.release();}
+  });
+
+  router.post('/api/admin/purchase-orders/:id/receive',requireAdmin,canManage,async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه سفارش خرید معتبر نیست.'});
+    const items=req.body&&req.body.items;
+    if(!Array.isArray(items)||items.length<1||items.length>100)return res.status(400).json({error:'اقلام دریافتی معتبر نیستند.'});
+    const seen=new Set();
+    for(const item of items){if(!item||!validPositiveId(item.id)||!Number.isSafeInteger(item.quantity_received)||item.quantity_received<1||item.quantity_received>1000000||seen.has(String(item.id)))return res.status(400).json({error:'مقدار دریافتی نامعتبر یا تکراری است.'});seen.add(String(item.id));}
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'اتصال به پایگاه داده موقتاً در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const po=await client.query('SELECT id,status FROM purchase_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!po.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'سفارش خرید پیدا نشد.'});}
+      if(!['ordered','partially_received'].includes(po.rows[0].status)){await client.query('ROLLBACK');return res.status(409).json({error:'این سفارش خرید در وضعیت قابل دریافت نیست.'});}
+      for(const entry of items){
+        const line=await client.query('SELECT id,product_id,quantity_ordered,quantity_received FROM purchase_order_items WHERE id=$1 AND purchase_order_id=$2 FOR UPDATE',[entry.id,req.params.id]);
+        if(!line.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ردیف‌های سفارش خرید معتبر نیست.'});}
+        const row=line.rows[0], remaining=row.quantity_ordered-row.quantity_received;
+        if(entry.quantity_received>remaining){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار دریافتی از مقدار باقی‌مانده بیشتر است.'});}
+        const product=await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE',[row.product_id]);
+        const next=product.rows[0].stock_quantity+entry.quantity_received;
+        if(next>2147483647){await client.query('ROLLBACK');return res.status(409).json({error:'موجودی کالا از سقف مجاز بیشتر می‌شود.'});}
+        await client.query('UPDATE products SET stock_quantity=$1,updated_at=NOW() WHERE id=$2',[next,row.product_id]);
+        await client.query('UPDATE purchase_order_items SET quantity_received=quantity_received+$1 WHERE id=$2',[entry.quantity_received,entry.id]);
+        await client.query('INSERT INTO stock_movements (product_id,admin_id,movement_type,quantity_change,note) VALUES ($1,$2,\\'purchase\\',$3,$4)',[row.product_id,req.admin.sub,entry.quantity_received,'دریافت سفارش خرید شماره '+req.params.id]);
+      }
+      const totals=await client.query('SELECT COUNT(*)::integer AS total,COUNT(*) FILTER (WHERE quantity_received=quantity_ordered)::integer AS completed FROM purchase_order_items WHERE purchase_order_id=$1',[req.params.id]);
+      const nextStatus=Number(totals.rows[0].completed)===Number(totals.rows[0].total)?'received':'partially_received';
+      await client.query('UPDATE purchase_orders SET status=$1,received_at=CASE WHEN $1=\\'received\\' THEN NOW() ELSE received_at END,updated_at=NOW() WHERE id=$2',[nextStatus,req.params.id]);
+      await client.query('COMMIT');await audit(req,'purchase_order.receive','purchase_order',req.params.id,{status:nextStatus,received_lines:items.length});
+      res.json({ok:true,status:nextStatus,message:nextStatus==='received'?'همه اقلام سفارش خرید دریافت شد.':'دریافت بخشی از اقلام ثبت شد.'});
+    }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت دریافت کالا ناموفق بود.'});}finally{client.release();}
+  });
+
+  return router;
+};
