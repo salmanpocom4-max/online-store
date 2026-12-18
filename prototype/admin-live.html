@@ -80,18 +80,18 @@
 </div><div class="actions"><button id="saveCategoryButton">ثبت دسته‌بندی</button><button id="cancelCategoryButton" class="secondary hidden">لغو ویرایش</button></div>
 <p class="muted">غیرفعال‌کردن دسته‌بندی، اطلاعات و محصولات را حذف نمی‌کند.</p></section>
 <section id="productTools" class="panel hidden">
-<h2>ثبت و ویرایش محصول</h2><p class="muted">اطلاعات در پایگاه داده سرور ذخیره می‌شود. تغییر موجودی از مسیر ثبت گردش انبار انجام می‌شود.</p>
+<h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
 <div class="grid">
 <label class="field">نام محصول<input id="productName" maxlength="240"></label>
 <label class="field">شناسه نشانی (Slug)<input id="productSlug" maxlength="260"></label>
-<label class="field">کد کالا / SKU<input id="productSku" maxlength="80"></label>
-<label class="field">دسته‌بندی<select id="productCategory"></select></label>
-<label class="field">برند<select id="productBrand"></select></label>
-<label class="field">کشور سازنده<input id="productCountry" maxlength="100"></label>
+<label class="field">کد کالا / SKU (اختیاری)<input id="productSku" maxlength="80"></label>
+<label class="field">دسته‌بندی (اختیاری)<select id="productCategory"></select></label>
+<label class="field">برند (اختیاری)<select id="productBrand"></select></label>
+<label class="field">کشور سازنده (اختیاری)<input id="productCountry" maxlength="100"></label>
 <label class="field">قیمت (تومان)<input id="productPrice" type="number" min="0" step="1"></label>
-<label class="field">موجودی<input id="productStock" type="number" min="0" step="1"></label>
-<label class="field">تصویر محصول (HTTPS)<input id="productImage" type="url" maxlength="2000"></label>
-<label class="field">توضیحات کوتاه<input id="productDescription" maxlength="1000"></label><label class="field">مشخصات و مدل (JSON)<textarea id="productAttributes" rows="3" maxlength="5000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></label>
+<label class="field">موجودی (اختیاری)<input id="productStock" type="number" min="0" step="1"></label>
+<label class="field">تصویر محصول (اختیاری، HTTPS)<input id="productImage" type="url" maxlength="2000"></label>
+<label class="field">توضیحات کوتاه (اختیاری)<input id="productDescription" maxlength="1000"></label><label class="field">مشخصات و مدل (اختیاری، JSON)<textarea id="productAttributes" rows="3" maxlength="5000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></label>
 </div>
 <div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
