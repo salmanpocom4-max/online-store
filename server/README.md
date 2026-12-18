@@ -135,3 +135,7 @@ This is source implementation only. The migration has not been applied, no SMS p
 
 
 The additive migration `20261220_shipping_quotes.sql` adds a shipping-quote state and optional note to orders. New customer orders wait for the store to set a shipping fee; the customer must accept the quote before the admin can move the order into payment/fulfillment. Existing orders retain their current totals and are marked accepted for backward compatibility. The migration is not applied until explicitly approved for staging.
+
+
+## Progressive Web App (PWA)
+The storefront includes a web app manifest, SVG app icon, and a service worker for an offline static shell. The service worker caches only the storefront HTML/CSS/JavaScript/manifest/icon and deliberately bypasses all API requests, so customer accounts, orders, payments, and other private data are never cached for offline use. PWA installation requires HTTPS and a hosting origin that permits service workers. This does not replace a native Android/iOS application.
