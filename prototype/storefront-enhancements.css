@@ -119,3 +119,8 @@ body.customer-modal-open{overflow:hidden}
 .customer-order-line button{font-size:.82rem;padding:8px 12px}
 .return-line{display:grid!important;grid-template-columns:1fr 100px;align-items:center}
 .return-line input{max-width:100px}
+
+
+.customer-quote-status{font-size:.88rem;color:#475569;background:#f8fafc;padding:9px 11px;border-radius:9px}
+.customer-quote-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.customer-quote-actions button{margin:0}
