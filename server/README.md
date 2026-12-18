@@ -94,3 +94,14 @@ All these endpoints require `database/migrations/20261219_growth_features.sql` a
 - Exact option combinations are unique per product. A zero-stock variant remains visible to the storefront API so the customer UI can label it unavailable, but it must not be purchasable.
 - The migration adds nullable variant references and immutable label/SKU snapshots to order items for future checkout integration. Customer checkout/order creation does not yet exist, so no real order can currently reserve or decrement variant stock.
 - Existing simple products continue using their current product-level price and stock. Variant API and migration are source code only until reviewed migrations are applied to a staging database.
+
+
+## Smart catalog search and filtering
+
+- Apply `database/migrations/20261219_smart_search.sql` after the base schema and catalog feature migration. It enables PostgreSQL trigram matching, adds optional `products.country_of_origin`, and creates supporting indexes. It is additive only.
+- `GET /api/products` supports `q`, `category`, `brand_id`, `min_price`, `max_price`, `in_stock=true|false`, `country`, `model`, `sort=price_asc|price_desc|popular|newest`, `limit`, and `offset`.
+- Search checks product name, technical SKU, brand, category, country, product specification names/values (including model attributes), and active variant SKUs/options; trigram similarity provides typo tolerance.
+- Price filtering/listing uses the lowest active variant price where variants exist, otherwise the simple product price. Availability checks variant stock when active variants exist.
+- Popularity sorting uses quantities in paid/preparing/shipped/delivered orders; until real customer checkout data exists, it may be sparse.
+- `GET /api/search/suggestions?q=...` returns matching product, category, and brand suggestions for autocomplete.
+- UI autocomplete, filter controls, country/model fields in the product form, and cross-page search experience remain pending and require a reviewed design before changing the storefront or selected admin appearance.
