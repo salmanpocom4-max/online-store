@@ -244,7 +244,10 @@ function ensureCustomerModal(){
     showToast('درخواست مرجوعی ثبت شد.');showCustomerOrders();
    }else if(form.dataset.customerForm==='wholesale-apply'){
     await customerRequest('/api/customer/wholesale-memberships',{method:'POST',body:JSON.stringify({group_id:form.elements.group_id.value,business_name:form.elements.business_name.value,business_registration:form.elements.business_registration.value})});
-    showToast('درخواست همکاری ارسال شد.');showCustomerAddresses();
+    showToast('درخواست همکاری ارسال شد.');customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">درخواست همکاری برای بررسی مدیر فروشگاه ارسال شد.</p>';
+   }else if(form.dataset.customerForm==='support-reply'){
+    await customerRequest('/api/customer/support/tickets/'+Number(form.elements.ticket_id.value)+'/reply',{method:'POST',body:JSON.stringify({message:form.elements.message.value})});
+    showToast('پیام ارسال شد.');showCustomerSupportMessages(form.elements.ticket_id.value);
    }
   }catch(err){error.textContent=err.message||'عملیات انجام نشد.';}
   finally{if(submit)submit.disabled=false;}
@@ -258,6 +261,7 @@ function ensureCustomerModal(){
   if(event.target.closest('[data-customer-orders]'))showCustomerOrders();
   if(event.target.closest('[data-customer-support]'))showCustomerSupport();
   if(event.target.closest('[data-customer-wholesale]'))showWholesaleApplication();
+  const ticketButton=event.target.closest('[data-customer-ticket]');if(ticketButton)showCustomerSupportMessages(ticketButton.dataset.customerTicket);
   const reviewButton=event.target.closest('[data-customer-review]');if(reviewButton)showCustomerReviewForm(reviewButton.dataset.customerReview);
   const returnButton=event.target.closest('[data-customer-return]');if(returnButton)showCustomerReturnForm(returnButton.dataset.customerReturn);
  });
@@ -310,9 +314,18 @@ async function showCustomerSupport(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='پشتیبانی مشتریان';
  try{
   const data=await customerRequest('/api/customer/support/tickets');
-  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="support-ticket"><label>موضوع<input name="subject" required maxlength="200"></label><label>شرح درخواست<textarea name="message" rows="4" required maxlength="5000"></textarea></label><button type="submit">ثبت درخواست جدید</button></form><h3>درخواست‌های قبلی</h3>'+(data.items||[]).map(t=>'<div class="customer-address"><strong>'+escapeText(t.ticket_number)+' — '+escapeText(t.subject)+'</strong><p>وضعیت: '+escapeText(t.status)+'</p></div>').join('');
+  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="support-ticket"><label>موضوع<input name="subject" required maxlength="200"></label><label>شرح درخواست<textarea name="message" rows="4" required maxlength="5000"></textarea></label><button type="submit">ثبت درخواست جدید</button></form><h3>درخواست‌های قبلی</h3>'+(data.items||[]).map(t=>'<div class="customer-address"><strong>'+escapeText(t.ticket_number)+' — '+escapeText(t.subject)+'</strong><p>وضعیت: '+escapeText(t.status)+'</p><button type="button" class="customer-secondary" data-customer-ticket="'+Number(t.id)+'">مشاهده گفتگو</button></div>').join('');
  }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
 }
+
+async function showCustomerSupportMessages(ticketId){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='گفتگوی پشتیبانی';
+ try{
+  const data=await customerRequest('/api/customer/support/tickets/'+Number(ticketId)+'/messages');
+  customerModal.querySelector('.customer-modal-body').innerHTML=(data.items||[]).map(m=>'<div class="customer-address"><strong>'+(m.sender==='support'?'پشتیبانی':'شما')+'</strong><p>'+escapeText(m.message)+'</p></div>').join('')+'<form data-customer-form="support-reply"><input type="hidden" name="ticket_id" value="'+Number(ticketId)+'"><label>پیام جدید<textarea name="message" rows="3" required maxlength="5000"></textarea></label><button type="submit">ارسال پیام</button></form>';
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+
 async function showWholesaleApplication(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='درخواست همکاری عمده';
  try{
