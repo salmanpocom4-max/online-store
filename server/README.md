@@ -8,8 +8,9 @@ Backend API built with Node.js 20+, Express, and PostgreSQL.
 3. Create a private `.env` from `.env.example`.
 4. Create an empty PostgreSQL database.
 5. Review and apply `../database/schema.sql` to that database.
-6. Set `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), and the appropriate `CORS_ORIGIN` in the private server environment.
-7. Run `npm start`.
+6. Review and apply additive migrations in `../database/migrations/` in filename order. The expansion migration adds supporting tables for brands/attributes, suppliers/purchasing, coupons, returns, reviews, support, shipments, banners, audit history, and wishlists. It does not replace the initial schema.
+7. Set `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), and the appropriate `CORS_ORIGIN` in the private server environment.
+8. Run `npm start`.
 
 ## Create the first owner
 Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN_PHONE`, and `ADMIN_PASSWORD` (at least 12 characters). Run `npm run create-owner` once. The script refuses to create an owner if any admin already exists. Remove the three `ADMIN_*` variables immediately after successful creation. Never put credentials in Git or send them in chat.
