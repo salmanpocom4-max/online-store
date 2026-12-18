@@ -24,7 +24,7 @@ const loginLimiter = rateLimit({
   message: { error: 'تعداد تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' }
 });
 
-function requireAdmin(req, res, next) {
+async function requireAdmin(req, res, next) {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 32) {
     return res.status(503).json({ error: 'تنظیمات امنیتی ورود مدیر کامل نشده است.' });
