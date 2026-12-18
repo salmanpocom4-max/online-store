@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 const { pool } = require('./pool');
 const createCatalogExtraRouter = require('./catalog-extra');
 const createOperationsRouter = require('./operations-extra');
+const createGrowthRouter = require('./growth');
 
 const app = express();
 app.disable('x-powered-by');
@@ -790,6 +791,7 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
 
 app.use(createCatalogExtraRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
+app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
