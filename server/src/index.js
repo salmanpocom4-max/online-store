@@ -13,6 +13,7 @@ const createGrowthRouter = require('./growth');
 const createGrowthAdminRouter = require('./growth-admin');
 const createVariantsRouter = require('./variants');
 const createSearchRouter = require('./search');
+const createCustomerCommerceRouter = require('./customer-commerce');
 
 const app = express();
 app.disable('x-powered-by');
@@ -926,6 +927,7 @@ app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL })
 app.use(createGrowthAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createSearchRouter({ pool }));
+app.use(createCustomerCommerceRouter({ pool }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
