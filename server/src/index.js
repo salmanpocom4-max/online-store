@@ -217,12 +217,28 @@ app.delete('/api/admin/categories/:id', requireAdmin, allowRoles('owner', 'manag
   if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
   try {
     const result = await pool.query(
-      `UPDATE categories SET is_active=FALSE, updated_at=NOW()
-       WHERE id=$1 AND is_active=TRUE RETURNING id`,
+      `WITH RECURSIVE category_tree(id) AS (
+         SELECT id FROM categories WHERE id=$1 AND is_active=TRUE
+         UNION ALL
+         SELECT child.id FROM categories child
+         JOIN category_tree parent ON child.parent_id=parent.id
+         WHERE child.is_active=TRUE
+       ),
+       deactivated AS (
+         UPDATE categories SET is_active=FALSE, updated_at=NOW()
+         WHERE id IN (SELECT id FROM category_tree) AND is_active=TRUE
+         RETURNING id
+       )
+       SELECT COUNT(*)::integer AS deactivated_count FROM deactivated`,
       [req.params.id]
     );
-    if (!result.rowCount) return res.status(404).json({ error: 'دسته‌بندی فعال پیدا نشد.' });
-    res.json({ ok: true, message: 'دسته‌بندی غیرفعال شد؛ اطلاعات و محصولات آن حذف نشدند.' });
+    const deactivatedCount = result.rows[0].deactivated_count;
+    if (!deactivatedCount) return res.status(404).json({ error: 'دسته‌بندی فعال پیدا نشد.' });
+    res.json({
+      ok: true,
+      deactivated_count: deactivatedCount,
+      message: 'دسته‌بندی و زیردسته‌های فعال آن غیرفعال شدند؛ محصولات و سوابق حذف نشدند.'
+    });
   } catch (_error) {
     res.status(500).json({ error: 'غیرفعال‌سازی دسته‌بندی ناموفق بود.' });
   }
