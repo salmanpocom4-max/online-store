@@ -268,6 +268,7 @@ $('saveProductButton').addEventListener('click',async()=>{
  try{
   const saved=await request(editingProductId?'/api/admin/products/'+editingProductId:'/api/admin/products',{method:editingProductId?'PATCH':'POST',body:JSON.stringify(body)});
   const productId=editingProductId||saved.item?.id;
+  if(productId){editingProductId=productId;$('saveProductButton').textContent='ذخیره تغییرات'}
   if(Object.keys(attributes).length&&productId){
    let dictionary=(await request('/api/admin/product-attributes')).items||[];
    for(const name of Object.keys(attributes)){
