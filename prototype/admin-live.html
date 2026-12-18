@@ -125,7 +125,7 @@ const routes={products:'/api/admin/products',categories:'/api/admin/categories',
 const columns={
  products:[['name','نام محصول'],['sku','کد کالا'],['category_id','شناسه دسته'],['brand_id','شناسه برند'],['country_of_origin','کشور سازنده'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
  categories:[['name','نام دسته‌بندی'],['slug','شناسه نشانی'],['parent_id','شناسه والد'],['product_count','تعداد محصولات'],['sort_order','ترتیب'],['is_active','فعال']],
- orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['total_toman','مبلغ (تومان)'],['status','وضعیت'],['created_at','تاریخ ثبت']],
+ orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['subtotal_toman','مبلغ کالاها'],['shipping_fee_toman','هزینه ارسال'],['total_toman','مبلغ نهایی'],['shipping_quote_status','وضعیت هزینه ارسال'],['status','وضعیت سفارش'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']],
  payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']]
@@ -199,6 +199,10 @@ $('refreshButton').addEventListener('click',async()=>{
    $('tableHead').innerHTML='<tr>'+columns.products.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.products.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';if(typeof v==='boolean')v=v?'بله':'خیر';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td><button class="secondary" data-product-edit="'+item.id+'">ویرایش</button> '+(item.is_active?'<button class="danger" data-product-disable="'+item.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' محصول دریافت شد.');
+  }else if(kind==='orders'){
+   $('tableHead').innerHTML='<tr>'+columns.orders.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.orders.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.shipping_quote_status!=='accepted'&&!['cancelled','returned'].includes(item.status)?'<button class="secondary" data-shipping-quote="'+Number(item.id)+'" data-current-fee="'+Number(item.shipping_fee_toman||0)+'">تعیین هزینه ارسال</button>':'—')+'</td></tr>').join('');
+   showStatus('dataStatus',items.length+' سفارش دریافت شد. برای هر سفارش در انتظار، هزینه ارسال را تعیین کن تا مشتری تأیید کند.');
   }else if(kind==='payments'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{let v=item[c[0]];if(c[0]==='receipt_image_url'){const url=typeof v==='string'&&/^https:\/\//i.test(v)?v:'';return '<td>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">مشاهده رسید</a>':'—')+'</td>'}if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.method==='card_transfer'&&item.status==='pending'?'<button data-pay-review="verified" data-pay-id="'+item.id+'">تأیید</button> <button class="danger" data-pay-review="rejected" data-pay-id="'+item.id+'">رد پرداخت</button>':'—')+'</td></tr>').join('');
@@ -361,6 +365,17 @@ $('saveVariantButton').addEventListener('click',async()=>{
  }catch(e){showStatus('dataStatus','ذخیره تنوع ناموفق بود: '+e.message)}
 });
 $('tableBody').addEventListener('click',async e=>{
+ const shippingButton=e.target.closest('[data-shipping-quote]');
+ if(shippingButton){
+  const feeRaw=prompt('هزینه ارسال را به تومان وارد کن:',shippingButton.dataset.currentFee||'0');
+  if(feeRaw===null)return;
+  const fee=Number(importDigits(feeRaw));
+  if(!Number.isSafeInteger(fee)||fee<0){showStatus('dataStatus','هزینه ارسال باید عدد صحیح و غیرمنفی باشد.');return}
+  const note=prompt('توضیح برای مشتری (اختیاری):','')||'';
+  try{const result=await request('/api/admin/orders/'+shippingButton.dataset.shippingQuote+'/shipping-quote',{method:'PATCH',body:JSON.stringify({shipping_fee_toman:fee,note})});showStatus('dataStatus',result.message||'هزینه ارسال ثبت شد.');$('refreshButton').click()}
+  catch(err){showStatus('dataStatus','ثبت هزینه ارسال ناموفق بود: '+err.message)}
+  return;
+ }
  const paymentButton=e.target.closest('[data-pay-review]');
  if(paymentButton){
   const decision=paymentButton.dataset.payReview;
