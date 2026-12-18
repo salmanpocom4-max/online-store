@@ -249,8 +249,8 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       }
       const orderNumber = 'YS-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
       const order = await client.query(
-        `INSERT INTO orders(order_number,customer_id,address_id,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,discount_toman,total_toman,customer_note)
-         VALUES($1,$2,$3,'pending_review',$4,'unpaid',$5,0,0,$5,$6)
+        `INSERT INTO orders(order_number,customer_id,address_id,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,discount_toman,total_toman,customer_note,shipping_quote_status)
+         VALUES($1,$2,$3,'pending_review',$4,'unpaid',$5,0,0,$5,$6,'awaiting_store_quote')
          RETURNING id,order_number,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,total_toman,created_at`,
         [orderNumber,req.customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null]
       );
@@ -305,7 +305,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     try {
       const result = await pool.query(
         `SELECT o.id,o.order_number,o.status,o.payment_method,o.payment_status,o.subtotal_toman,
-                o.shipping_fee_toman,o.discount_toman,o.total_toman,o.created_at,
+                o.shipping_fee_toman,o.discount_toman,o.total_toman,o.shipping_quote_status,o.shipping_quote_note,o.created_at,
                 COALESCE(json_agg(json_build_object('id',oi.id,'product_name',oi.product_name_snapshot,
                   'sku',oi.sku_snapshot,'quantity',oi.quantity,'unit_price_toman',oi.unit_price_toman,
                   'line_total_toman',oi.line_total_toman,'variant',oi.variant_label_snapshot))
@@ -316,6 +316,62 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       );
       res.json({ items: result.rows });
     } catch (_error) { res.status(503).json({ error: 'دریافت سفارش‌ها ناموفق بود.' }); }
+  });
+
+
+  router.post('/api/customer/orders/:id/shipping-quote', requireCustomer, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+    const decision = req.body && req.body.decision;
+    if (!['accepted','rejected'].includes(decision)) return res.status(400).json({ error: 'پاسخ هزینه ارسال معتبر نیست.' });
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const order = await client.query(
+        'SELECT id,shipping_quote_status,status,total_toman FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',
+        [req.params.id,req.customer.id]
+      );
+      if (!order.rowCount || order.rows[0].shipping_quote_status !== 'pending_customer' ||
+          ['cancelled','returned'].includes(order.rows[0].status)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'هزینه ارسال در انتظار تأیید برای این سفارش وجود ندارد.' });
+      }
+      const updated = await client.query(
+        'UPDATE orders SET shipping_quote_status=$1,updated_at=NOW() WHERE id=$2 RETURNING id,order_number,shipping_fee_toman,total_toman,shipping_quote_status',
+        [decision,req.params.id]
+      );
+      await client.query('COMMIT');
+      res.json({ item: updated.rows[0], message: decision === 'accepted' ? 'هزینه ارسال تأیید شد؛ سفارش برای بررسی نهایی فروشگاه آماده است.' : 'هزینه ارسال رد شد؛ می‌توانی سفارش را لغو کنی.' });
+    } catch (_error) {
+      await client.query('ROLLBACK');
+      res.status(503).json({ error: 'ثبت پاسخ هزینه ارسال ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  router.post('/api/customer/orders/:id/cancel', requireCustomer, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const order = await client.query(
+        'SELECT id,status,payment_status FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',
+        [req.params.id,req.customer.id]
+      );
+      if (!order.rowCount || !['pending_review','awaiting_payment'].includes(order.rows[0].status) ||
+          order.rows[0].payment_status !== 'unpaid') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'این سفارش در وضعیت قابل لغو توسط مشتری نیست.' });
+      }
+      await client.query("UPDATE orders SET status='cancelled',updated_at=NOW() WHERE id=$1", [req.params.id]);
+      await client.query('COMMIT');
+      res.json({ ok: true, message: 'سفارش لغو شد و موجودی رزروشده آزاد گردید.' });
+    } catch (_error) {
+      await client.query('ROLLBACK');
+      res.status(503).json({ error: 'لغو سفارش ناموفق بود.' });
+    } finally { client.release(); }
   });
 
   router.get('/api/customer/support/tickets', requireCustomer, async (req, res) => {
