@@ -82,3 +82,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Corrected the regular expression and re-fetched the file; the source now contains the intended HTTPS-only pattern.
 - A new validation run for this correction has not yet appeared in the Actions run lookup, so the fix is committed and source-confirmed but its rerun remains unverified.
 - No visual design, database schema, deployment, or customer data was changed.
+
+## Further validation and setup hardening (2026-12-18)
+- Corrected the HTTPS-only receipt URL regular expression in prototype/admin-live.html. The first attempted correction still had a missing regex delimiter; the subsequent correction was verified by GitHub Actions validation run #15, which passed backend, storefront, and inline admin JavaScript syntax checks.
+- Product stock validation now rejects values above PostgreSQL INTEGER maximum (2,147,483,647) and unsafe numeric values; product category query IDs now require a strict positive integer string rather than accepting parseInt prefixes such as "12abc".
+- Initial owner creation now validates trimmed name/phone/password limits and uses a PostgreSQL advisory transaction lock plus a transaction around the empty-admin check and insert, preventing concurrent first-run attempts from both creating an owner. The source was re-fetched after the change.
+- GitHub Actions validation run #19 for the owner-setup changes was observed queued; its final result is still pending.
+- GitHub Pages was not enabled in repository settings, so its publish workflow failed at Configure Pages before upload/deployment. To respect the decision to defer publishing, pages.yml now runs only when manually dispatched; it will not attempt deployment on every push. The existing raw.githack preview links remain separate and unchanged.
+- No production database, customer records, store appearance, SMS, payment gateway, or server deployment was changed.
