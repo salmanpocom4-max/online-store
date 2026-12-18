@@ -90,3 +90,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - GitHub Actions validation run #19 for the owner-setup changes was observed queued; its final result is still pending.
 - GitHub Pages was not enabled in repository settings, so its publish workflow failed at Configure Pages before upload/deployment. To respect the decision to defer publishing, pages.yml now runs only when manually dispatched; it will not attempt deployment on every push. The existing raw.githack preview links remain separate and unchanged.
 - No production database, customer records, store appearance, SMS, payment gateway, or server deployment was changed.
+
+## Database connection failure handling (2026-12-18)
+- Reviewed all async route handlers for awaited operations occurring before their error-handling blocks; none were found in that scan.
+- Five transactional routes (product create/update, order status update, manual payment review, and inventory movement) previously acquired a PostgreSQL client before entering their try/catch blocks. Connection acquisition failures could escape Express 4 async error handling.
+- Moved client acquisition into its own guarded block and return a clear HTTP 503 response when the database pool cannot provide a connection. Re-fetched the source and confirmed all five acquisition sites are guarded.
+- GitHub Actions validation for this change was observed queued/in progress; final result is not yet confirmed at the time of this update.
+- No database records, schema, customer data, or visual design were changed.
