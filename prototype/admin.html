@@ -20,7 +20,12 @@
 <div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" required value="1"></label></div>
 <div class="actions"><button class="primary" type="submit" id="saveButton">ثبت محصول</button><button class="secondary" type="button" id="cancelButton" hidden>لغو ویرایش</button></div><div class="notice" id="notice" role="status"></div>
 </form>
-<p class="hint">در مرحله بعد، ورود گروهی از فایل Excel و اتصال این پنل به پایگاه داده و حساب مدیر ساخته می‌شود.</p></section>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h2>ورود گروهی از Excel</h2>
+<label class="field"><span>فایل Excel یا CSV را انتخاب کن</span><input id="excelFile" type="file" accept=".xlsx,.xls,.csv"></label>
+<div class="actions"><button class="secondary" type="button" id="importButton">افزودن محصولات فایل</button><button class="secondary" type="button" id="templateButton">دریافت فایل نمونه</button></div>
+<div class="notice" id="importNotice" role="status"></div>
+<p class="hint">ستون‌های فایل باید شامل «نام محصول»، «دسته‌بندی»، «قیمت» و «موجودی» باشند. ورود گروهی در این نسخه فقط روی همین مرورگر انجام می‌شود.</p></section>
 </div></main>
 <script>
 const KEY='store_demo_products_v1';
@@ -48,5 +53,50 @@ $('productRows').addEventListener('click',e=>{
  if(del){if(!confirm('این محصول نمونه از فهرست آزمایشی حذف شود؟'))return;products=products.filter(p=>p.id!==Number(del));persist();$('notice').textContent='محصول از فهرست آزمایشی حذف شد.'}
 });
 function resetForm(){editing=null;$('productForm').reset();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;$('notice').textContent=''}
-$('cancelButton').addEventListener('click',resetForm);render();
+$('cancelButton').addEventListener('click',resetForm);
+function loadSheetLibrary(){
+ return new Promise((resolve,reject)=>{
+  if(window.XLSX){resolve();return}
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  script.onload=resolve;script.onerror=()=>reject(new Error('بارگذاری ابزار خواندن Excel انجام نشد. اینترنت را بررسی کن.'));
+  document.head.appendChild(script);
+ });
+}
+function normalizeHeader(v){
+ return String(v||'').trim().toLowerCase().replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\s_]+/g,'');
+}
+$('templateButton').addEventListener('click',()=>{
+ const csv='نام محصول,دسته‌بندی,قیمت,موجودی\nنمونه کالا,سایر,250000,5\n';
+ const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='نمونه-ورود-محصولات.csv';a.click();URL.revokeObjectURL(url);
+});
+$('importButton').addEventListener('click',async()=>{
+ const file=$('excelFile').files[0];
+ if(!file){$('importNotice').textContent='اول فایل را انتخاب کن.';return}
+ $('importNotice').textContent='در حال خواندن فایل...';
+ try{
+  await loadSheetLibrary();
+  const data=await file.arrayBuffer();
+  const book=XLSX.read(data,{type:'array'});
+  const rows=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{defval:''});
+  if(!rows.length)throw new Error('فایل خالی است یا سطر اطلاعات ندارد.');
+  const imported=[];
+  for(const row of rows){
+   const obj={};for(const [k,v] of Object.entries(row))obj[normalizeHeader(k)]=v;
+   const name=obj['ناممحصول']??obj['نام']??obj['محصول'];
+   const category=obj['دستهبندی']??obj['گروه']??'سایر';
+   const price=Number(String(obj['قیمت']??obj['قیمتتومان']??'').replace(/[،,٬\s]/g,''));
+   const stock=Number(String(obj['موجودی']??obj['تعداد']??0).replace(/[،,٬\s]/g,''));
+   if(String(name).trim()&&Number.isFinite(price)&&price>=0&&Number.isFinite(stock)&&stock>=0){
+    imported.push({id:Date.now()+imported.length,name:String(name).trim().slice(0,80),category:String(category).trim()||'سایر',price,stock});
+   }
+  }
+  if(!imported.length)throw new Error('محصول معتبری پیدا نشد. نام ستون‌ها و قیمت و موجودی را بررسی کن.');
+  products=products.concat(imported);persist();
+  $('importNotice').textContent=money(imported.length)+' محصول به فهرست آزمایشی اضافه شد.';
+  $('excelFile').value='';
+ }catch(err){$('importNotice').textContent=err.message||'خواندن فایل ناموفق بود.'}
+});
+render();
 </script></body></html>
