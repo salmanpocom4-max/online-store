@@ -299,3 +299,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added responsive modal styling for account and checkout flows.
 - Customer return/review/support/wholesale APIs exist, but their customer-facing screens are still pending. OTP and order UI have not been tested in a browser or against staging; SMS provider and migration setup are still absent.
 - GitHub Actions run lookup for the latest UI commit did not return a workflow run. Syntax validation is therefore pending, not passed.
+
+
+## Customer self-service UI expansion (2026-12-19)
+- Added customer order history in the account dialog, including verified-purchase review submission for delivered order items and return requests with per-item quantity selection.
+- Added customer support ticket creation, ticket list, message history and authenticated customer replies.
+- Added wholesale/partner group discovery and customer membership application form.
+- Added a public endpoint that exposes only active wholesale/partner group names and approval requirements.
+- These screens call the customer API; runtime/browser validation remains pending. They require the final additive migration and a configured SMS provider for customer sign-in.
