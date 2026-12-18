@@ -92,6 +92,12 @@
 <label class="field">موجودی (اختیاری)<input id="productStock" type="number" min="0" step="1"></label>
 <label class="field">تصویر محصول (اختیاری، HTTPS)<input id="productImage" type="url" maxlength="2000"></label>
 <label class="field">توضیحات کوتاه (اختیاری)<input id="productDescription" maxlength="1000"></label><label class="field">مشخصات و مدل (اختیاری، JSON)<textarea id="productAttributes" rows="3" maxlength="5000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></label>
+<label class="field">قیمت اصلی قبل از تخفیف (تومان، اختیاری)<input id="productOriginalPrice" type="number" min="0" step="1"></label>
+<label class="field">کد فنی محصول (اختیاری)<input id="productTechnicalCode" maxlength="100"></label>
+<label class="field">تصاویر بیشتر محصول (هر نشانی HTTPS در یک خط)<textarea id="productExtraImages" rows="3" maxlength="12000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
+<label class="field">شناسه محصولات مشابه (با کاما جدا کن)<input id="productSimilarIds" inputmode="numeric"></label>
+<label class="field">شناسه قطعات مکمل (با کاما جدا کن)<input id="productComplementaryIds" inputmode="numeric"></label>
+<div class="field" style="grid-column:1/-1"><span>اطلاعات تکمیلی فعلی</span><div id="productDetailExisting" class="status">برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.</div></div>
 </div>
 <div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
@@ -291,8 +297,8 @@ async function loadProductMeta(){
 }
 function resetProductForm(){
  editingProductId=null;
- ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes'].forEach(id=>$(id).value='');
- $('productCategory').value='';$('productBrand').value='';
+ ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes','productOriginalPrice','productTechnicalCode','productExtraImages','productSimilarIds','productComplementaryIds'].forEach(id=>$(id).value='');
+ $('productCategory').value='';$('productBrand').value='';$('productDetailExisting').textContent='برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.';
  $('saveProductButton').textContent='ثبت محصول';$('cancelProductButton').classList.add('hidden');
 }
 $('productName').addEventListener('input',()=>{if(!$('productSlug').value.trim())$('productSlug').value=$('productName').value.trim().replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')});
@@ -321,7 +327,20 @@ $('saveProductButton').addEventListener('click',async()=>{
    const values=Object.entries(attributes).map(([name,value])=>({attribute_id:dictionary.find(item=>item.name.trim().toLocaleLowerCase('fa')===name.trim().toLocaleLowerCase('fa')).id,value:value.trim()}));
    await request('/api/admin/products/'+productId+'/attributes',{method:'PUT',body:JSON.stringify({attributes:values})});
   }
-  showStatus('dataStatus',editingProductId?'محصول و مشخصات آن ویرایش شد.':'محصول و مشخصات آن ثبت شد.');resetProductForm();$('refreshButton').click();
+  if(productId){
+   const originalRaw=$('productOriginalPrice').value.trim(),technical=$('productTechnicalCode').value.trim();
+   const imageUrls=$('productExtraImages').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   if(imageUrls.some(url=>!/^https:\/\//i.test(url)))throw new Error('نشانی تصاویر بیشتر باید با HTTPS شروع شود.');
+   const parseIds=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(!/^[1-9]\d*$/.test(x)||!Number.isSafeInteger(Number(x)))throw new Error('شناسه محصولات مرتبط باید عدد مثبت باشد.');return Number(x)});
+   const similar=parseIds('productSimilarIds'),complementary=parseIds('productComplementaryIds');
+   if(new Set(similar).size!==similar.length||new Set(complementary).size!==complementary.length)throw new Error('شناسه تکراری در فهرست محصولات مرتبط وجود دارد.');
+   await request('/api/admin/products/'+productId+'/detail',{method:'PATCH',body:JSON.stringify({
+    original_price_toman:originalRaw?Number(originalRaw):null,technical_code:technical||null,
+    images:imageUrls.map((url,i)=>({url,alt_text:name,sort_order:i+1,is_primary:false})),
+    relations:[...similar.map((id,i)=>({product_id:id,type:'similar',sort_order:i})),...complementary.map((id,i)=>({product_id:id,type:'complementary',sort_order:i}))]
+   })});
+  }
+  showStatus('dataStatus',editingProductId?'محصول و همه جزئیات آن ویرایش شد.':'محصول و همه جزئیات آن ثبت شد.');resetProductForm();$('refreshButton').click();
  }catch(e){showStatus('dataStatus','ذخیره محصول یا مشخصات آن ناموفق بود: '+e.message)}
 });
 async function loadVariantProducts(){
@@ -387,7 +406,17 @@ $('tableBody').addEventListener('click',async e=>{
  }
  const productEdit=e.target.closest('[data-product-edit]'),productDisable=e.target.closest('[data-product-disable]');
  if(productEdit){
-  try{await loadProductMeta();const item=productItems.find(p=>String(p.id)===productEdit.dataset.productEdit);if(!item)return;editingProductId=item.id;$('productName').value=item.name||'';$('productSlug').value=item.slug||'';$('productSku').value=item.sku||'';$('productCategory').value=item.category_id||'';$('productBrand').value=item.brand_id||'';$('productCountry').value=item.country_of_origin||'';$('productPrice').value=item.price_toman;$('productStock').value=item.stock_quantity;$('productImage').value=item.image_url||'';$('productDescription').value=item.description||'';try{const specs=await request('/api/products/'+item.id+'/attributes');$('productAttributes').value=JSON.stringify(Object.fromEntries((specs.items||[]).map(x=>[x.name,x.value])),null,2)}catch{$('productAttributes').value='{}'}$('saveProductButton').textContent='ذخیره تغییرات';$('cancelProductButton').classList.remove('hidden');$('productTools').scrollIntoView({behavior:'smooth',block:'start'})}
+   try{
+    await loadProductMeta();const item=productItems.find(p=>String(p.id)===productEdit.dataset.productEdit);if(!item)return;
+    editingProductId=item.id;$('productName').value=item.name||'';$('productSlug').value=item.slug||'';$('productSku').value=item.sku||'';$('productCategory').value=item.category_id||'';$('productBrand').value=item.brand_id||'';$('productCountry').value=item.country_of_origin||'';$('productPrice').value=item.price_toman;$('productStock').value=item.stock_quantity;$('productImage').value=item.image_url||'';$('productDescription').value=item.description||'';
+    try{const specs=await request('/api/products/'+item.id+'/attributes');$('productAttributes').value=JSON.stringify(Object.fromEntries((specs.items||[]).map(x=>[x.name,x.value])),null,2)}catch{$('productAttributes').value='{}'}
+    const detail=await request('/api/admin/products/'+item.id+'/detail');
+    $('productOriginalPrice').value=detail.item.original_price_toman??'';$('productTechnicalCode').value=detail.item.technical_code||'';
+    $('productSimilarIds').value=(detail.relations||[]).filter(x=>x.type==='similar').map(x=>x.product_id).join(', ');
+    $('productComplementaryIds').value=(detail.relations||[]).filter(x=>x.type==='complementary').map(x=>x.product_id).join(', ');
+    const imgs=detail.images||[];$('productDetailExisting').textContent='تصاویر ثبت‌شده: '+imgs.length+' مورد'+(imgs.length?'؛ '+imgs.map(x=>x.image_url).join(' | '):'')+'. تصاویر قبلی حذف نمی‌شوند؛ نشانی‌های جدید را در کادر تصاویر بیشتر وارد کن.';
+    $('saveProductButton').textContent='ذخیره تغییرات';$('cancelProductButton').classList.remove('hidden');$('productTools').scrollIntoView({behavior:'smooth',block:'start'})
+   }
   catch(err){showStatus('dataStatus','دریافت اطلاعات محصول ناموفق بود: '+err.message)}
  }
  if(productDisable){if(!confirm('محصول غیرفعال شود؟ اطلاعات، سفارش‌ها و سوابق آن حذف نمی‌شوند.'))return;try{await request('/api/admin/products/'+productDisable.dataset.productDisable,{method:'DELETE'});showStatus('dataStatus','محصول غیرفعال شد؛ اطلاعات حذف نشد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','غیرفعال‌سازی محصول ناموفق بود: '+err.message)}return}
