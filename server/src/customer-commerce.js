@@ -310,7 +310,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     }
     const guestSeen=new Set();
     for(const item of b.items){
-      if(!item||! /^[1-9]\\d*$/.test(String(item.product_id))||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>50||(item.variant_id!==undefined&&item.variant_id!==null&&!/^[1-9]\\d*$/.test(String(item.variant_id)))||guestSeen.has(String(item.product_id)+':'+String(item.variant_id||''))){
+      if(!item||! /^[1-9]\d*$/.test(String(item.product_id))||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>50||(item.variant_id!==undefined&&item.variant_id!==null&&!/^[1-9]\\d*$/.test(String(item.variant_id)))||guestSeen.has(String(item.product_id)+':'+String(item.variant_id||''))){
         return res.status(400).json({error:'یکی از اقلام سفارش مهمان نامعتبر یا تکراری است.'});
       }
       guestSeen.add(String(item.product_id)+':'+String(item.variant_id||''));
