@@ -1,0 +1,36 @@
+name: Validate project code
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check backend JavaScript
+        run: |
+          node --check server/src/index.js
+          node --check server/src/pool.js
+          node --check server/scripts/create-owner.js
+      - name: Check storefront JavaScript
+        run: node --check prototype/app.js
+      - name: Check inline admin JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('prototype/admin-live.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline script found in admin-live.html');
+          scripts.forEach((match, index) => new vm.Script(match[1], { filename: 'admin-live.html:inline-' + index }));
+          console.log('Inline admin JavaScript syntax is valid.');
+          NODE
