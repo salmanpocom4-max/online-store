@@ -29,7 +29,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
 - `GET /api/admin/orders` — authenticated order list; supports `status`, `q`, `limit`, and `offset`.
 - `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review.
-- `GET /api/admin/customers` — authenticated customer list with search, order totals, and saved addresses.
+- `GET /api/admin/payments` — authenticated payment list; supports status and customer/order search.\n- `PATCH /api/admin/payments/:id/review` — manually verify or reject pending card-transfer payments; verification requires the amount to match the order total.\n- `GET /api/admin/customers` — authenticated customer list with search, order totals, and saved addresses.
 - `PATCH /api/admin/customers/:id` — update a customer's display name without changing their phone number or order history.
 - `GET /api/admin/inventory` — searchable inventory list; supports `low_stock=true` for products with five or fewer units.
 - `GET /api/admin/inventory/:productId/history` — recent stock movement history for a product.
@@ -38,4 +38,4 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire after two hours. Product writes are restricted to owner, manager, and catalog roles. Admin passwords are stored as bcrypt hashes. SQL statements are parameterized.
 
 ## Important
-This API code has not yet been deployed or tested against a live database. Do not expose a production database until HTTPS, backups, environment secrets, and deployment settings are configured. Customer OTP/SMS, order creation, and payments are not implemented yet. A separate connection-ready admin page is available at `prototype/admin-live.html`; it can check API health, log in, and read products, orders, customers, and inventory after the API is deployed. The existing demo admin page remains separate and continues to use browser-local sample data.
+This API code has not yet been deployed or tested against a live database. Do not expose a production database until HTTPS, backups, environment secrets, and deployment settings are configured. Customer OTP/SMS, order creation, and payments are not implemented yet. A separate connection-ready admin page is available at `prototype/admin-live.html`; it can check API health, log in, and read products, categories, orders, payments, customers, and inventory after the API is deployed. The existing demo admin page remains separate and continues to use browser-local sample data.
