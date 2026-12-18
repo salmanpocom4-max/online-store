@@ -135,7 +135,7 @@ const columns={
  orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['subtotal_toman','مبلغ کالاها'],['shipping_fee_toman','هزینه ارسال'],['total_toman','مبلغ نهایی'],['shipping_quote_status','وضعیت هزینه ارسال'],['status','وضعیت سفارش'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']],
- payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']]
+ payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']],
  reviews:[['product_name','محصول'],['customer_name','خریدار'],['rating','امتیاز'],['title','عنوان نظر'],['body','متن نظر'],['status','وضعیت'],['created_at','تاریخ ثبت']],
 };
 function base(){return $('apiUrl').value.trim().replace(/\/+$/,'')}
