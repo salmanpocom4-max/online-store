@@ -133,7 +133,7 @@ const returnStatuses={requested:'در انتظار بررسی',approved:'تأی�
 const columns={
  products:[['name','نام محصول'],['sku','کد کالا'],['category_id','شناسه دسته'],['brand_id','شناسه برند'],['country_of_origin','کشور سازنده'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
  categories:[['name','نام دسته‌بندی'],['slug','شناسه نشانی'],['parent_id','شناسه والد'],['product_count','تعداد محصولات'],['sort_order','ترتیب'],['is_active','فعال']],
- orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['subtotal_toman','مبلغ کالاها'],['shipping_fee_toman','هزینه ارسال'],['total_toman','مبلغ نهایی'],['shipping_quote_status','وضعیت هزینه ارسال'],['status','وضعیت سفارش'],['created_at','تاریخ ثبت']],
+ orders:[['order_number','شماره سفارش'],['checkout_type','نوع خرید'],['customer_name','مشتری'],['customer_phone','موبایل'],['subtotal_toman','مبلغ کالاها'],['shipping_fee_toman','هزینه ارسال'],['total_toman','مبلغ نهایی'],['shipping_quote_status','وضعیت هزینه ارسال'],['status','وضعیت سفارش'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']],
  payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']],
