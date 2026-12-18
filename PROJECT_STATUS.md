@@ -105,3 +105,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added additive migration `database/migrations/20261218_expand_store_features.sql` for brands and product attributes, suppliers and purchasing, coupons/redemptions, returns, reviews, support tickets/messages, shipments, banners, admin audit logs, and customer wishlists. It adds one nullable brand reference to products. It contains no DROP, DELETE, or data rewrite statements.
 - These files establish the roadmap and database foundation only. They do not yet provide the corresponding APIs, admin/storefront screens, or external integrations. The migration has not been applied to any database.
 - Continue implementing in tested feature groups. Preserve all existing pages and data. Do not change the visual design until the user has seen and approved a proposal. Do not deploy or configure live SMS/payment services without the required provider details and explicit authorization.
+
+
+## First expanded API feature group (2026-12-18)
+- Added public active-brand listing and protected brand management endpoints (list/create/edit/soft-deactivate).
+- Connected product create/edit and public/admin product reads to the new nullable `brand_id` column from the additive migration.
+- Added protected product-specification dictionary listing/creation, transactional product specification upsert, and public specification reads for active products.
+- Product specification updates preserve existing values for attributes omitted from the request; they do not bulk-delete unspecified values.
+- Updated the API endpoint documentation. These routes require the additive migration to be applied before use.
+- Source-level syntax/CI validation is pending for the latest commits. No UI, existing database, production deployment, SMS, or payment gateway was changed.
