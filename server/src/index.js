@@ -68,6 +68,23 @@ function allowRoles(...roles) {
   };
 }
 
+
+async function recordAdminAudit(req, action, entityType, entityId, beforeData = null, afterData = null) {
+  try {
+    await pool.query(
+      `INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)`,
+      [req.admin.sub,action,entityType,String(entityId),beforeData ? JSON.stringify(beforeData) : null,
+       afterData ? JSON.stringify(afterData) : null,req.ip || null,
+       typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0,1000) : null]
+    );
+  } catch (error) {
+    // Audit storage failure must be visible to operators without hiding the
+    // successful business operation from the caller.
+    console.error('Admin audit write failed:', error.message);
+  }
+}
+
 function validPositiveId(value) {
   return /^\d+$/.test(String(value)) && Number(value) > 0;
 }
@@ -263,6 +280,7 @@ app.post('/api/admin/brands', requireAdmin, allowRoles('owner','manager','catalo
       'INSERT INTO brands (name,slug,description,logo_url) VALUES ($1,$2,$3,$4) RETURNING id,name,slug,description,logo_url,is_active',
       [b.name.trim(),b.slug.trim(),b.description || null,b.logo_url || null]
     );
+    await recordAdminAudit(req,'brand.create','brand',result.rows[0].id,null,result.rows[0]);
     res.status(201).json({ item: result.rows[0] });
   } catch (error) {
     if (error.code === '23505') return res.status(409).json({ error: 'نام یا شناسه نشانی برند تکراری است.' });
@@ -838,6 +856,24 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
   } finally {
     client.release();
   }
+});
+
+
+app.get('/api/admin/audit-logs', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
+  const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
+  const entity=typeof req.query.entity_type==='string'?req.query.entity_type.trim().slice(0,80):'';
+  try {
+    const result=await pool.query(
+      `SELECT l.id,l.action,l.entity_type,l.entity_id,l.before_data,l.after_data,l.ip_address,l.created_at,
+              a.full_name AS admin_name
+       FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id
+       WHERE ($1='' OR l.entity_type=$1)
+       ORDER BY l.created_at DESC,l.id DESC LIMIT $2 OFFSET $3`,
+      [entity,limit,offset]
+    );
+    res.json({items:result.rows,limit,offset});
+  } catch(_error) { res.status(500).json({error:'دریافت سوابق فعالیت مدیران ناموفق بود.'}); }
 });
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
@@ -1417,6 +1453,7 @@ app.listen(port, () => {
 });
 +values.length+' RETURNING id,name,slug,description,logo_url,is_active',values);
     if (!result.rowCount) return res.status(404).json({ error: 'برند پیدا نشد.' });
+    await recordAdminAudit(req,'brand.update','brand',req.params.id,null,result.rows[0]);
     res.json({ item: result.rows[0] });
   } catch (error) {
     if (error.code === '23505') return res.status(409).json({ error: 'نام یا شناسه نشانی برند تکراری است.' });
@@ -1429,6 +1466,7 @@ app.delete('/api/admin/brands/:id', requireAdmin, allowRoles('owner','manager','
   try {
     const result = await pool.query('UPDATE brands SET is_active=FALSE,updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',[req.params.id]);
     if (!result.rowCount) return res.status(404).json({ error: 'برند فعال پیدا نشد.' });
+    await recordAdminAudit(req,'brand.deactivate','brand',req.params.id,null,{is_active:false});
     res.json({ ok:true,message:'برند غیرفعال شد؛ محصولات و سوابق آن حذف نشدند.' });
   } catch (_error) {
     res.status(500).json({ error: 'غیرفعال‌سازی برند ناموفق بود.' });
@@ -1452,6 +1490,7 @@ app.post('/api/admin/product-attributes', requireAdmin, allowRoles('owner','mana
     return res.status(400).json({error:'نام، واحد، وضعیت فیلتر و ترتیب ویژگی معتبر نیست.'});
   try {
     const result=await pool.query('INSERT INTO product_attributes (name,unit,is_filterable,sort_order) VALUES ($1,$2,$3,$4) RETURNING id,name,unit,is_filterable,sort_order,is_active',[name,unit,filterable,sort]);
+    await recordAdminAudit(req,'product_attribute.create','product_attribute',result.rows[0].id,null,result.rows[0]);
     res.status(201).json({item:result.rows[0]});
   } catch(error) {
     if(error.code==='23505')return res.status(409).json({error:'این ویژگی قبلاً ثبت شده است.'});
@@ -1487,10 +1526,11 @@ app.put('/api/admin/products/:id/attributes', requireAdmin, allowRoles('owner','
       [req.params.id]
     );
     await client.query('COMMIT');
+    await recordAdminAudit(req,'product.specifications.update','product',req.params.id,null,{attributes:result.rows});
     res.json({items:result.rows});
   } catch(_error) {
     await client.query('ROLLBACK');
-    res.status(500).json({error:'ذخیره ویژگی‌های محصول ناموفق بود.'});
+    res.status(500).json({error:'ذخیره ویژگی‌های محصول ناموفق بود.'}
   } finally { client.release(); }
 });
 
