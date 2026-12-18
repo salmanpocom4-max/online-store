@@ -25,7 +25,7 @@ function showToast(message) {
 function normalizeSearch(value) {
   return String(value || '').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک')
     .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .replace(/[\\u064B-\\u065F\\u0670]/g,'').trim();
+    .replace(/[ًٌٍَُِّْٰ]/g,'').trim();
 }
 function editDistance(a,b) {
   if (a.length > 48 || b.length > 48) return 99;
@@ -41,9 +41,9 @@ function matchesSearch(card,term) {
   if(!term)return true;
   const haystack=normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model].join(' '));
   if(haystack.includes(term))return true;
-  return term.split(/\\s+/).some(word=>{
+  return term.split(/\s+/).some(word=>{
     if(word.length<3)return false;
-    return haystack.split(/\\s+/).some(part=>part.length>=3&&editDistance(word,part)<=Math.max(1,Math.floor(word.length*0.25)));
+    return haystack.split(/\s+/).some(part=>part.length>=3&&editDistance(word,part)<=Math.max(1,Math.floor(word.length*0.25)));
   });
 }
 function updateSearchSuggestions(term) {
