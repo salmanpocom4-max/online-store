@@ -34,7 +34,7 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="variants">تنوع محصولات</button>
 </div>
 <div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="categoryTools" class="panel hidden">
 <h2>مدیریت دسته‌بندی‌ها</h2><div class="grid">
@@ -44,6 +44,18 @@
 <label class="field">ترتیب نمایش<input id="catSort" type="number" min="0" max="100000" value="0"></label>
 </div><div class="actions"><button id="saveCategoryButton">ثبت دسته‌بندی</button><button id="cancelCategoryButton" class="secondary hidden">لغو ویرایش</button></div>
 <p class="muted">غیرفعال‌کردن دسته‌بندی، اطلاعات و محصولات را حذف نمی‌کند.</p></section>
+<section id="variantTools" class="panel hidden">
+<h2>مدیریت تنوع محصول</h2><p class="muted">قیمت، موجودی و کد فنی هر ترکیب جداگانه ذخیره می‌شود. غیرفعال‌سازی، سابقه را حذف نمی‌کند.</p>
+<div class="grid">
+<label class="field">محصول<select id="variantProduct" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white"></select></label>
+<label class="field">کد فنی / SKU<input id="variantSku" maxlength="80"></label>
+<label class="field">ویژگی‌ها (JSON)<input id="variantOptions" maxlength="1500" value='{"رنگ":"مشکی","سایز":"۴۲"}'></label>
+<label class="field">قیمت (تومان)<input id="variantPrice" type="number" min="0" step="1"></label>
+<label class="field">موجودی<input id="variantStock" type="number" min="0" step="1"></label>
+<label class="field">نشانی تصویر HTTPS (اختیاری)<input id="variantImage" type="url" maxlength="2000"></label>
+</div>
+<div class="actions"><button id="saveVariantButton">ثبت تنوع</button><button id="cancelVariantButton" class="secondary hidden">لغو ویرایش</button><button id="loadVariantProductsButton" class="secondary">به‌روزرسانی فهرست محصولات</button></div>
+</section>
 <div class="status" id="dataStatus">پس از ورود، یکی از بخش‌ها را انتخاب و اطلاعات را دریافت کن.</div>
 <div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
 </section>
@@ -51,8 +63,8 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let token='',kind='products',editingCategoryId=null;
-const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار'};
+let token='',kind='products',editingCategoryId=null,editingVariantId=null,variantProducts=[];
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',variants:'تنوع محصولات'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
 const columns={
  products:[['name','نام محصول'],['sku','کد کالا'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
@@ -94,7 +106,7 @@ $('logoutButton').addEventListener('click',()=>{token='';$('workspace').classLis
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
 });
@@ -116,6 +128,7 @@ $('saveCategoryButton').addEventListener('click',async()=>{
 $('cancelCategoryButton').addEventListener('click',resetCategoryForm);
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ if(kind==='variants'){await loadVariants();return}
  showStatus('dataStatus','در حال دریافت '+labels[kind]+'...');
  try{
   const d=await request(routes[kind]);
@@ -145,6 +158,47 @@ $('refreshButton').addEventListener('click',async()=>{
   }
  }catch(e){showStatus('dataStatus','دریافت اطلاعات ناموفق بود: '+e.message)}
 });
+
+async function loadVariantProducts(){
+ const data=await request('/api/admin/products?limit=100');
+ variantProducts=Array.isArray(data.items)?data.items:[];
+ const select=$('variantProduct'),previous=select.value;
+ select.innerHTML=variantProducts.map(p=>'<option value="'+p.id+'">'+escapeHtml(String(p.name||('محصول '+p.id)))+'</option>').join('');
+ if(variantProducts.some(p=>String(p.id)===previous))select.value=previous;
+}
+async function loadVariants(){
+ showStatus('dataStatus','در حال دریافت تنوع‌های محصول...');
+ try{
+  if(!variantProducts.length)await loadVariantProducts();
+  const productId=$('variantProduct').value;
+  if(!productId){$('tableHead').innerHTML='';$('tableBody').innerHTML='';showStatus('dataStatus','ابتدا یک محصول در پنل ثبت کن.');return}
+  const data=await request('/api/admin/products/'+productId+'/variants'),items=data.items||[];
+  $('tableHead').innerHTML='<tr><th>ویژگی‌ها</th><th>کد فنی</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr>';
+  $('tableBody').innerHTML=items.map(v=>'<tr><td>'+escapeHtml(JSON.stringify(v.option_values||{}))+'</td><td>'+escapeHtml(v.sku||'—')+'</td><td>'+escapeHtml(String(v.price_toman))+'</td><td>'+escapeHtml(String(v.stock_quantity))+'</td><td>'+(v.is_active?'فعال':'غیرفعال')+'</td><td><button class="secondary" data-variant-edit="'+v.id+'">ویرایش</button> '+(v.is_active?'<button class="danger" data-variant-disable="'+v.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
+  showStatus('dataStatus',items.length+' تنوع برای این محصول دریافت شد.');
+ }catch(e){showStatus('dataStatus','دریافت تنوع‌ها ناموفق بود: '+e.message)}
+}
+function resetVariantForm(){
+ editingVariantId=null;$('variantSku').value='';$('variantOptions').value='{"رنگ":"مشکی","سایز":"۴۲"}';
+ $('variantPrice').value='';$('variantStock').value='';$('variantImage').value='';
+ $('saveVariantButton').textContent='ثبت تنوع';$('cancelVariantButton').classList.add('hidden');
+}
+$('loadVariantProductsButton').addEventListener('click',async()=>{try{await loadVariantProducts();showStatus('dataStatus','فهرست محصولات به‌روز شد.')}catch(e){showStatus('dataStatus','دریافت محصولات ناموفق بود: '+e.message)}});
+$('variantProduct').addEventListener('change',()=>{resetVariantForm();loadVariants()});
+$('cancelVariantButton').addEventListener('click',resetVariantForm);
+$('saveVariantButton').addEventListener('click',async()=>{
+ if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ const productId=$('variantProduct').value,price=Number($('variantPrice').value),stock=Number($('variantStock').value);
+ const sku=$('variantSku').value.trim(),image=$('variantImage').value.trim();
+ let option_values;try{option_values=JSON.parse($('variantOptions').value)}catch{showStatus('dataStatus','ساختار ویژگی‌ها باید JSON معتبر باشد.');return}
+ if(!productId||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','محصول، قیمت و موجودی معتبر را وارد کن.');return}
+ const body={option_values,price_toman:price,stock_quantity:stock,sku:sku||null,image_url:image||null};
+ try{
+  const path=editingVariantId?'/api/admin/variants/'+editingVariantId:'/api/admin/products/'+productId+'/variants';
+  await request(path,{method:editingVariantId?'PATCH':'POST',body:JSON.stringify(body)});
+  showStatus('dataStatus',editingVariantId?'تنوع ویرایش شد.':'تنوع جدید ثبت شد.');resetVariantForm();await loadVariants();
+ }catch(e){showStatus('dataStatus','ذخیره تنوع ناموفق بود: '+e.message)}
+});
 $('tableBody').addEventListener('click',async e=>{
  const paymentButton=e.target.closest('[data-pay-review]');
  if(paymentButton){
@@ -153,6 +207,23 @@ $('tableBody').addEventListener('click',async e=>{
   if(!confirm(question))return;
   try{const result=await request('/api/admin/payments/'+paymentButton.dataset.payId+'/review',{method:'PATCH',body:JSON.stringify({decision})});showStatus('dataStatus',result.message||'نتیجه بررسی ثبت شد.');$('refreshButton').click()}
   catch(err){showStatus('dataStatus','بررسی پرداخت انجام نشد: '+err.message)}
+  return;
+ }
+ const variantEdit=e.target.closest('[data-variant-edit]'),variantDisable=e.target.closest('[data-variant-disable]');
+ if(variantEdit){
+  try{
+   const data=await request('/api/admin/products/'+$('variantProduct').value+'/variants');
+   const item=(data.items||[]).find(v=>String(v.id)===variantEdit.dataset.variantEdit);if(!item)return;
+   editingVariantId=item.id;$('variantSku').value=item.sku||'';$('variantOptions').value=JSON.stringify(item.option_values||{},null,2);
+   $('variantPrice').value=item.price_toman;$('variantStock').value=item.stock_quantity;$('variantImage').value=item.image_url||'';
+   $('saveVariantButton').textContent='ذخیره تغییرات';$('cancelVariantButton').classList.remove('hidden');
+   $('variantTools').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){showStatus('dataStatus','دریافت تنوع ناموفق بود: '+err.message)}
+ }
+ if(variantDisable){
+  if(!confirm('این تنوع غیرفعال شود؟ اطلاعات و سابقه آن حذف نمی‌شوند.'))return;
+  try{await request('/api/admin/variants/'+variantDisable.dataset.variantDisable,{method:'DELETE'});showStatus('dataStatus','تنوع غیرفعال شد؛ اطلاعات حذف نشد.');await loadVariants()}
+  catch(err){showStatus('dataStatus','غیرفعال‌سازی ناموفق بود: '+err.message)}
   return;
  }
  const edit=e.target.closest('[data-cat-edit]'),disable=e.target.closest('[data-cat-disable]');
