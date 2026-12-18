@@ -19,6 +19,10 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `GET /api/admin/categories` — authenticated category list with product counts.
 - `GET /api/admin/brands`, `POST /api/admin/brands`, `PATCH /api/admin/brands/:id`, `DELETE /api/admin/brands/:id` — manage brands; delete is soft deactivation.
 - `GET /api/admin/product-attributes`, `POST /api/admin/product-attributes` — manage the specification dictionary.
+- `PUT /api/admin/products/:id/attributes` — transactionally add or update product specification values; omitted existing values are preserved.
+- `GET /api/admin/audit-logs` — owner/manager access to catalog-change history.
+- `GET /api/admin/brands`, `POST /api/admin/brands`, `PATCH /api/admin/brands/:id`, `DELETE /api/admin/brands/:id` — manage brands; delete is soft deactivation.
+- `GET /api/admin/product-attributes`, `POST /api/admin/product-attributes` — manage the specification dictionary.
 - `PUT /api/admin/products/:id/attributes` — add or update product specification values transactionally; omitted existing values are preserved.
 - `POST /api/admin/categories` — create a category with an optional parent.
 - `PATCH /api/admin/categories/:id` — edit category fields and prevent parent cycles.
@@ -26,6 +30,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `GET /api/health` — API and database health check.
 - `GET /api/categories` — active categories.
 - `GET /api/brands` — active brands for the storefront.
+- `GET /api/products/:id/attributes` — public specifications for an active product.
 - `GET /api/products/:id/attributes` — public specifications for an active product.
 - `GET /api/products` — active products; supports `q`, `category`, `limit`, and `offset`.
 - `POST /api/admin/login` — admin phone/password login; limited to five attempts per 15 minutes per IP.
