@@ -13,10 +13,10 @@
 <div class="intro"><div><h1>مدیریت محصولات</h1><p>ثبت، ویرایش و بررسی موجودی کالاها</p></div><div class="demo">نسخه نمایشی: اطلاعات این صفحه فقط در همین مرورگر ذخیره می‌شود؛ هنوز به فروشگاه واقعی متصل نیست.</div></div>
 <section class="stats"><div class="stat"><small>تعداد محصولات ثبت‌شده</small><b id="totalCount">۰</b></div><div class="stat"><small>موجودی کل</small><b id="stockCount">۰</b></div><div class="stat"><small>کالاهای ناموجود</small><b id="outCount">۰</b></div></section>
 <div class="layout">
-<section class="panel"><h2>فهرست محصولات</h2><div class="table-wrap"><table><thead><tr><th>نام محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>عملیات</th></tr></thead><tbody id="productRows"></tbody></table><div class="empty" id="empty">هنوز محصولی ثبت نکرده‌ای.</div></div><p class="hint">برای ویرایش هر کالا، دکمه «ویرایش» را بزن. حذف کالا فقط از همین فهرست آزمایشی انجام می‌شود.</p></section>
+<section class="panel"><h2>فهرست محصولات</h2><div class="two" style="margin-bottom:12px"><label class="field"><span>جست‌وجوی محصول</span><input id="productSearch" type="search" placeholder="نام محصول را بنویس..."></label><label class="field"><span>فیلتر دسته‌بندی</span><select id="categoryFilter"><option value="">همه دسته‌بندی‌ها</option></select></label></div><div class="table-wrap"><table><thead><tr><th>نام محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>عملیات</th></tr></thead><tbody id="productRows"></tbody></table><div class="empty" id="empty">هنوز محصولی ثبت نکرده‌ای.</div></div><p class="hint">برای ویرایش هر کالا، دکمه «ویرایش» را بزن. حذف کالا فقط از همین فهرست آزمایشی انجام می‌شود.</p></section>
 <section class="panel"><h2 id="formTitle">افزودن محصول جدید</h2><form id="productForm">
 <label class="field"><span>نام محصول</span><input id="name" required maxlength="80" placeholder="مثلاً هدفون بی‌سیم"></label>
-<label class="field"><span>دسته‌بندی</span><select id="category"><option>دیجیتال</option><option>خانه و آشپزخانه</option><option>پوشاک و اکسسوری</option><option>ابزار</option><option>زیبایی و سلامت</option><option>سایر</option></select></label>
+<label class="field"><span>دسته‌بندی</span><select id="category"></select></label><div class="two"><label class="field"><span>ساخت دسته‌بندی جدید</span><input id="newCategory" maxlength="40" placeholder="مثلاً لوازم خودرو"></label><div class="field"><span> </span><button class="secondary" type="button" id="addCategoryButton">افزودن دسته‌بندی</button></div></div><div class="notice" id="categoryNotice" role="status"></div>
 <div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" required value="1"></label></div>
 <div class="actions"><button class="primary" type="submit" id="saveButton">ثبت محصول</button><button class="secondary" type="button" id="cancelButton" hidden>لغو ویرایش</button></div><div class="notice" id="notice" role="status"></div>
 </form>
@@ -28,18 +28,32 @@
 <p class="hint">ستون‌های فایل باید شامل «نام محصول»، «دسته‌بندی»، «قیمت» و «موجودی» باشند. ورود گروهی در این نسخه فقط روی همین مرورگر انجام می‌شود.</p></section>
 </div></main>
 <script>
-const KEY='store_demo_products_v1';
-let products=JSON.parse(localStorage.getItem(KEY)||'[]'), editing=null;
+const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1';
+const defaultCategories=['دیجیتال','خانه و آشپزخانه','پوشاک و اکسسوری','ابزار','زیبایی و سلامت','سایر'];
+let products=JSON.parse(localStorage.getItem(KEY)||'[]'), categories=JSON.parse(localStorage.getItem(CATEGORY_KEY)||'null')||defaultCategories, editing=null;
 const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(n);
 function persist(){localStorage.setItem(KEY,JSON.stringify(products));render()}
+function saveCategories(){localStorage.setItem(CATEGORY_KEY,JSON.stringify(categories));renderCategories()}
+function renderCategories(){
+ const current=$('category').value, filter=$('categoryFilter').value;
+ $('category').innerHTML=categories.map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join('');
+ $('categoryFilter').innerHTML='<option value="">همه دسته‌بندی‌ها</option>'+categories.map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join('');
+ if(categories.includes(current))$('category').value=current;
+ if(categories.includes(filter))$('categoryFilter').value=filter;
+}
 function render(){
  $('totalCount').textContent=money(products.length);
  $('stockCount').textContent=money(products.reduce((s,p)=>s+p.stock,0));
  $('outCount').textContent=money(products.filter(p=>p.stock===0).length);
  $('empty').hidden=products.length>0;
- $('productRows').innerHTML=products.map(p=>'<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+escapeHtml(p.category)+'</td><td>'+money(p.price)+'</td><td><span class="status">'+money(p.stock)+'</span></td><td><button class="secondary" data-edit="'+p.id+'">ویرایش</button> <button class="danger" data-delete="'+p.id+'">حذف</button></td></tr>').join('');
+ const term=$('productSearch').value.trim().toLocaleLowerCase('fa'), category=$('categoryFilter').value;
+ const visible=products.filter(p=>(!category||p.category===category)&&(!term||(p.name+' '+p.category).toLocaleLowerCase('fa').includes(term)));
+ $('productRows').innerHTML=visible.map(p=>'<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+escapeHtml(p.category)+'</td><td>'+money(p.price)+'</td><td><span class="status">'+money(p.stock)+'</span></td><td><button class="secondary" data-edit="'+p.id+'">ویرایش</button> <button class="danger" data-delete="'+p.id+'">حذف</button></td></tr>').join('');
+ $('empty').hidden=visible.length>0;$('empty').textContent=products.length?'محصولی با این جست‌وجو پیدا نشد.':'هنوز محصولی ثبت نکرده‌ای.';
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('productSearch').addEventListener('input',render);$('categoryFilter').addEventListener('change',render);
+$('addCategoryButton').addEventListener('click',()=>{const name=$('newCategory').value.trim();if(!name){$('categoryNotice').textContent='نام دسته‌بندی را بنویس.';return}if(categories.some(x=>x.toLocaleLowerCase('fa')===name.toLocaleLowerCase('fa'))){$('categoryNotice').textContent='این دسته‌بندی از قبل وجود دارد.';return}categories.push(name);saveCategories();$('category').value=name;$('newCategory').value='';$('categoryNotice').textContent='دسته‌بندی جدید اضافه شد.'});
 $('productForm').addEventListener('submit',e=>{
  e.preventDefault();const item={id:editing||Date.now(),name:$('name').value.trim(),category:$('category').value,price:Number($('price').value),stock:Number($('stock').value)};
  if(!item.name||item.price<0||item.stock<0)return;
@@ -98,5 +112,5 @@ $('importButton').addEventListener('click',async()=>{
   $('excelFile').value='';
  }catch(err){$('importNotice').textContent=err.message||'خواندن فایل ناموفق بود.'}
 });
-render();
+renderCategories();render();
 </script></body></html>
