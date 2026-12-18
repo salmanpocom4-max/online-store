@@ -165,10 +165,8 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     if(!keys.length)return res.status(400).json({error:'موردی برای ویرایش ارسال نشده است.'});
     try {
       const values=keys.map(k=>k==='code'?b[k].trim().toUpperCase():b[k]);
-      const sets=keys.map((k,i)=>k+'=
-+(i+1));values.push(req.params.id);
-      const result=await pool.query('UPDATE coupons SET '+sets.join(',')+' WHERE id=
-+values.length+' RETURNING id,code,discount_type,discount_value,minimum_order_toman,maximum_discount_toman,usage_limit,per_customer_limit,starts_at,expires_at,is_active',values);
+      const dollar=String.fromCharCode(36);const sets=keys.map((k,i)=>k+'='+dollar+(i+1));values.push(req.params.id);
+      const result=await pool.query('UPDATE coupons SET '+sets.join(',')+' WHERE id='+dollar+values.length+' RETURNING id,code,discount_type,discount_value,minimum_order_toman,maximum_discount_toman,usage_limit,per_customer_limit,starts_at,expires_at,is_active',values);
       if(!result.rowCount)return res.status(404).json({error:'کد تخفیف پیدا نشد.'});
       await audit(req,'coupon.update','coupon',req.params.id,result.rows[0]);
       res.json({item:result.rows[0]});
