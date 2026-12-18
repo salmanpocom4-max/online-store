@@ -4,9 +4,10 @@ const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const apiBase=localStorage.getItem('store_api_base_url')||'';
 function setText(id,value){document.getElementById(id).textContent=value??'—'}
+function setOptional(id,value){const el=document.getElementById(id);el.textContent=value||'';if(el.parentElement?.tagName==='DD')el.parentElement.parentElement.hidden=!value;else el.hidden=!value}
 function renderRelated(id,items){const el=document.getElementById(id);el.innerHTML=items.length?items.map(p=>'<a href="product.html?id='+encodeURIComponent(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<b>'+esc(p.name)+'</b><small>'+money(p.price_toman)+'</small></a>').join(''):'<p>هنوز محصولی ثبت نشده است.</p>'}
 function render(data){
- const p=data.item||{};document.title=esc(p.name)+' | فروشگاه اختصاصی';setText('crumbName',p.name);setText('categoryName',p.category_name);setText('productName',p.name);
+ const p=data.item||{};document.title=esc(p.name)+' | فروشگاه اختصاصی';setText('crumbName',p.name);setOptional('categoryName',p.category_name);setText('productName',p.name);
  const imgs=data.images?.length?data.images.map(x=>x.image_url):p.image_url?[p.image_url]:[];
  const main=document.getElementById('mainImage');main.src=imgs[0]||'';main.alt=p.name||'تصویر محصول';
  document.getElementById('thumbs').innerHTML=imgs.map((src,i)=>'<button type="button" class="'+(!i?'active':'')+'" data-src="'+esc(src)+'"><img src="'+esc(src)+'" alt="تصویر '+(i+1)+'"></button>').join('');
@@ -14,13 +15,13 @@ function render(data){
  const original=Number(p.original_price_toman)||0,current=Number(p.price_toman)||0;
  setText('originalPrice',original>current?money(original):'');setText('currentPrice',money(current));
  setText('discountPercent',original>current?Math.round((original-current)*100/original)+'٪ تخفیف':'');
- setText('shortDescription',(p.description||'').slice(0,260));setText('fullDescription',p.description||'توضیحی برای این محصول ثبت نشده است.');
- setText('brandName',p.brand_name);setText('technicalCode',p.technical_code||p.sku);setText('countryName',p.country_of_origin);setText('stockCount',Number(p.stock_quantity)>0?'موجود ('+new Intl.NumberFormat('fa-IR').format(p.stock_quantity)+')':'ناموجود');
+ setOptional('shortDescription',(p.description||'').slice(0,260));setText('fullDescription',p.description||'');document.getElementById('fullDescription').closest('.pd-section').hidden=!(p.description||'').trim();
+ setOptional('brandName',p.brand_name);setOptional('technicalCode',p.technical_code||p.sku);setOptional('countryName',p.country_of_origin);setOptional('stockCount',p.stock_quantity!==null&&p.stock_quantity!==undefined?'موجودی: '+new Intl.NumberFormat('fa-IR').format(p.stock_quantity):'');
  const rating=Number(data.rating?.average)||0;setText('ratingStars','★'.repeat(Math.round(rating))+'☆'.repeat(5-Math.round(rating)));setText('ratingText',rating+' از ۵ · '+(data.rating?.count||0)+' نظر');
- document.getElementById('specifications').innerHTML=(data.specifications||[]).map(x=>'<div class="pd-spec"><span>'+esc(x.name)+(x.unit?' ('+esc(x.unit)+')':'')+'</span><b>'+esc(x.value)+'</b></div>').join('')||'<p>مشخصات فنی هنوز ثبت نشده است.</p>';
- document.getElementById('compatibility').innerHTML=(data.compatibility||[]).map(x=>'<span class="pd-chip">'+esc(x.motorcycle_make)+' '+esc(x.motorcycle_model)+(x.model_year_from?' · '+x.model_year_from:'')+(x.model_year_to?' تا '+x.model_year_to:'')+'</span>').join('')||'<span>سازگاری هنوز ثبت نشده است.</span>';
- document.getElementById('reviews').innerHTML=(data.reviews||[]).map(x=>'<article class="pd-review"><strong>'+esc(x.full_name||'خریدار')+' · '+'★'.repeat(x.rating)+'</strong><p>'+esc(x.title||'')+' '+esc(x.body)+'</p></article>').join('')||'<p>هنوز نظری برای این محصول ثبت نشده است.</p>';
- renderRelated('similarProducts',data.similar_products||[]);renderRelated('complementaryProducts',data.complementary_products||[]);
+ document.getElementById('specifications').innerHTML=(data.specifications||[]).map(x=>'<div class="pd-spec"><span>'+esc(x.name)+(x.unit?' ('+esc(x.unit)+')':'')+'</span><b>'+esc(x.value)+'</b></div>').join('');document.getElementById('specifications').closest('.pd-section').hidden=!(data.specifications||[]).length;
+ document.getElementById('compatibility').innerHTML=(data.compatibility||[]).map(x=>'<span class="pd-chip">'+esc(x.motorcycle_make)+' '+esc(x.motorcycle_model)+(x.model_year_from?' · '+x.model_year_from:'')+(x.model_year_to?' تا '+x.model_year_to:'')+'</span>').join('');document.getElementById('compatibility').closest('.pd-section').hidden=!(data.compatibility||[]).length;
+ document.getElementById('reviews').innerHTML=(data.reviews||[]).map(x=>'<article class="pd-review"><strong>'+esc(x.full_name||'خریدار')+' · '+'★'.repeat(x.rating)+'</strong><p>'+esc(x.title||'')+' '+esc(x.body)+'</p></article>').join('');document.getElementById('reviews').closest('.pd-section').hidden=!(data.reviews||[]).length;
+ renderRelated('similarProducts',data.similar_products||[]);renderRelated('complementaryProducts',data.complementary_products||[]);document.getElementById('similarProducts').closest('.pd-section').hidden=!(data.similar_products||[]).length;document.getElementById('complementaryProducts').closest('.pd-section').hidden=!(data.complementary_products||[]).length;
  document.getElementById('addToCart').disabled=Number(p.stock_quantity)<=0;
  document.getElementById('addToCart').addEventListener('click',()=>{let cart=JSON.parse(localStorage.getItem('store_detail_cart')||'[]');cart.push({product_id:p.id,name:p.name,price:current,quantity:1});localStorage.setItem('store_detail_cart',JSON.stringify(cart));alert('محصول به سبد آزمایشی اضافه شد.')});
  page.hidden=false;statusBox.hidden=true;
