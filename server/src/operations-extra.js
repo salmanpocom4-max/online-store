@@ -225,6 +225,60 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'بررسی درخواست مرجوعی ناموفق بود.'});}finally{client.release();}
   });
 
+  router.patch('/api/admin/returns/:id/receive',requireAdmin,allowRoles('owner','manager','orders','warehouse'),async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه مرجوعی معتبر نیست.'});
+    const b=req.body||{},resolution=b.resolution,restock=b.restock;
+    if(!['refund','replacement','store_credit'].includes(resolution)||typeof restock!=='boolean')return res.status(400).json({error:'نوع تعیین تکلیف و تصمیم موجودی باید مشخص باشد.'});
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const rr=await client.query('SELECT id,order_id,status FROM return_requests WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!rr.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'درخواست مرجوعی پیدا نشد.'});}
+      if(rr.rows[0].status!=='approved'){await client.query('ROLLBACK');return res.status(409).json({error:'فقط درخواست تأییدشده و دریافت‌نشده قابل ثبت دریافت فیزیکی است.'});}
+      const lines=await client.query('SELECT rri.id,rri.quantity,oi.product_id,oi.variant_id,oi.product_name_snapshot FROM return_request_items rri JOIN order_items oi ON oi.id=rri.order_item_id WHERE rri.return_request_id=$1 FOR UPDATE',[req.params.id]);
+      if(!lines.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'اقلام مرجوعی پیدا نشدند.'});}
+      for(const line of lines.rows){
+        if(restock){
+          if(line.variant_id){
+            await client.query('UPDATE product_variants SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE id=$2',[line.quantity,line.variant_id]);
+            await client.query('INSERT INTO variant_stock_movements(variant_id,admin_id,movement_type,quantity_change,note) VALUES($1,$2,\'return\',$3,$4)',[line.variant_id,req.admin.sub,line.quantity,'بازگشت کالای مرجوعی '+req.params.id]);
+          }else if(line.product_id){
+            await client.query('UPDATE products SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE id=$2',[line.quantity,line.product_id]);
+            await client.query('INSERT INTO stock_movements(product_id,admin_id,order_id,movement_type,quantity_change,note) VALUES($1,$2,$3,\'return\',$4,$5)',[line.product_id,req.admin.sub,rr.rows[0].order_id,line.quantity,'بازگشت کالای مرجوعی '+req.params.id]);
+          }else{throw Object.assign(new Error('محصول اصلی برای ثبت ورود به انبار پیدا نشد: '+line.product_name_snapshot),{status:409});}
+        }
+        await client.query('UPDATE return_request_items SET received_quantity=quantity,resolution=$1 WHERE id=$2',[resolution,line.id]);
+      }
+      const updated=await client.query('UPDATE return_requests SET status=\'received\',received_by=$1,received_at=NOW(),restocked_at=CASE WHEN $2 THEN NOW() ELSE NULL END,updated_at=NOW() WHERE id=$3 RETURNING id,status,received_at,restocked_at',[req.admin.sub,restock,req.params.id]);
+      await client.query('COMMIT');await audit(req,'return.receive','return_request',req.params.id,{...updated.rows[0],restocked:restock,resolution});
+      res.json({item:updated.rows[0],message:restock?'دریافت مرجوعی ثبت شد و تعداد قابل فروش به موجودی انبار برگشت.':'دریافت مرجوعی ثبت شد؛ کالا به موجودی قابل فروش اضافه نشد.'});
+    }catch(error){await client.query('ROLLBACK');res.status(error.status||500).json({error:error.status?error.message:'ثبت دریافت فیزیکی مرجوعی ناموفق بود.'});}finally{client.release();}
+  });
+
+  router.post('/api/admin/returns/:id/refund',requireAdmin,allowRoles('owner','manager','orders'),async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه مرجوعی معتبر نیست.'});
+    const b=req.body||{},reference=typeof b.refund_reference==='string'?b.refund_reference.trim():'';
+    if(!reference||reference.length>160||!Number.isSafeInteger(b.refund_amount_toman)||b.refund_amount_toman<1)return res.status(400).json({error:'مبلغ و شماره پیگیری واقعی بازپرداخت الزامی است.'});
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const rr=await client.query('SELECT rr.id,rr.order_id,rr.status,o.payment_status,o.payment_method,o.total_toman FROM return_requests rr JOIN orders o ON o.id=rr.order_id WHERE rr.id=$1 FOR UPDATE OF rr,o',[req.params.id]);
+      if(!rr.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'درخواست مرجوعی پیدا نشد.'});}
+      if(rr.rows[0].status!=='received'||rr.rows[0].payment_status!=='paid'){await client.query('ROLLBACK');return res.status(409).json({error:'بازپرداخت فقط برای کالای دریافت‌شده از سفارشی که وجه آن پرداخت شده قابل ثبت است.'});}
+      const maximum=await client.query('SELECT COALESCE(SUM(oi.unit_price_toman*rri.received_quantity),0)::bigint AS amount FROM return_request_items rri JOIN order_items oi ON oi.id=rri.order_item_id WHERE rri.return_request_id=$1 AND rri.resolution=\'refund\'',[req.params.id]);
+      const amount=Number(b.refund_amount_toman),maxAmount=Number(maximum.rows[0].amount);
+      if(!Number.isSafeInteger(maxAmount)||amount>maxAmount){await client.query('ROLLBACK');return res.status(400).json({error:'مبلغ بازپرداخت از ارزش کالاهای دریافت‌شده با روش بازپرداخت بیشتر است.'});}
+      const duplicate=await client.query('SELECT 1 FROM return_requests WHERE refund_reference=$1 AND id<>$2',[reference,req.params.id]);
+      if(duplicate.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'این شماره پیگیری قبلاً برای مرجوعی دیگری ثبت شده است.'});}
+      await client.query('UPDATE return_requests SET status=\'refunded\',refund_amount_toman=$1,refund_reference=$2,refunded_by=$3,refunded_at=NOW(),updated_at=NOW() WHERE id=$4',[amount,reference,req.admin.sub,req.params.id]);
+      await client.query('INSERT INTO payment_records(order_id,method,amount_toman,status,gateway_reference) VALUES($1,$2,$3,\'refunded\',$4)',[rr.rows[0].order_id,rr.rows[0].payment_method,amount,reference]);
+      const totalRefunded=await client.query('SELECT COALESCE(SUM(refund_amount_toman),0)::bigint AS amount FROM return_requests WHERE order_id=$1 AND status=\'refunded\'',[rr.rows[0].order_id]);
+      if(Number(totalRefunded.rows[0].amount)>=Number(rr.rows[0].total_toman))await client.query('UPDATE orders SET payment_status=\'refunded\',updated_at=NOW() WHERE id=$1',[rr.rows[0].order_id]);
+      await client.query('COMMIT');await audit(req,'return.refund.record','return_request',req.params.id,{refund_amount_toman:amount,refund_reference:reference});
+      res.json({ok:true,message:'بازپرداخت دستی ثبت شد. این سامانه پولی به حساب بانکی منتقل نکرده است.',refund_amount_toman:amount});
+    }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت سابقه بازپرداخت ناموفق بود.'});}finally{client.release();}
+  });
+
   router.get('/api/admin/reviews',requireAdmin,allowRoles('owner','manager','catalog','support'),async(req,res)=>{
     const status=['pending','approved','rejected'].includes(req.query.status)?req.query.status:null;
     const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
