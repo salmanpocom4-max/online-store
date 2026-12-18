@@ -220,7 +220,7 @@ function ensureCustomerModal(){
     const data=await customerRequest('/api/customer/otp/verify',{method:'POST',body:JSON.stringify({phone,code})});
     customerToken=data.token;sessionStorage.setItem('store_customer_token',customerToken);
     customerModal.querySelector('.customer-modal-note').textContent='ورود با موفقیت انجام شد.';
-    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد. اکنون می‌توانی نشانی ثبت کنی یا سفارش خود را ادامه بدهی.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button>';
+    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button><button type="button" class="customer-secondary" data-customer-orders>سفارش‌های من</button><button type="button" class="customer-secondary" data-customer-support>پشتیبانی</button><button type="button" class="customer-secondary" data-customer-wholesale>درخواست همکاری عمده</button>';
     showToast('ورود مشتری با موفقیت انجام شد.');
     if(customerAfterLogin==='checkout')startCustomerCheckout();
    }else if(form.dataset.customerForm==='save-address'){
@@ -231,6 +231,20 @@ function ensureCustomerModal(){
     else showCustomerAddresses();
    }else if(form.dataset.customerForm==='place-order'){
     placeCustomerOrder(form.elements.address_id.value,form.elements.payment_method.value);
+   }else if(form.dataset.customerForm==='support-ticket'){
+    await customerRequest('/api/customer/support/tickets',{method:'POST',body:JSON.stringify({subject:form.elements.subject.value,message:form.elements.message.value})});
+    showToast('درخواست پشتیبانی ثبت شد.');showCustomerSupport();
+   }else if(form.dataset.customerForm==='review-submit'){
+    await customerRequest('/api/customer/reviews',{method:'POST',body:JSON.stringify({order_item_id:form.elements.order_item_id.value,rating:Number(form.elements.rating.value),title:form.elements.title.value,body:form.elements.body.value})});
+    showToast('نظر برای بررسی ارسال شد.');showCustomerOrders();
+   }else if(form.dataset.customerForm==='return-submit'){
+    const items=[...form.querySelectorAll('[data-return-item]')].map(input=>({order_item_id:input.dataset.orderItemId,quantity:Number(input.value)})).filter(item=>item.quantity>0);
+    if(!items.length)throw new Error('تعداد حداقل یک کالا را برای مرجوعی وارد کن.');
+    await customerRequest('/api/customer/returns',{method:'POST',body:JSON.stringify({order_id:form.elements.order_id.value,reason:form.elements.reason.value,items})});
+    showToast('درخواست مرجوعی ثبت شد.');showCustomerOrders();
+   }else if(form.dataset.customerForm==='wholesale-apply'){
+    await customerRequest('/api/customer/wholesale-memberships',{method:'POST',body:JSON.stringify({group_id:form.elements.group_id.value,business_name:form.elements.business_name.value,business_registration:form.elements.business_registration.value})});
+    showToast('درخواست همکاری ارسال شد.');showCustomerAddresses();
    }
   }catch(err){error.textContent=err.message||'عملیات انجام نشد.';}
   finally{if(submit)submit.disabled=false;}
@@ -241,6 +255,11 @@ function ensureCustomerModal(){
   if(event.target.closest('[data-customer-addresses]'))showCustomerAddresses();
   const newAddressButton=event.target.closest('[data-customer-new-address]');if(newAddressButton)showCustomerAddressForm(newAddressButton.dataset.customerNewAddress==='checkout');
   if(event.target.closest('[data-customer-logout]')){customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin();}
+  if(event.target.closest('[data-customer-orders]'))showCustomerOrders();
+  if(event.target.closest('[data-customer-support]'))showCustomerSupport();
+  if(event.target.closest('[data-customer-wholesale]'))showWholesaleApplication();
+  const reviewButton=event.target.closest('[data-customer-review]');if(reviewButton)showCustomerReviewForm(reviewButton.dataset.customerReview);
+  const returnButton=event.target.closest('[data-customer-return]');if(returnButton)showCustomerReturnForm(returnButton.dataset.customerReturn);
  });
  return customerModal;
 }
@@ -266,6 +285,43 @@ function showCustomerAddressForm(forCheckout=false,paymentMethod='card_transfer'
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نشانی تحویل';
  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" required></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی<input name="postal_code"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label>'+(forCheckout?'<label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label>':'')+'<button type="submit">ذخیره نشانی</button></form>';
 }
+
+async function showCustomerOrders(){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='سفارش‌های من';
+ try{
+  const data=await customerRequest('/api/customer/orders');
+  customerModal.querySelector('.customer-modal-body').innerHTML=(data.items||[]).map(order=>'<article class="customer-order"><strong>'+escapeText(order.order_number)+'</strong><span>'+escapeText(order.status)+'</span><p>مبلغ: '+money(Number(order.total_toman)||0)+' تومان</p><div>'+((order.items||[]).map(item=>'<div class="customer-order-line">'+escapeText(item.product_name)+' × '+money(item.quantity)+(item.variant?' — '+escapeText(item.variant):'')+(order.status==='delivered'?'<div><button type="button" class="customer-secondary" data-customer-review="'+Number(item.id)+'">ثبت نظر</button></div>':'')+'</div>').join(''))+'</div>'+(order.status==='delivered'?'<button type="button" class="customer-secondary" data-customer-return="'+Number(order.id)+'">درخواست مرجوعی</button>':'')+'</article>').join('')||'<p>هنوز سفارشی ثبت نکرده‌ای.</p>';
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+function showCustomerReviewForm(itemId){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نظر درباره خرید';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="review-submit"><input type="hidden" name="order_item_id" value="'+Number(itemId)+'"><label>امتیاز<select name="rating"><option value="5">۵ - عالی</option><option value="4">۴ - خوب</option><option value="3">۳ - متوسط</option><option value="2">۲ - ضعیف</option><option value="1">۱ - خیلی ضعیف</option></select></label><label>عنوان<input name="title" maxlength="180"></label><label>متن نظر<textarea name="body" rows="4" required maxlength="5000"></textarea></label><button type="submit">ارسال برای بررسی</button></form>';
+}
+async function showCustomerReturnForm(orderId){
+ try{
+  const data=await customerRequest('/api/customer/orders');
+  const order=(data.items||[]).find(item=>Number(item.id)===Number(orderId));
+  if(!order||order.status!=='delivered')throw new Error('سفارش تحویل‌شده پیدا نشد.');
+  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='درخواست مرجوعی';
+  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="return-submit"><input type="hidden" name="order_id" value="'+Number(order.id)+'"><label>دلیل مرجوعی<textarea name="reason" rows="3" required maxlength="2000"></textarea></label><p>برای هر کالا تعداد موردنظر را وارد کن؛ صفر یعنی درخواست مرجوعی ندارد.</p>'+order.items.map(item=>'<label class="return-line">'+escapeText(item.product_name)+' (خرید: '+money(item.quantity)+')<input data-return-item type="number" min="0" max="'+Number(item.quantity)+'" value="0" data-order-item-id="'+Number(item.id)+'"></label>').join('')+'<button type="submit">ثبت درخواست مرجوعی</button></form>';
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+async function showCustomerSupport(){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='پشتیبانی مشتریان';
+ try{
+  const data=await customerRequest('/api/customer/support/tickets');
+  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="support-ticket"><label>موضوع<input name="subject" required maxlength="200"></label><label>شرح درخواست<textarea name="message" rows="4" required maxlength="5000"></textarea></label><button type="submit">ثبت درخواست جدید</button></form><h3>درخواست‌های قبلی</h3>'+(data.items||[]).map(t=>'<div class="customer-address"><strong>'+escapeText(t.ticket_number)+' — '+escapeText(t.subject)+'</strong><p>وضعیت: '+escapeText(t.status)+'</p></div>').join('');
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+async function showWholesaleApplication(){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='درخواست همکاری عمده';
+ try{
+  const data=await customerRequest('/api/customer-groups');
+  const groups=data.items||[];
+  customerModal.querySelector('.customer-modal-body').innerHTML=groups.length?'<form data-customer-form="wholesale-apply"><label>نوع همکاری<select name="group_id">'+groups.map(g=>'<option value="'+Number(g.id)+'">'+escapeText(g.name)+'</option>').join('')+'</select></label><label>نام فروشگاه/کسب‌وکار<input name="business_name" maxlength="180"></label><label>شناسه یا شماره ثبت (اختیاری)<input name="business_registration" maxlength="100"></label><button type="submit">ارسال درخواست</button></form>':'<p>فعلاً گروه همکاری فعالی تعریف نشده است.</p>';
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+
 async function startCustomerCheckout(){
  if(!customerToken){customerAfterLogin='checkout';showCustomerLogin();return}
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId)){
@@ -292,7 +348,7 @@ document.getElementById('accountButton').addEventListener('click',()=>{
  if(!customerToken){customerAfterLogin='';showCustomerLogin();return}
  customerRequest('/api/customer/me').then(data=>{
   openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='حساب مشتری';
-  customerModal.querySelector('.customer-modal-body').innerHTML='<p>شماره موبایل تأییدشده: <strong>'+escapeText(data.customer.phone)+'</strong></p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>نشانی‌های من</button><button type="button" class="customer-secondary" data-customer-logout>خروج از حساب</button>';
+  customerModal.querySelector('.customer-modal-body').innerHTML='<p>شماره موبایل تأییدشده: <strong>'+escapeText(data.customer.phone)+'</strong></p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>نشانی‌های من</button><button type="button" class="customer-secondary" data-customer-orders>سفارش‌های من</button><button type="button" class="customer-secondary" data-customer-support>پشتیبانی</button><button type="button" class="customer-secondary" data-customer-wholesale>درخواست همکاری عمده</button><button type="button" class="customer-secondary" data-customer-logout>خروج از حساب</button>';
  }).catch(()=>{customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin()});
 });
 
