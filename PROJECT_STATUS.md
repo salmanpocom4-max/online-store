@@ -114,3 +114,13 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Product specification updates preserve existing values for attributes omitted from the request; they do not bulk-delete unspecified values.
 - Updated the API endpoint documentation. These routes require the additive migration to be applied before use.
 - Source-level syntax/CI validation is pending for the latest commits. No UI, existing database, production deployment, SMS, or payment gateway was changed.
+
+
+## Catalog metadata and audit API foundation (2026-12-18)
+- Added a separate `server/src/catalog-extra.js` router to keep new catalog features isolated from the existing API routes.
+- Added public active-brand listing; protected brand create/edit/soft-deactivate; product specification dictionary listing/creation; transactional per-product specification upsert; public product specification reads; and owner/manager audit-log listing.
+- Connected product create/edit and public/admin product reads to the additive `products.brand_id` column. Product brand IDs are validated and database foreign keys enforce referential integrity.
+- Audit records are written for brand and specification changes. Audit write failures are logged server-side and do not falsely report a failed catalog save.
+- Product specification upserts preserve values for omitted attributes; the endpoint does not delete unspecified existing values.
+- CI workflow now also syntax-checks the new router. These endpoints require `database/migrations/20261218_expand_store_features.sql` to be applied before use.
+- No storefront/admin visual changes, production DB changes, deployment, SMS, or live payments were made. Runtime DB integration tests are still pending.
