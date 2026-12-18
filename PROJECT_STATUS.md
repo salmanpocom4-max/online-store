@@ -377,3 +377,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Online gateway payment is not implemented: current order creation accepts card transfer and cash on delivery only. A real gateway requires selection of the Iranian payment provider and private merchant credentials/callback configuration.
 - Return-request creation is available to customers for delivered orders, and admin list/review APIs exist. The main admin panel still needs a returns-management screen and the return lifecycle needs explicit inspection/refund/restock handling before being considered complete.
 - Source changes are on `feature/product-variants-smart-search` only. No database migration, production deployment, gateway transaction, or customer data change was performed.
+
+
+## Cart persistence and return management panel (2026-12-19)
+- The storefront cart now restores saved line items from browser local storage and persists quantity changes across page refreshes/revisits on the same browser. Stored cart entries are shape-checked before restoration. This is not a server-synchronized cart and does not provide cross-device synchronization.
+- Added a «مرجوعی‌ها» section to the connected admin panel. It lists customer return requests, order/customer details, requested items and quantities, and allows authorized managers to approve initially or reject with an optional admin note through the existing protected return-review API.
+- The panel explicitly distinguishes initial approval from physical receipt, inventory restocking, and refund. The current backend review endpoint does not itself execute a refund or restock; those later lifecycle operations remain to be implemented and tested.
+- Guest checkout is not implemented: order creation currently requires an authenticated customer account and saved delivery address.
+- Online gateway payment is not implemented: current order creation accepts card transfer and cash on delivery only. A real gateway requires selection of the Iranian payment provider and private merchant credentials/callback configuration.
+- Source changes are on `feature/product-variants-smart-search` only. No database migration, production deployment, gateway transaction, or customer data change was performed.
