@@ -257,3 +257,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The connected admin import UI processes files in batches of 10 (within the API's 25-row limit), reports progress, and clearly reports that earlier successful batches remain if a later batch fails.
 - Persian/English headers and Persian/Arabic digits are normalized; generated slugs are restricted to the same Latin/Persian characters accepted by the product API.
 - Latest backend, storefront, and admin inline scripts were parsed successfully with the JavaScript engine. This does not replace browser, API, or database integration tests.
+
+
+## CI validation passed (2026-12-19)
+- GitHub Actions workflow run #147 for commit `a2601a8be74a9badba9add2f085687bffaad69a3` completed successfully.
+- The backend JavaScript checks, storefront JavaScript syntax check, and inline JavaScript checks for both admin pages all passed.
+- This validates syntax only; it does not mean the database migrations have been applied, the API is deployed, or browser/staging checkout tests have passed.
