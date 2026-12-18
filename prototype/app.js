@@ -247,7 +247,7 @@ function ensureCustomerModal(){
 function openCustomerModal(){ensureCustomerModal();customerModal.hidden=false;document.body.classList.add('customer-modal-open')}
 function closeCustomerModal(){if(customerModal)customerModal.hidden=true;document.body.classList.remove('customer-modal-open')}
 function showCustomerLogin(){
- openCustomerModal();customerAfterLogin='';
+ openCustomerModal();
  customerModal.querySelector('#customerModalTitle').textContent='ورود / ثبت‌نام مشتری';
  customerModal.querySelector('.customer-modal-note').textContent='شماره موبایل ایران را وارد کن تا کد یک‌بارمصرف برایت ارسال شود.';
  customerModal.querySelector('.customer-modal-error').textContent='';
@@ -289,7 +289,7 @@ async function placeCustomerOrder(addressId,paymentMethod){
 }
 document.getElementById('checkoutButton').addEventListener('click',startCustomerCheckout);
 document.getElementById('accountButton').addEventListener('click',()=>{
- if(!customerToken){showCustomerLogin();return}
+ if(!customerToken){customerAfterLogin='';showCustomerLogin();return}
  customerRequest('/api/customer/me').then(data=>{
   openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='حساب مشتری';
   customerModal.querySelector('.customer-modal-body').innerHTML='<p>شماره موبایل تأییدشده: <strong>'+escapeText(data.customer.phone)+'</strong></p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>نشانی‌های من</button><button type="button" class="customer-secondary" data-customer-logout>خروج از حساب</button>';
