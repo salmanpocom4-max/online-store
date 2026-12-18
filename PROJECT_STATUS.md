@@ -97,3 +97,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Moved client acquisition into its own guarded block and return a clear HTTP 503 response when the database pool cannot provide a connection. Re-fetched the source and confirmed all five acquisition sites are guarded.
 - GitHub Actions validation run #22 for this change completed successfully: backend, storefront, and inline admin JavaScript syntax checks all passed.
 - No database records, schema, customer data, or visual design were changed.
+
+
+## Expanded store scope approved by user (2026-12-18)
+- User asked to add the full set of recommended store capabilities, with no rush on delivery.
+- Added `FEATURE_ROADMAP.md` covering customer accounts/checkout, orders, payments, shipping, returns, coupons, brands/specifications, suppliers/purchasing, profit reporting, reviews, support, audit logs, SEO, Torob, backups, and security.
+- Added additive migration `database/migrations/20261218_expand_store_features.sql` for brands and product attributes, suppliers and purchasing, coupons/redemptions, returns, reviews, support tickets/messages, shipments, banners, admin audit logs, and customer wishlists. It adds one nullable brand reference to products. It contains no DROP, DELETE, or data rewrite statements.
+- These files establish the roadmap and database foundation only. They do not yet provide the corresponding APIs, admin/storefront screens, or external integrations. The migration has not been applied to any database.
+- Continue implementing in tested feature groups. Preserve all existing pages and data. Do not change the visual design until the user has seen and approved a proposal. Do not deploy or configure live SMS/payment services without the required provider details and explicit authorization.
