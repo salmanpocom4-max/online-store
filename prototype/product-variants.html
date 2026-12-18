@@ -25,6 +25,22 @@
  table{min-width:520px}
 }
 
+
+/* Second-pass narrow viewport refinements */
+.panel>*{min-width:0;max-width:100%}
+.field{min-width:0;overflow-wrap:anywhere}
+.field input,.field select{width:100%;box-sizing:border-box}
+.intro>div{min-width:0;max-width:100%}
+.intro h1,.intro p,.demo,.hint{overflow-wrap:anywhere}
+.actions .btn{overflow-wrap:anywhere;line-height:1.6}
+@media(max-width:420px){
+ .top{align-items:flex-start}
+ .top strong{font-size:13px;overflow-wrap:anywhere}
+ .top a{font-size:11px;line-height:1.7}
+ .actions{align-items:stretch}
+ .actions .btn{flex:1 1 120px}
+}
+
 </style></head>
 <body>
 <header class="top"><strong>فروشگاه من | مدیریت تنوع محصولات</strong><a href="admin-model-2.html">بازگشت به پنل مدیریت ←</a></header>
