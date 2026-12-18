@@ -50,7 +50,7 @@ function allowRoles(...roles) {
 }
 
 function validPositiveId(value) {
-  return /^\\d+$/.test(String(value)) && Number(value) > 0;
+  return /^\d+$/.test(String(value)) && Number(value) > 0;
 }
 
 app.get('/api/health', async (_req, res) => {
@@ -65,7 +65,7 @@ app.get('/api/health', async (_req, res) => {
 app.post('/api/admin/login', loginLimiter, async (req, res) => {
   const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() : '';
   const password = typeof req.body.password === 'string' ? req.body.password : '';
-  if (!/^\\+?[0-9]{10,15}$/.test(phone) || password.length < 1 || password.length > 200) {
+  if (!/^\+?[0-9]{10,15}$/.test(phone) || password.length < 1 || password.length > 200) {
     return res.status(400).json({ error: 'شماره موبایل یا رمز عبور معتبر نیست.' });
   }
   try {
@@ -149,13 +149,13 @@ function validateProduct(body, partial = false) {
   const fields = ['name', 'slug', 'price_toman', 'stock_quantity'];
   if (!partial && fields.some(key => body[key] === undefined)) return 'نام، نشانی، قیمت و موجودی محصول الزامی است.';
   if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 240)) return 'نام محصول معتبر نیست.';
-  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\\u0600-\\u06FF_-]{1,260}$/.test(body.slug))) return 'شناسه نشانی محصول معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\u0600-\u06FF_-]{1,260}$/.test(body.slug))) return 'شناسه نشانی محصول معتبر نیست.';
   if (body.price_toman !== undefined && (!Number.isSafeInteger(body.price_toman) || body.price_toman < 0)) return 'قیمت باید عدد صحیح و غیرمنفی به تومان باشد.';
   if (body.stock_quantity !== undefined && (!Number.isInteger(body.stock_quantity) || body.stock_quantity < 0)) return 'موجودی باید عدد صحیح و غیرمنفی باشد.';
   if (body.category_id !== undefined && body.category_id !== null && !validPositiveId(body.category_id)) return 'دسته‌بندی معتبر نیست.';
   if (body.sku !== undefined && body.sku !== null && (typeof body.sku !== 'string' || body.sku.length > 80)) return 'کد کالا معتبر نیست.';
   if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات محصول معتبر نیست.';
-  if (body.image_url !== undefined && body.image_url !== null && (typeof body.image_url !== 'string' || body.image_url.length > 2000 || !/^https:\\/\\//i.test(body.image_url))) return 'نشانی تصویر باید با https شروع شود.';
+  if (body.image_url !== undefined && body.image_url !== null && (typeof body.image_url !== 'string' || body.image_url.length > 2000 || !/^https:\/\//i.test(body.image_url))) return 'نشانی تصویر باید با https شروع شود.';
   if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
   return null;
 }
