@@ -34,7 +34,7 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="orders">سفارش‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button>
 </div>
 <div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div>
 <div class="status" id="dataStatus">پس از ورود، یکی از بخش‌ها را انتخاب و اطلاعات را دریافت کن.</div>
@@ -45,10 +45,10 @@
 <script>
 const $=id=>document.getElementById(id);
 let token='',kind='products';
-const labels={products:'محصولات',orders:'سفارش‌ها',customers:'مشتریان',inventory:'انبار'};
-const routes={products:'/api/admin/products',orders:'/api/admin/orders',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',customers:'مشتریان',inventory:'انبار'};
+const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
 const columns={
- products:[['name','نام محصول'],['sku','کد کالا'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
+ products:[['name','نام محصول'],['sku','کد کالا'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],\n categories:[['name','نام دسته‌بندی'],['slug','شناسه نشانی'],['parent_id','شناسه والد'],['product_count','تعداد محصولات'],['sort_order','ترتیب'],['is_active','فعال']],
  orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['total_toman','مبلغ (تومان)'],['status','وضعیت'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']]
