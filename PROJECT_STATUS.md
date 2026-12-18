@@ -1,0 +1,48 @@
+# Project Status
+
+Last updated: 2026-12-18
+
+## Project direction
+Custom ecommerce storefront (not WordPress). Preserve existing WordPress/WooCommerce installations; this repository is a separate custom-store project.
+
+## Confirmed decisions
+- Persian, right-to-left storefront for customers across Iran.
+- Admin interface model 2 (separate sections) is the selected direction.
+- Store manager sets shipping cost.
+- Orders require admin review before fulfillment.
+- Prices are stored as integer toman values.
+- No destructive database reset or data deletion without explicit approval.
+
+## Implemented in repository (not yet deployed)
+- PostgreSQL schema for admins, categories, products, customers, addresses, orders, order items, inventory movements, payment records, and store settings.
+- Express API for health, public categories/products, admin login, product/category CRUD, order listing/status transitions, customer listing/editing, inventory history/movements, and manual card-transfer payment review.
+- Admin UI ready to connect to the API for products, categories, orders, payments, customers, and inventory.
+- Separate demo storefront and demo admin remain available; demo data is browser-local and is not production data.
+
+## Important implementation notes
+- Product/category deactivation is soft deactivation; it does not physically delete records.
+- Admin passwords use bcrypt; admin sessions use short-lived JWTs.
+- Manual card-transfer approval checks the payment amount against the order total and records the reviewing admin.
+- Payment rejection does not automatically cancel an order.
+- Payment review does not verify a bank transfer with the bank; a human must inspect the actual bank account/receipt.
+- SQL schema is additive and contains no DROP statements.
+
+## Not yet implemented / external dependencies
+1. Customer phone verification (requires choosing and configuring an SMS provider).
+2. Customer-facing order creation and address selection, with verified customer sessions.
+3. Secure receipt upload and storage (requires choosing a private file-storage service; do not trust arbitrary customer-provided URLs).
+4. Online payment gateway integration (requires selecting a gateway and private credentials).
+5. Deployment of the API and PostgreSQL database with HTTPS, backups, environment secrets, and correct CORS.
+6. Runtime and end-to-end testing against a real staging database.
+7. Product catalog import and verified product imagery.
+
+## Current truth
+The code is stored in GitHub and some static checks were performed. The API has not been deployed and the database schema has not been applied to a live database. No real orders or payments can currently be accepted. Never present the demo storefront as a live shop.
+
+## Next development sequence
+1. Choose SMS provider and implement customer OTP/session security.
+2. Implement customer addresses and transactional order creation with stock locking.
+3. Implement secure receipt upload and customer payment submission.
+4. Connect the storefront to live products and checkout.
+5. Deploy staging API/database and test the complete customer-to-admin flow.
+6. Only after staging passes, prepare production deployment and domain connection.
