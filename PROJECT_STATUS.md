@@ -271,3 +271,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Updated both admin panels and the variant manager to use shrinkable grid columns, wrapping navigation/actions, and horizontally scrollable data tables rather than pushing the whole page outside the viewport.
 - These are CSS-only responsive changes on `feature/product-variants-smart-search`. No application data, database schema, WordPress/WooCommerce installation, or production deployment was changed.
 - Source review is complete; actual visual testing at device widths and browser-based overflow measurement remain outstanding.
+
+
+## Second-pass responsive review (2026-12-19)
+- Performed a second source-level review of the storefront, both admin layouts, and the product-variant page after the first mobile overflow patch.
+- Added further safeguards for long Persian labels, navigation dropdown contents, promo-slider text, product prices/cart rows, footer and closing-banner content, admin action buttons, and narrow-screen statistic cards.
+- The connected admin and variant forms now explicitly constrain field widths; action controls wrap instead of forcing a wider row; tabular data remains horizontally scrollable inside its own container.
+- The storefront navigation links may wrap onto multiple lines on phones; category chips and wide data tables intentionally scroll within their own sections where appropriate.
+- Changes remain on the feature branch only. No deployment, merge, database migration, data deletion, or WordPress/WooCommerce change was made.
+- A real browser/device screenshot pass could not be completed in this environment; GitHub Actions did not return a workflow run for the latest head commit. These changes are source-reviewed, not visually/browser-verified.
