@@ -265,8 +265,8 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       if (notificationTemplate.rowCount) {
         const template = notificationTemplate.rows[0];
         const message = String(template.body)
-          .replace(/\\{\\{order_number\\}\\}/g,order.rows[0].order_number)
-          .replace(/\\{\\{total_toman\\}\\}/g,String(subtotal));
+          .replace(/\{\{order_number\}\}/g,order.rows[0].order_number)
+          .replace(/\{\{total_toman\}\}/g,String(subtotal));
         await client.query(
           `INSERT INTO notification_outbox(customer_id,channel,event_key,recipient,subject,body)
            VALUES($1,'sms','order.created',$2,$3,$4)`,
