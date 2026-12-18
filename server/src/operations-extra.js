@@ -188,5 +188,65 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     } catch(_error) { res.status(500).json({error:'غیرفعال‌سازی کد تخفیف ناموفق بود.'}); }
   });
 
+
+  router.get('/api/admin/returns',requireAdmin,allowRoles('owner','manager','orders','support'),async(req,res)=>{
+    const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
+    const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
+    try{
+      const result=await pool.query('SELECT rr.id,rr.return_number,rr.order_id,o.order_number,rr.customer_id,c.full_name AS customer_name,c.phone AS customer_phone,rr.status,rr.reason,rr.customer_note,rr.admin_note,rr.created_at,rr.reviewed_at,COALESCE(json_agg(json_build_object(\\'id\\',rri.id,\\'order_item_id\\',rri.order_item_id,\\'product_name\\',oi.product_name_snapshot,\\'quantity\\',rri.quantity,\\'resolution\\',rri.resolution)) FILTER (WHERE rri.id IS NOT NULL),\\'[]\\'::json) AS items FROM return_requests rr JOIN orders o ON o.id=rr.order_id JOIN customers c ON c.id=rr.customer_id LEFT JOIN return_request_items rri ON rri.return_request_id=rr.id LEFT JOIN order_items oi ON oi.id=rri.order_item_id GROUP BY rr.id,o.order_number,c.full_name,c.phone ORDER BY rr.created_at DESC LIMIT $1 OFFSET $2',[limit,offset]);
+      res.json({items:result.rows,limit,offset});
+    }catch(_error){res.status(500).json({error:'دریافت درخواست‌های مرجوعی ناموفق بود.'});}
+  });
+
+  router.patch('/api/admin/returns/:id/review',requireAdmin,allowRoles('owner','manager','orders'),async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه مرجوعی معتبر نیست.'});
+    const decision=req.body&&req.body.decision, note=req.body&&req.body.admin_note;
+    if(!['approved','rejected'].includes(decision))return res.status(400).json({error:'تصمیم مرجوعی باید تأیید یا رد باشد.'});
+    if(note!==undefined&&note!==null&&(typeof note!=='string'||note.length>2000))return res.status(400).json({error:'یادداشت مدیر معتبر نیست.'});
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'اتصال به پایگاه داده موقتاً در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const rr=await client.query('SELECT id,order_id,status FROM return_requests WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!rr.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'درخواست مرجوعی پیدا نشد.'});}
+      if(rr.rows[0].status!=='requested'){await client.query('ROLLBACK');return res.status(409).json({error:'این درخواست قبلاً بررسی شده است.'});}
+      const order=await client.query('SELECT status FROM orders WHERE id=$1',[rr.rows[0].order_id]);
+      if(!order.rowCount||order.rows[0].status!=='delivered'){await client.query('ROLLBACK');return res.status(409).json({error:'درخواست مرجوعی فقط برای سفارش تحویل‌شده قابل بررسی است.'});}
+      if(decision==='approved'){
+        const items=await client.query('SELECT order_item_id,quantity FROM return_request_items WHERE return_request_id=$1',[req.params.id]);
+        if(!items.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'درخواست مرجوعی قلم کالایی ندارد.'});}
+        for(const item of items.rows){
+          const orderItem=await client.query('SELECT quantity FROM order_items WHERE id=$1 AND order_id=$2',[item.order_item_id,rr.rows[0].order_id]);
+          if(!orderItem.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'یکی از اقلام مرجوعی متعلق به این سفارش نیست.'});}
+          const used=await client.query('SELECT COALESCE(SUM(rri.quantity),0)::integer AS qty FROM return_request_items rri JOIN return_requests other ON other.id=rri.return_request_id WHERE rri.order_item_id=$1 AND other.id<>$2 AND other.status IN (\\'approved\\',\\'received\\',\\'refunded\\')',[item.order_item_id,req.params.id]);
+          if(Number(used.rows[0].qty)+Number(item.quantity)>Number(orderItem.rows[0].quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار مرجوعی از تعداد خریداری‌شده بیشتر می‌شود.'});}
+        }
+      }
+      const updated=await client.query('UPDATE return_requests SET status=$1,admin_note=$2,reviewed_by=$3,reviewed_at=NOW(),updated_at=NOW() WHERE id=$4 RETURNING id,status,admin_note,reviewed_at',[decision,note||null,req.admin.sub,req.params.id]);
+      await client.query('COMMIT');await audit(req,'return.review','return_request',req.params.id,updated.rows[0]);
+      res.json({item:updated.rows[0],message:decision==='approved'?'درخواست مرجوعی تأیید شد؛ پس از دریافت فیزیکی کالا، مرحله انبار و بازپرداخت باید جداگانه ثبت شود.':'درخواست مرجوعی رد شد.'});
+    }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'بررسی درخواست مرجوعی ناموفق بود.'});}finally{client.release();}
+  });
+
+  router.get('/api/admin/reviews',requireAdmin,allowRoles('owner','manager','catalog','support'),async(req,res)=>{
+    const status=['pending','approved','rejected'].includes(req.query.status)?req.query.status:null;
+    const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
+    try{
+      const result=await pool.query('SELECT r.id,r.product_id,p.name AS product_name,r.customer_id,c.full_name AS customer_name,r.rating,r.title,r.body,r.status,r.created_at FROM product_reviews r JOIN products p ON p.id=r.product_id JOIN customers c ON c.id=r.customer_id WHERE ($1::text IS NULL OR r.status=$1) ORDER BY r.created_at DESC LIMIT $2',[status,limit]);
+      res.json({items:result.rows});
+    }catch(_error){res.status(500).json({error:'دریافت دیدگاه‌ها ناموفق بود.'});}
+  });
+
+  router.patch('/api/admin/reviews/:id/moderate',requireAdmin,allowRoles('owner','manager','catalog','support'),async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه دیدگاه معتبر نیست.'});
+    const status=req.body&&req.body.status;
+    if(!['approved','rejected'].includes(status))return res.status(400).json({error:'وضعیت بررسی دیدگاه معتبر نیست.'});
+    try{
+      const result=await pool.query('UPDATE product_reviews SET status=$1,moderated_by=$2,moderated_at=NOW() WHERE id=$3 RETURNING id,product_id,rating,status,moderated_at',[status,req.admin.sub,req.params.id]);
+      if(!result.rowCount)return res.status(404).json({error:'دیدگاه پیدا نشد.'});
+      await audit(req,'review.moderate','product_review',req.params.id,result.rows[0]);
+      res.json({item:result.rows[0]});
+    }catch(_error){res.status(500).json({error:'بررسی دیدگاه ناموفق بود.'});}
+  });
+
   return router;
 };
