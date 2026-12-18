@@ -124,3 +124,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Product specification upserts preserve values for omitted attributes; the endpoint does not delete unspecified existing values.
 - CI workflow now also syntax-checks the new router. These endpoints require `database/migrations/20261218_expand_store_features.sql` to be applied before use.
 - No storefront/admin visual changes, production DB changes, deployment, SMS, or live payments were made. Runtime DB integration tests are still pending.
+
+
+## Catalog API validation result (2026-12-18)
+- GitHub Actions validation run #41 completed successfully after the audit-log SQL filter was corrected.
+- Backend API source, new catalog router, storefront JavaScript, and inline admin JavaScript syntax checks all passed.
+- This is syntax validation only. PostgreSQL migration execution and runtime endpoint tests remain pending.
