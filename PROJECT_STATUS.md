@@ -130,3 +130,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - GitHub Actions validation run #41 completed successfully after the audit-log SQL filter was corrected.
 - Backend API source, new catalog router, storefront JavaScript, and inline admin JavaScript syntax checks all passed.
 - This is syntax validation only. PostgreSQL migration execution and runtime endpoint tests remain pending.
+
+
+## Supplier and purchasing API group (2026-12-18)
+- Added a separate `server/src/operations-extra.js` router and mounted it without changing existing routes.
+- Added supplier list/create/edit APIs with validation and permission checks.
+- Added purchase-order creation with supplier/product validation, duplicate-product prevention, safe integer money calculations, generated purchase numbers, and transactional creation of order lines.
+- Added partial/full receiving API. It locks the purchase order, purchase lines, and products; checks remaining quantities and stock integer limits; updates product stock, received quantities, purchase status, and stock movement history in one transaction.
+- Added audit events for supplier and purchase-order operations. API and documentation changes require the additive feature migration.
+- CI syntax validation for this new router is pending. No UI, production database, deployment, SMS, or gateway changes were made.
