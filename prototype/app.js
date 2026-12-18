@@ -22,13 +22,46 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
 }
+function normalizeSearch(value) {
+  return String(value || '').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک')
+    .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[\\u064B-\\u065F\\u0670]/g,'').trim();
+}
+function editDistance(a,b) {
+  if (a.length > 48 || b.length > 48) return 99;
+  let row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const next=[i];
+    for(let j=1;j<=b.length;j++) next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));
+    row=next;
+  }
+  return row[b.length];
+}
+function matchesSearch(card,term) {
+  if(!term)return true;
+  const haystack=normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model].join(' '));
+  if(haystack.includes(term))return true;
+  return term.split(/\\s+/).some(word=>{
+    if(word.length<3)return false;
+    return haystack.split(/\\s+/).some(part=>part.length>=3&&editDistance(word,part)<=Math.max(1,Math.floor(word.length*0.25)));
+  });
+}
+function updateSearchSuggestions(term) {
+  const list=document.getElementById('searchSuggestions');
+  if(!list)return;
+  const normalized=normalizeSearch(term);
+  const suggestions=cards.map(card=>({name:card.dataset.name,haystack:normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model].join(' '))}))
+    .filter(item=>!normalized||item.haystack.includes(normalized)||item.name.toLocaleLowerCase('fa').includes(term.toLocaleLowerCase('fa')))
+    .slice(0,7);
+  list.replaceChildren(...suggestions.map(item=>{const option=document.createElement('option');option.value=item.name;return option}));
+}
 function filterProducts() {
-  const term = searchInput.value.trim().toLocaleLowerCase('fa');
+  const term = normalizeSearch(searchInput.value);
+  updateSearchSuggestions(searchInput.value.trim());
   let visible = 0;
   cards.forEach(card => {
     const categoryMatch = selectedCategory === 'همه' || card.dataset.category === selectedCategory;
-    const searchMatch = (card.dataset.name + ' ' + card.dataset.category).toLocaleLowerCase('fa').includes(term);
-    card.hidden = !(categoryMatch && searchMatch);
+    card.hidden = !(categoryMatch && matchesSearch(card,term));
     if (!card.hidden) visible++;
   });
   resultCount.textContent = money(visible) + ' محصول';
