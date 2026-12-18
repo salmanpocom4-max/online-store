@@ -211,7 +211,7 @@ $('refreshButton').addEventListener('click',async()=>{
    showStatus('dataStatus',items.length+' محصول دریافت شد.');
   }else if(kind==='orders'){
    $('tableHead').innerHTML='<tr>'+columns.orders.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
-   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.orders.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.shipping_quote_status!=='accepted'&&!['cancelled','returned'].includes(item.status)?'<button class="secondary" data-shipping-quote="'+Number(item.id)+'" data-current-fee="'+Number(item.shipping_fee_toman||0)+'">تعیین هزینه ارسال</button>':'—')+'</td></tr>').join('');
+   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.orders.map(c=>{let v=item[c[0]];if(c[0]==='checkout_type')v=v==='guest'?'مهمان':v==='account'?'حساب مشتری':v;if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.shipping_quote_status!=='accepted'&&!['cancelled','returned'].includes(item.status)?'<button class="secondary" data-shipping-quote="'+Number(item.id)+'" data-current-fee="'+Number(item.shipping_fee_toman||0)+'">تعیین هزینه ارسال</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' سفارش دریافت شد. برای هر سفارش در انتظار، هزینه ارسال را تعیین کن تا مشتری تأیید کند.');
   }else if(kind==='payments'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
