@@ -15,6 +15,10 @@ Backend API built with Node.js 20+, Express, and PostgreSQL.
 Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN_PHONE`, and `ADMIN_PASSWORD` (at least 12 characters). Run `npm run create-owner` once. The script refuses to create an owner if any admin already exists. Remove the three `ADMIN_*` variables immediately after successful creation. Never put credentials in Git or send them in chat.
 
 ## Endpoints
+- `GET /api/admin/categories` — authenticated category list with product counts.
+- `POST /api/admin/categories` — create a category with an optional parent.
+- `PATCH /api/admin/categories/:id` — edit category fields and prevent parent cycles.
+- `DELETE /api/admin/categories/:id` — deactivate a category without deleting its data or products.
 - `GET /api/health` — API and database health check.
 - `GET /api/categories` — active categories.
 - `GET /api/products` — active products; supports `q`, `category`, `limit`, and `offset`.
