@@ -443,6 +443,121 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
 });
 
 
+
+app.get('/api/admin/payments', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (status && !['pending', 'verified', 'rejected', 'failed', 'refunded'].includes(status)) {
+    return res.status(400).json({ error: 'وضعیت پرداخت معتبر نیست.' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT pr.id, pr.order_id, pr.method, pr.amount_toman, pr.status,
+              pr.gateway_reference, pr.receipt_image_url, pr.created_at,
+              pr.verified_at, o.order_number, o.total_toman, o.status AS order_status,
+              o.payment_status, c.full_name AS customer_name, c.phone AS customer_phone
+       FROM payment_records pr
+       JOIN orders o ON o.id = pr.order_id
+       JOIN customers c ON c.id = o.customer_id
+       WHERE ($1 = '' OR pr.status = $1)
+         AND ($2 = '' OR o.order_number ILIKE '%' || $2 || '%'
+              OR c.phone ILIKE '%' || $2 || '%'
+              OR COALESCE(c.full_name, '') ILIKE '%' || $2 || '%')
+       ORDER BY pr.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت پرداخت‌ها ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه پرداخت معتبر نیست.' });
+  const decision = req.body && req.body.decision;
+  if (!['verified', 'rejected'].includes(decision)) {
+    return res.status(400).json({ error: 'تصمیم بررسی باید تأیید یا رد باشد.' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const payment = await client.query(
+      'SELECT id, order_id, method, amount_toman, status FROM payment_records WHERE id=$1 FOR UPDATE',
+      [req.params.id]
+    );
+    if (!payment.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'پرداخت پیدا نشد.' });
+    }
+    const p = payment.rows[0];
+    if (p.method !== 'card_transfer') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'بررسی دستی فقط برای پرداخت کارت‌به‌کارت مجاز است.' });
+    }
+    if (p.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'این پرداخت قبلاً بررسی شده یا در وضعیت قابل بررسی نیست.' });
+    }
+    const order = await client.query(
+      'SELECT id, total_toman, status FROM orders WHERE id=$1 FOR UPDATE',
+      [p.order_id]
+    );
+    if (!order.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'سفارش مربوط به پرداخت پیدا نشد.' });
+    }
+    if (decision === 'verified' && String(p.amount_toman) !== String(order.rows[0].total_toman)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'مبلغ پرداخت با مبلغ نهایی سفارش یکسان نیست؛ ابتدا مغایرت را بررسی کنید.' });
+    }
+    await client.query(
+      `UPDATE payment_records
+       SET status=$1, verified_by=$2, verified_at=NOW()
+       WHERE id=$3`,
+      [decision, req.admin.sub, p.id]
+    );
+    if (decision === 'verified') {
+      await client.query(
+        `UPDATE orders
+         SET payment_status='paid',
+             status=CASE WHEN status='awaiting_payment' THEN 'paid' ELSE status END,
+             updated_at=NOW()
+         WHERE id=$1`,
+        [p.order_id]
+      );
+    } else {
+      const remaining = await client.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE status='verified')::integer AS verified_count,
+           COUNT(*) FILTER (WHERE status='pending')::integer AS pending_count
+         FROM payment_records WHERE order_id=$1`,
+        [p.order_id]
+      );
+      const row = remaining.rows[0];
+      const nextPaymentStatus = Number(row.verified_count) > 0 ? 'paid'
+        : Number(row.pending_count) > 0 ? 'pending_verification' : 'failed';
+      await client.query(
+        'UPDATE orders SET payment_status=$1, updated_at=NOW() WHERE id=$2',
+        [nextPaymentStatus, p.order_id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({
+      ok: true,
+      decision,
+      message: decision === 'verified' ? 'پرداخت تأیید شد.' : 'پرداخت رد شد؛ سفارش خودکار لغو نشد.'
+    });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'ثبت نتیجه بررسی پرداخت ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.get('/api/admin/customers', requireAdmin, allowRoles('owner', 'manager', 'orders', 'support'), async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
