@@ -109,3 +109,13 @@
 .customer-success{background:#ecfdf3;color:#067647;padding:14px;border-radius:12px;line-height:1.8}
 body.customer-modal-open{overflow:hidden}
 @media(max-width:520px){.customer-modal-shell{padding:10px}.customer-modal{padding:22px 16px;border-radius:16px}.customer-modal h2{font-size:1.15rem}}
+
+
+.customer-order{border:1px solid #e2e8f0;border-radius:14px;padding:14px;margin:12px 0}
+.customer-order>strong{display:inline-block;margin-left:10px;color:#172033}
+.customer-order>span{color:#64748b;font-size:.82rem}
+.customer-order>p{margin:8px 0;color:#475569}
+.customer-order-line{padding:10px 0;border-top:1px solid #edf1f5;line-height:1.8}
+.customer-order-line button{font-size:.82rem;padding:8px 12px}
+.return-line{display:grid!important;grid-template-columns:1fr 100px;align-items:center}
+.return-line input{max-width:100px}
