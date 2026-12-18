@@ -316,3 +316,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Admin order status transitions and manual payment verification are guarded until the customer has accepted the shipping quote.
 - Added additive migration `20261220_shipping_quotes.sql`. It defaults existing orders to accepted without changing their totals, preserving backward compatibility. The migration has not been applied.
 - Runtime verification still requires staging PostgreSQL and browser testing. No production data or site deployment was changed.
+
+
+## PWA foundation (2026-12-19)
+- Added install metadata, SVG app icon, HTTPS service-worker registration and a static offline shell cache.
+- The service worker intentionally excludes all API requests and private customer/order/payment data. It only caches the storefront shell assets.
+- Added CI checks for service-worker JavaScript syntax and manifest JSON parsing.
+- This provides an installable web app foundation, not a native Android/iOS application. Browser installability and offline behavior still require HTTPS hosting and device/browser tests.
