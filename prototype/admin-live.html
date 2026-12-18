@@ -194,7 +194,7 @@ function importDigits(value){return String(value??'').replace(/[۰-۹]/g,d=>Stri
 function normalizeImportHeader(value){return String(value||'').trim().toLocaleLowerCase('fa').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\s_-]+/g,'')}
 function mapImportHeader(value){
  const h=normalizeImportHeader(value);
- const map={name:'name',نام:'name',ناممحصول:'name',productname:'name',slug:'slug',شناسهنشانی:'slug',نشانی:'slug',sku:'sku',کدکالا:'sku',کدفنی:'sku',categoryid:'category_id',شناسه‌دسته‌بندی:'category_id',شناسه‌دسته:'category_id',brandid:'brand_id',شناسه‌برند:'brand_id',pricetoman:'price_toman',قیمت:'price_toman',قیمتتومان:'price_toman',stockquantity:'stock_quantity',موجودی:'stock_quantity',کشورسازنده:'country_of_origin',countryoforigin:'country_of_origin',imageurl:'image_url',تصویر:'image_url',نشانی‌تصویر:'image_url',description:'description',توضیحات:'description'};
+ const map={name:'name',نام:'name',ناممحصول:'name',productname:'name',slug:'slug',شناسهنشانی:'slug',نشانی:'slug',sku:'sku',کدکالا:'sku',کدفنی:'sku',categoryid:'category_id',شناسهدستهبندی:'category_id',شناسهدسته:'category_id',brandid:'brand_id',شناسهبرند:'brand_id',pricetoman:'price_toman',قیمت:'price_toman',قیمتتومان:'price_toman',stockquantity:'stock_quantity',موجودی:'stock_quantity',کشورسازنده:'country_of_origin',countryoforigin:'country_of_origin',imageurl:'image_url',تصویر:'image_url',نشانیتصویر:'image_url',description:'description',توضیحات:'description'};
  return map[h]||map[h.replace(/‌/g,'')]||null;
 }
 function loadImportLibrary(){
