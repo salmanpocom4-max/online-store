@@ -229,3 +229,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - These are source-code changes only. They are committed on `feature/product-variants-smart-search` and included in the open draft PR #1; the PR is not merged and nothing is deployed.
 - Live catalog and variant API features require the backend and the documented additive database migrations to be deployed/applied to a reviewed staging database. No migration was executed and no live database or existing customer/order data was changed.
 - CI runs for the latest branch commits were queried but no workflow runs were returned. Browser-level and staging API tests remain outstanding.
+
+
+## Source syntax verification (2026-12-19)
+- Re-fetched the latest storefront and admin HTML files from the feature branch and parsed the storefront script plus both admin inline scripts with the JavaScript engine; all three parsed successfully.
+- Parsed the backend entry point and the existing variants/search route modules successfully.
+- GitHub Actions did not report a run for the latest branch commit, so this is a source syntax check only, not a CI, browser, API, or database integration test.
