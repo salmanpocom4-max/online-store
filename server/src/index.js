@@ -347,22 +347,21 @@ app.get('/api/admin/customers', requireAdmin, allowRoles('owner', 'manager', 'or
   try {
     const result = await pool.query(
       `SELECT c.id, c.full_name, c.phone, c.created_at,
-              COUNT(DISTINCT o.id)::integer AS order_count,
-              COALESCE(SUM(o.total_toman) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS total_purchase_toman,
+              (SELECT COUNT(*)::integer FROM orders o WHERE o.customer_id = c.id) AS order_count,
+              (SELECT COALESCE(SUM(o.total_toman), 0)::bigint FROM orders o
+               WHERE o.customer_id = c.id AND o.status <> 'cancelled') AS total_purchase_toman,
               COALESCE(
-                json_agg(json_build_object(
+                (SELECT json_agg(json_build_object(
                   'id', a.id, 'title', a.title, 'recipient_name', a.recipient_name,
                   'recipient_phone', a.recipient_phone, 'province', a.province,
                   'city', a.city, 'postal_code', a.postal_code,
                   'address', a.address, 'is_default', a.is_default
-                ) ORDER BY a.is_default DESC, a.id DESC) FILTER (WHERE a.id IS NOT NULL),
+                ) ORDER BY a.is_default DESC, a.id DESC)
+                 FROM customer_addresses a WHERE a.customer_id = c.id),
                 '[]'::json
               ) AS addresses
        FROM customers c
-       LEFT JOIN orders o ON o.customer_id = c.id
-       LEFT JOIN customer_addresses a ON a.customer_id = c.id
        WHERE ($1 = '' OR c.phone ILIKE '%' || $1 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $1 || '%')
-       GROUP BY c.id
        ORDER BY c.created_at DESC
        LIMIT $2 OFFSET $3`,
       [search, limit, offset]
