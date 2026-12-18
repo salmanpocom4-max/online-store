@@ -384,6 +384,9 @@ app.post('/api/admin/products/import', requireAdmin, allowRoles('owner', 'manage
     return res.status(400).json({ error: 'هر بسته ورود باید بین ۱ تا ۲۵ محصول داشته باشد.' });
   }
   for (let index = 0; index < items.length; index++) {
+    if (!items[index] || typeof items[index] !== 'object' || Array.isArray(items[index])) {
+      return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ساختار محصول معتبر نیست.' });
+    }
     const error = validateProduct(items[index]);
     if (error) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ' + error });
   }
