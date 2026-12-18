@@ -263,3 +263,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - GitHub Actions workflow run #147 for commit `a2601a8be74a9badba9add2f085687bffaad69a3` completed successfully.
 - The backend JavaScript checks, storefront JavaScript syntax check, and inline JavaScript checks for both admin pages all passed.
 - This validates syntax only; it does not mean the database migrations have been applied, the API is deployed, or browser/staging checkout tests have passed.
+
+
+## Responsive overflow fixes (2026-12-19)
+- Reviewed the storefront, connected admin panel, demo admin panel, and product-variant preview styles for narrow-screen overflow risks.
+- Updated the storefront navigation to wrap instead of forcing a single long row; constrained product/filter/card content, allowed product action rows and headings to wrap, and added a narrower-phone layout for benefits and filters.
+- Updated both admin panels and the variant manager to use shrinkable grid columns, wrapping navigation/actions, and horizontally scrollable data tables rather than pushing the whole page outside the viewport.
+- These are CSS-only responsive changes on `feature/product-variants-smart-search`. No application data, database schema, WordPress/WooCommerce installation, or production deployment was changed.
+- Source review is complete; actual visual testing at device widths and browser-based overflow measurement remain outstanding.
