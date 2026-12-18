@@ -528,6 +528,10 @@ app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'm
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'سفارش مربوط به پرداخت پیدا نشد.' });
     }
+    if (decision === 'verified' && ['cancelled', 'returned'].includes(order.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'پرداخت سفارش لغوشده یا مرجوع‌شده قابل تأیید نیست؛ ابتدا وضعیت مالی سفارش را جداگانه بررسی کنید.' });
+    }
     if (decision === 'verified' && String(p.amount_toman) !== String(order.rows[0].total_toman)) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'مبلغ پرداخت با مبلغ نهایی سفارش یکسان نیست؛ ابتدا مغایرت را بررسی کنید.' });
