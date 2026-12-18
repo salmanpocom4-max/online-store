@@ -272,8 +272,8 @@ function validateProduct(body, partial = false) {
   if (!partial && fields.some(key => body[key] === undefined)) return 'نام، نشانی، قیمت و موجودی محصول الزامی است.';
   if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 240)) return 'نام محصول معتبر نیست.';
   if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\u0600-\u06FF_-]{1,260}$/.test(body.slug))) return 'شناسه نشانی محصول معتبر نیست.';
-  if (body.price_toman !== undefined && (!Number.isSafeInteger(body.price_toman) || body.price_toman < 0)) return 'قیمت باید عدد صحیح و غیرمنفی به تومان باشد.';
-  if (body.stock_quantity !== undefined && (!Number.isInteger(body.stock_quantity) || body.stock_quantity < 0)) return 'موجودی باید عدد صحیح و غیرمنفی باشد.';
+  if (body.price_toman !== undefined && (!Number.isSafeInteger(body.price_toman) || body.price_toman < 0)) return 'قیمت باید عدد صحیح و غیرمنفیِ قابل‌پردازش به تومان باشد.';
+  if (body.stock_quantity !== undefined && (!Number.isSafeInteger(body.stock_quantity) || body.stock_quantity < 0 || body.stock_quantity > 2147483647)) return 'موجودی باید عدد صحیح بین صفر تا سقف مجاز انبار باشد.';
   if (body.category_id !== undefined && body.category_id !== null && !validPositiveId(body.category_id)) return 'دسته‌بندی معتبر نیست.';
   if (body.sku !== undefined && body.sku !== null && (typeof body.sku !== 'string' || body.sku.length > 80)) return 'کد کالا معتبر نیست.';
   if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات محصول معتبر نیست.';
