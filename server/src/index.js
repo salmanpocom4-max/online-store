@@ -224,6 +224,1286 @@ app.delete('/api/admin/categories/:id', requireAdmin, allowRoles('owner', 'manag
   }
 });
 
+
+// Brand management (requires the additive feature migration).
+function validateBrand(body, partial = false) {
+  if (!partial && (typeof body.name !== 'string' || !body.name.trim() || typeof body.slug !== 'string' || !body.slug.trim())) return 'نام و شناسه نشانی برند الزامی است.';
+  if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 160)) return 'نام برند معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\u0600-\u06FF_-]{1,180}$/.test(body.slug))) return 'شناسه نشانی برند معتبر نیست.';
+  if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات برند معتبر نیست.';
+  if (body.logo_url !== undefined && body.logo_url !== null && (typeof body.logo_url !== 'string' || body.logo_url.length > 2000 || !/^https:\/\//i.test(body.logo_url))) return 'نشانی لوگو باید با https شروع شود.';
+  if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
+  return null;
+}
+
+app.get('/api/brands', async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT id,name,slug,description,logo_url FROM brands WHERE is_active=TRUE ORDER BY name');
+    res.json({ items: result.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت برندها ناموفق بود. بررسی کنید مهاجرت امکانات فروشگاه اجرا شده باشد.' });
+  }
+});
+
+app.get('/api/admin/brands', requireAdmin, allowRoles('owner','manager','catalog'), async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT id,name,slug,description,logo_url,is_active,created_at FROM brands ORDER BY name');
+    res.json({ items: result.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت برندها ناموفق بود.' });
+  }
+});
+
+app.post('/api/admin/brands', requireAdmin, allowRoles('owner','manager','catalog'), async (req, res) => {
+  const error = validateBrand(req.body);
+  if (error) return res.status(400).json({ error });
+  try {
+    const b = req.body;
+    const result = await pool.query(
+      'INSERT INTO brands (name,slug,description,logo_url) VALUES ($1,$2,$3,$4) RETURNING id,name,slug,description,logo_url,is_active',
+      [b.name.trim(),b.slug.trim(),b.description || null,b.logo_url || null]
+    );
+    res.status(201).json({ item: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: 'نام یا شناسه نشانی برند تکراری است.' });
+    res.status(500).json({ error: 'ثبت برند ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/brands/:id', requireAdmin, allowRoles('owner','manager','catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برند معتبر نیست.' });
+  const error = validateBrand(req.body, true);
+  if (error) return res.status(400).json({ error });
+  const keys = ['name','slug','description','logo_url','is_active'].filter(k => Object.prototype.hasOwnProperty.call(req.body,k));
+  if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
+  try {
+    const values = keys.map(k => typeof req.body[k] === 'string' && ['name','slug'].includes(k) ? req.body[k].trim() : req.body[k]);
+    const sets = keys.map((k,i) => k+'=
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const categoryRaw = req.query.category;
+  const categoryId = categoryRaw === undefined ? null : Number(categoryRaw);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  if (categoryRaw !== undefined && (
+    typeof categoryRaw !== 'string' ||
+    !/^[1-9]\d*$/.test(categoryRaw) ||
+    !Number.isSafeInteger(categoryId)
+  )) {
+    return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.sku, p.name, p.slug, p.description, p.price_toman,
+              p.stock_quantity, p.image_url, c.name AS category_name
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE p.is_active = TRUE
+         AND ($1::bigint IS NULL OR p.category_id = $1)
+         AND ($2 = '' OR p.name ILIKE '%' || $2 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $2 || '%')
+       ORDER BY p.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [categoryId, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت محصولات با خطا روبه‌رو شد.' });
+  }
+});
+
+app.get('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog', 'warehouse'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  try {
+    const result = await pool.query(
+      `SELECT id, category_id, sku, name, slug, description, price_toman,
+              stock_quantity, is_active, image_url, created_at, updated_at
+       FROM products ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت فهرست مدیریت محصولات ناموفق بود.' });
+  }
+});
+
+function validateProduct(body, partial = false) {
+  const fields = ['name', 'slug', 'price_toman', 'stock_quantity'];
+  if (!partial && fields.some(key => body[key] === undefined)) return 'نام، نشانی، قیمت و موجودی محصول الزامی است.';
+  if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 240)) return 'نام محصول معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\u0600-\u06FF_-]{1,260}$/.test(body.slug))) return 'شناسه نشانی محصول معتبر نیست.';
+  if (body.price_toman !== undefined && (!Number.isSafeInteger(body.price_toman) || body.price_toman < 0)) return 'قیمت باید عدد صحیح و غیرمنفیِ قابل‌پردازش به تومان باشد.';
+  if (body.stock_quantity !== undefined && (!Number.isSafeInteger(body.stock_quantity) || body.stock_quantity < 0 || body.stock_quantity > 2147483647)) return 'موجودی باید عدد صحیح بین صفر تا سقف مجاز انبار باشد.';
+  if (body.category_id !== undefined && body.category_id !== null && !validPositiveId(body.category_id)) return 'دسته‌بندی معتبر نیست.';
+  if (body.sku !== undefined && body.sku !== null && (typeof body.sku !== 'string' || body.sku.length > 80)) return 'کد کالا معتبر نیست.';
+  if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات محصول معتبر نیست.';
+  if (body.image_url !== undefined && body.image_url !== null && (typeof body.image_url !== 'string' || body.image_url.length > 2000 || !/^https:\/\//i.test(body.image_url))) return 'نشانی تصویر باید با https شروع شود.';
+  if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
+  return null;
+}
+
+app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  const error = validateProduct(req.body);
+  if (error) return res.status(400).json({ error });
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const b = req.body;
+    const inserted = await client.query(
+      `INSERT INTO products (category_id, sku, name, slug, description, price_toman, stock_quantity, image_url, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id, category_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+      [b.category_id || null, b.sku || null, b.name.trim(), b.slug, b.description || null, b.price_toman, b.stock_quantity, b.image_url || null, req.admin.sub]
+    );
+    if (b.stock_quantity > 0) {
+      await client.query(
+        `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+         VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ثبت محصول')`,
+        [inserted.rows[0].id, req.admin.sub, b.stock_quantity]
+      );
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ item: inserted.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'شناسه نشانی یا کد کالا تکراری است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی انتخاب‌شده وجود ندارد.' });
+    res.status(500).json({ error: 'ثبت محصول ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  const error = validateProduct(req.body, true);
+  if (error) return res.status(400).json({ error });
+  const allowed = ['category_id', 'sku', 'name', 'slug', 'description', 'price_toman', 'stock_quantity', 'image_url', 'is_active'];
+  const keys = allowed.filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
+  if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'محصول پیدا نشد.' });
+    }
+    const values = keys.map(key => key === 'name' && typeof req.body[key] === 'string' ? req.body[key].trim() : req.body[key]);
+    const assignments = keys.map((key, i) => `${key} = $${i + 1}`);
+    assignments.push('updated_at = NOW()');
+    values.push(req.params.id);
+    const updated = await client.query(
+      `UPDATE products SET ${assignments.join(', ')} WHERE id = $${values.length}
+       RETURNING id, category_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+      values
+    );
+    if (keys.includes('stock_quantity') && req.body.stock_quantity !== current.rows[0].stock_quantity) {
+      await client.query(
+        `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+         VALUES ($1,$2,'adjustment',$3,'اصلاح موجودی از پنل مدیریت')`,
+        [req.params.id, req.admin.sub, req.body.stock_quantity - current.rows[0].stock_quantity]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ item: updated.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'شناسه نشانی یا کد کالا تکراری است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی انتخاب‌شده وجود ندارد.' });
+    res.status(500).json({ error: 'ویرایش محصول ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      'UPDATE products SET is_active=FALSE, updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+    res.json({ ok: true, message: 'محصول غیرفعال شد؛ اطلاعات و سوابق آن حذف نشد.' });
+  } catch (_error) {
+    res.status(500).json({ error: 'غیرفعال‌سازی محصول ناموفق بود.' });
+  }
+});
+
+
+const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
+const orderTransitions = {
+  pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
+  awaiting_payment: ['paid', 'preparing', 'cancelled'],
+  paid: ['preparing', 'cancelled'],
+  preparing: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'returned'],
+  delivered: ['returned'],
+  cancelled: [],
+  returned: []
+};
+
+app.get('/api/admin/orders', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (status && !orderStatuses.includes(status)) return res.status(400).json({ error: 'وضعیت سفارش معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      `SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status,
+              o.subtotal_toman, o.shipping_fee_toman, o.discount_toman, o.total_toman,
+              o.created_at, c.full_name AS customer_name, c.phone AS customer_phone,
+              COALESCE(json_agg(json_build_object(
+                'product_name', oi.product_name_snapshot,
+                'quantity', oi.quantity,
+                'unit_price_toman', oi.unit_price_toman,
+                'line_total_toman', oi.line_total_toman
+              )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN order_items oi ON oi.order_id = o.id
+       WHERE ($1 = '' OR o.status = $1)
+         AND ($2 = '' OR o.order_number ILIKE '%' || $2 || '%' OR c.phone ILIKE '%' || $2 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $2 || '%')
+       GROUP BY o.id, c.id
+       ORDER BY o.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت سفارش‌ها ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+  const nextStatus = req.body && req.body.status;
+  if (typeof nextStatus !== 'string' || !orderStatuses.includes(nextStatus)) {
+    return res.status(400).json({ error: 'وضعیت جدید سفارش معتبر نیست.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'سفارش پیدا نشد.' });
+    }
+    const previousStatus = current.rows[0].status;
+    if (previousStatus === nextStatus) {
+      await client.query('ROLLBACK');
+      return res.json({ ok: true, message: 'وضعیت سفارش تغییری نکرد.', status: previousStatus });
+    }
+    if (!orderTransitions[previousStatus] || !orderTransitions[previousStatus].includes(nextStatus)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'این تغییر وضعیت برای سفارش مجاز نیست.' });
+    }
+    const approved = previousStatus === 'pending_review' && nextStatus !== 'cancelled';
+    const updated = await client.query(
+      `UPDATE orders
+       SET status=$1,
+           approved_by=CASE WHEN $2 THEN $3 ELSE approved_by END,
+           approved_at=CASE WHEN $2 THEN NOW() ELSE approved_at END,
+           updated_at=NOW()
+       WHERE id=$4
+       RETURNING id, order_number, status, payment_status, updated_at`,
+      [nextStatus, approved, req.admin.sub, req.params.id]
+    );
+    await client.query('COMMIT');
+    res.json({ ok: true, item: updated.rows[0] });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'تغییر وضعیت سفارش ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+
+
+app.get('/api/admin/payments', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (status && !['pending', 'verified', 'rejected', 'failed', 'refunded'].includes(status)) {
+    return res.status(400).json({ error: 'وضعیت پرداخت معتبر نیست.' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT pr.id, pr.order_id, pr.method, pr.amount_toman, pr.status,
+              pr.gateway_reference, pr.receipt_image_url, pr.created_at,
+              pr.verified_at, o.order_number, o.total_toman, o.status AS order_status,
+              o.payment_status, c.full_name AS customer_name, c.phone AS customer_phone
+       FROM payment_records pr
+       JOIN orders o ON o.id = pr.order_id
+       JOIN customers c ON c.id = o.customer_id
+       WHERE ($1 = '' OR pr.status = $1)
+         AND ($2 = '' OR o.order_number ILIKE '%' || $2 || '%'
+              OR c.phone ILIKE '%' || $2 || '%'
+              OR COALESCE(c.full_name, '') ILIKE '%' || $2 || '%')
+       ORDER BY pr.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت پرداخت‌ها ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه پرداخت معتبر نیست.' });
+  const decision = req.body && req.body.decision;
+  if (!['verified', 'rejected'].includes(decision)) {
+    return res.status(400).json({ error: 'تصمیم بررسی باید تأیید یا رد باشد.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const payment = await client.query(
+      'SELECT id, order_id, method, amount_toman, status FROM payment_records WHERE id=$1 FOR UPDATE',
+      [req.params.id]
+    );
+    if (!payment.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'پرداخت پیدا نشد.' });
+    }
+    const p = payment.rows[0];
+    if (p.method !== 'card_transfer') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'بررسی دستی فقط برای پرداخت کارت‌به‌کارت مجاز است.' });
+    }
+    if (p.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'این پرداخت قبلاً بررسی شده یا در وضعیت قابل بررسی نیست.' });
+    }
+    const order = await client.query(
+      'SELECT id, total_toman, status FROM orders WHERE id=$1 FOR UPDATE',
+      [p.order_id]
+    );
+    if (!order.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'سفارش مربوط به پرداخت پیدا نشد.' });
+    }
+    if (decision === 'verified' && ['cancelled', 'returned'].includes(order.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'پرداخت سفارش لغوشده یا مرجوع‌شده قابل تأیید نیست؛ ابتدا وضعیت مالی سفارش را جداگانه بررسی کنید.' });
+    }
+    if (decision === 'verified' && String(p.amount_toman) !== String(order.rows[0].total_toman)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'مبلغ پرداخت با مبلغ نهایی سفارش یکسان نیست؛ ابتدا مغایرت را بررسی کنید.' });
+    }
+    if (decision === 'verified') {
+      const alreadyVerified = await client.query(
+        'SELECT id FROM payment_records WHERE order_id=$1 AND status=\'verified\' LIMIT 1',
+        [p.order_id]
+      );
+      if (alreadyVerified.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'برای این سفارش قبلاً یک پرداخت تأیید شده است؛ از ثبت پرداخت تکراری خودداری شد.' });
+      }
+    }
+    await client.query(
+      `UPDATE payment_records
+       SET status=$1, verified_by=$2, verified_at=NOW()
+       WHERE id=$3`,
+      [decision, req.admin.sub, p.id]
+    );
+    if (decision === 'verified') {
+      await client.query(
+        `UPDATE orders
+         SET payment_status='paid',
+             status=CASE WHEN status='awaiting_payment' THEN 'paid' ELSE status END,
+             updated_at=NOW()
+         WHERE id=$1`,
+        [p.order_id]
+      );
+    } else {
+      const remaining = await client.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE status='verified')::integer AS verified_count,
+           COUNT(*) FILTER (WHERE status='pending')::integer AS pending_count
+         FROM payment_records WHERE order_id=$1`,
+        [p.order_id]
+      );
+      const row = remaining.rows[0];
+      const nextPaymentStatus = Number(row.verified_count) > 0 ? 'paid'
+        : Number(row.pending_count) > 0 ? 'pending_verification' : 'failed';
+      await client.query(
+        'UPDATE orders SET payment_status=$1, updated_at=NOW() WHERE id=$2',
+        [nextPaymentStatus, p.order_id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({
+      ok: true,
+      decision,
+      message: decision === 'verified' ? 'پرداخت تأیید شد.' : 'پرداخت رد شد؛ سفارش خودکار لغو نشد.'
+    });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'ثبت نتیجه بررسی پرداخت ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/admin/customers', requireAdmin, allowRoles('owner', 'manager', 'orders', 'support'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.full_name, c.phone, c.created_at,
+              (SELECT COUNT(*)::integer FROM orders o WHERE o.customer_id = c.id) AS order_count,
+              (SELECT COALESCE(SUM(o.total_toman), 0)::bigint FROM orders o
+               WHERE o.customer_id = c.id AND o.status <> 'cancelled') AS total_purchase_toman,
+              COALESCE(
+                (SELECT json_agg(json_build_object(
+                  'id', a.id, 'title', a.title, 'recipient_name', a.recipient_name,
+                  'recipient_phone', a.recipient_phone, 'province', a.province,
+                  'city', a.city, 'postal_code', a.postal_code,
+                  'address', a.address, 'is_default', a.is_default
+                ) ORDER BY a.is_default DESC, a.id DESC)
+                 FROM customer_addresses a WHERE a.customer_id = c.id),
+                '[]'::json
+              ) AS addresses
+       FROM customers c
+       WHERE ($1 = '' OR c.phone ILIKE '%' || $1 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $1 || '%')
+       ORDER BY c.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت فهرست مشتریان ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/customers/:id', requireAdmin, allowRoles('owner', 'manager', 'support'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه مشتری معتبر نیست.' });
+  const fullName = req.body && req.body.full_name;
+  if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 160) {
+    return res.status(400).json({ error: 'نام مشتری باید بین ۱ تا ۱۶۰ نویسه باشد.' });
+  }
+  try {
+    const result = await pool.query(
+      'UPDATE customers SET full_name=$1, updated_at=NOW() WHERE id=$2 RETURNING id, full_name, phone, updated_at',
+      [fullName.trim(), req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'مشتری پیدا نشد.' });
+    res.json({ item: result.rows[0] });
+  } catch (_error) {
+    res.status(500).json({ error: 'ویرایش اطلاعات مشتری ناموفق بود.' });
+  }
+});
+
+
+app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  const lowStockOnly = req.query.low_stock === 'true';
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.sku, p.name, p.stock_quantity, p.is_active,
+              c.name AS category_name,
+              COALESCE(last_move.created_at, p.created_at) AS last_stock_activity
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       LEFT JOIN LATERAL (
+         SELECT sm.created_at FROM stock_movements sm
+         WHERE sm.product_id = p.id ORDER BY sm.created_at DESC LIMIT 1
+       ) last_move ON TRUE
+       WHERE ($1 = '' OR p.name ILIKE '%' || $1 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $1 || '%')
+         AND (NOT $2 OR p.stock_quantity <= 5)
+       ORDER BY p.stock_quantity ASC, p.name ASC
+       LIMIT $3 OFFSET $4`,
+      [search, lowStockOnly, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت موجودی انبار ناموفق بود.' });
+  }
+});
+
+app.get('/api/admin/inventory/:productId/history', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه کالا معتبر نیست.' });
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  try {
+    const product = await pool.query(
+      'SELECT id, sku, name, stock_quantity FROM products WHERE id=$1',
+      [req.params.productId]
+    );
+    if (!product.rowCount) return res.status(404).json({ error: 'کالا پیدا نشد.' });
+    const movements = await pool.query(
+      `SELECT sm.id, sm.movement_type, sm.quantity_change, sm.note, sm.created_at,
+              a.full_name AS admin_name
+       FROM stock_movements sm
+       LEFT JOIN admins a ON a.id = sm.admin_id
+       WHERE sm.product_id=$1
+       ORDER BY sm.created_at DESC LIMIT $2`,
+      [req.params.productId, limit]
+    );
+    res.json({ product: product.rows[0], movements: movements.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت سابقه موجودی ناموفق بود.' });
+  }
+});
+
+app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه کالا معتبر نیست.' });
+  const change = req.body && req.body.quantity_change;
+  const type = req.body && req.body.movement_type;
+  const note = req.body && req.body.note;
+  const allowedTypes = ['purchase', 'return', 'adjustment'];
+  if (!Number.isSafeInteger(change) || change === 0 || Math.abs(change) > 1000000) {
+    return res.status(400).json({ error: 'تعداد تغییر موجودی باید عدد صحیح و غیرصفر باشد.' });
+  }
+  if (!allowedTypes.includes(type)) return res.status(400).json({ error: 'نوع گردش انبار معتبر نیست.' });
+  if (note !== undefined && (typeof note !== 'string' || note.length > 500)) {
+    return res.status(400).json({ error: 'توضیحات نباید بیشتر از ۵۰۰ نویسه باشد.' });
+  }
+  if ((type === 'purchase' || type === 'return') && change < 0) {
+    return res.status(400).json({ error: 'ورود کالا باید با تعداد مثبت ثبت شود.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const product = await client.query(
+      'SELECT id, stock_quantity FROM products WHERE id=$1 FOR UPDATE',
+      [req.params.productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'کالا پیدا نشد.' });
+    }
+    const nextStock = product.rows[0].stock_quantity + change;
+    if (nextStock < 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'موجودی انبار نمی‌تواند منفی شود.' });
+    }
+    if (nextStock > 2147483647) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'موجودی از حد مجاز بیشتر می‌شود.' });
+    }
+    await client.query(
+      'UPDATE products SET stock_quantity=$1, updated_at=NOW() WHERE id=$2',
+      [nextStock, req.params.productId]
+    );
+    const movement = await client.query(
+      `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, movement_type, quantity_change, note, created_at`,
+      [req.params.productId, req.admin.sub, type, change, note ? note.trim() : null]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({
+      item: movement.rows[0],
+      stock_quantity: nextStock,
+      message: 'تغییر موجودی و سابقه آن با موفقیت ثبت شد.'
+    });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'ثبت گردش انبار ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
+
+const port = Number(process.env.PORT) || 3000;
+app.listen(port, () => {
+  console.log(`Online store API listening on port ${port}`);
+});
++(i+1));
+    sets.push('updated_at=NOW()');
+    values.push(req.params.id);
+    const result = await pool.query('UPDATE brands SET '+sets.join(',')+' WHERE id=
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const categoryRaw = req.query.category;
+  const categoryId = categoryRaw === undefined ? null : Number(categoryRaw);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  if (categoryRaw !== undefined && (
+    typeof categoryRaw !== 'string' ||
+    !/^[1-9]\d*$/.test(categoryRaw) ||
+    !Number.isSafeInteger(categoryId)
+  )) {
+    return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.sku, p.name, p.slug, p.description, p.price_toman,
+              p.stock_quantity, p.image_url, c.name AS category_name
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE p.is_active = TRUE
+         AND ($1::bigint IS NULL OR p.category_id = $1)
+         AND ($2 = '' OR p.name ILIKE '%' || $2 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $2 || '%')
+       ORDER BY p.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [categoryId, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت محصولات با خطا روبه‌رو شد.' });
+  }
+});
+
+app.get('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog', 'warehouse'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  try {
+    const result = await pool.query(
+      `SELECT id, category_id, sku, name, slug, description, price_toman,
+              stock_quantity, is_active, image_url, created_at, updated_at
+       FROM products ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت فهرست مدیریت محصولات ناموفق بود.' });
+  }
+});
+
+function validateProduct(body, partial = false) {
+  const fields = ['name', 'slug', 'price_toman', 'stock_quantity'];
+  if (!partial && fields.some(key => body[key] === undefined)) return 'نام، نشانی، قیمت و موجودی محصول الزامی است.';
+  if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 240)) return 'نام محصول معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\u0600-\u06FF_-]{1,260}$/.test(body.slug))) return 'شناسه نشانی محصول معتبر نیست.';
+  if (body.price_toman !== undefined && (!Number.isSafeInteger(body.price_toman) || body.price_toman < 0)) return 'قیمت باید عدد صحیح و غیرمنفیِ قابل‌پردازش به تومان باشد.';
+  if (body.stock_quantity !== undefined && (!Number.isSafeInteger(body.stock_quantity) || body.stock_quantity < 0 || body.stock_quantity > 2147483647)) return 'موجودی باید عدد صحیح بین صفر تا سقف مجاز انبار باشد.';
+  if (body.category_id !== undefined && body.category_id !== null && !validPositiveId(body.category_id)) return 'دسته‌بندی معتبر نیست.';
+  if (body.sku !== undefined && body.sku !== null && (typeof body.sku !== 'string' || body.sku.length > 80)) return 'کد کالا معتبر نیست.';
+  if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات محصول معتبر نیست.';
+  if (body.image_url !== undefined && body.image_url !== null && (typeof body.image_url !== 'string' || body.image_url.length > 2000 || !/^https:\/\//i.test(body.image_url))) return 'نشانی تصویر باید با https شروع شود.';
+  if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
+  return null;
+}
+
+app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  const error = validateProduct(req.body);
+  if (error) return res.status(400).json({ error });
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const b = req.body;
+    const inserted = await client.query(
+      `INSERT INTO products (category_id, sku, name, slug, description, price_toman, stock_quantity, image_url, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id, category_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+      [b.category_id || null, b.sku || null, b.name.trim(), b.slug, b.description || null, b.price_toman, b.stock_quantity, b.image_url || null, req.admin.sub]
+    );
+    if (b.stock_quantity > 0) {
+      await client.query(
+        `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+         VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ثبت محصول')`,
+        [inserted.rows[0].id, req.admin.sub, b.stock_quantity]
+      );
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ item: inserted.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'شناسه نشانی یا کد کالا تکراری است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی انتخاب‌شده وجود ندارد.' });
+    res.status(500).json({ error: 'ثبت محصول ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  const error = validateProduct(req.body, true);
+  if (error) return res.status(400).json({ error });
+  const allowed = ['category_id', 'sku', 'name', 'slug', 'description', 'price_toman', 'stock_quantity', 'image_url', 'is_active'];
+  const keys = allowed.filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
+  if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'محصول پیدا نشد.' });
+    }
+    const values = keys.map(key => key === 'name' && typeof req.body[key] === 'string' ? req.body[key].trim() : req.body[key]);
+    const assignments = keys.map((key, i) => `${key} = $${i + 1}`);
+    assignments.push('updated_at = NOW()');
+    values.push(req.params.id);
+    const updated = await client.query(
+      `UPDATE products SET ${assignments.join(', ')} WHERE id = $${values.length}
+       RETURNING id, category_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+      values
+    );
+    if (keys.includes('stock_quantity') && req.body.stock_quantity !== current.rows[0].stock_quantity) {
+      await client.query(
+        `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+         VALUES ($1,$2,'adjustment',$3,'اصلاح موجودی از پنل مدیریت')`,
+        [req.params.id, req.admin.sub, req.body.stock_quantity - current.rows[0].stock_quantity]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ item: updated.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'شناسه نشانی یا کد کالا تکراری است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی انتخاب‌شده وجود ندارد.' });
+    res.status(500).json({ error: 'ویرایش محصول ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      'UPDATE products SET is_active=FALSE, updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+    res.json({ ok: true, message: 'محصول غیرفعال شد؛ اطلاعات و سوابق آن حذف نشد.' });
+  } catch (_error) {
+    res.status(500).json({ error: 'غیرفعال‌سازی محصول ناموفق بود.' });
+  }
+});
+
+
+const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
+const orderTransitions = {
+  pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
+  awaiting_payment: ['paid', 'preparing', 'cancelled'],
+  paid: ['preparing', 'cancelled'],
+  preparing: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'returned'],
+  delivered: ['returned'],
+  cancelled: [],
+  returned: []
+};
+
+app.get('/api/admin/orders', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (status && !orderStatuses.includes(status)) return res.status(400).json({ error: 'وضعیت سفارش معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      `SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status,
+              o.subtotal_toman, o.shipping_fee_toman, o.discount_toman, o.total_toman,
+              o.created_at, c.full_name AS customer_name, c.phone AS customer_phone,
+              COALESCE(json_agg(json_build_object(
+                'product_name', oi.product_name_snapshot,
+                'quantity', oi.quantity,
+                'unit_price_toman', oi.unit_price_toman,
+                'line_total_toman', oi.line_total_toman
+              )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN order_items oi ON oi.order_id = o.id
+       WHERE ($1 = '' OR o.status = $1)
+         AND ($2 = '' OR o.order_number ILIKE '%' || $2 || '%' OR c.phone ILIKE '%' || $2 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $2 || '%')
+       GROUP BY o.id, c.id
+       ORDER BY o.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت سفارش‌ها ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+  const nextStatus = req.body && req.body.status;
+  if (typeof nextStatus !== 'string' || !orderStatuses.includes(nextStatus)) {
+    return res.status(400).json({ error: 'وضعیت جدید سفارش معتبر نیست.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'سفارش پیدا نشد.' });
+    }
+    const previousStatus = current.rows[0].status;
+    if (previousStatus === nextStatus) {
+      await client.query('ROLLBACK');
+      return res.json({ ok: true, message: 'وضعیت سفارش تغییری نکرد.', status: previousStatus });
+    }
+    if (!orderTransitions[previousStatus] || !orderTransitions[previousStatus].includes(nextStatus)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'این تغییر وضعیت برای سفارش مجاز نیست.' });
+    }
+    const approved = previousStatus === 'pending_review' && nextStatus !== 'cancelled';
+    const updated = await client.query(
+      `UPDATE orders
+       SET status=$1,
+           approved_by=CASE WHEN $2 THEN $3 ELSE approved_by END,
+           approved_at=CASE WHEN $2 THEN NOW() ELSE approved_at END,
+           updated_at=NOW()
+       WHERE id=$4
+       RETURNING id, order_number, status, payment_status, updated_at`,
+      [nextStatus, approved, req.admin.sub, req.params.id]
+    );
+    await client.query('COMMIT');
+    res.json({ ok: true, item: updated.rows[0] });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'تغییر وضعیت سفارش ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+
+
+app.get('/api/admin/payments', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (status && !['pending', 'verified', 'rejected', 'failed', 'refunded'].includes(status)) {
+    return res.status(400).json({ error: 'وضعیت پرداخت معتبر نیست.' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT pr.id, pr.order_id, pr.method, pr.amount_toman, pr.status,
+              pr.gateway_reference, pr.receipt_image_url, pr.created_at,
+              pr.verified_at, o.order_number, o.total_toman, o.status AS order_status,
+              o.payment_status, c.full_name AS customer_name, c.phone AS customer_phone
+       FROM payment_records pr
+       JOIN orders o ON o.id = pr.order_id
+       JOIN customers c ON c.id = o.customer_id
+       WHERE ($1 = '' OR pr.status = $1)
+         AND ($2 = '' OR o.order_number ILIKE '%' || $2 || '%'
+              OR c.phone ILIKE '%' || $2 || '%'
+              OR COALESCE(c.full_name, '') ILIKE '%' || $2 || '%')
+       ORDER BY pr.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت پرداخت‌ها ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه پرداخت معتبر نیست.' });
+  const decision = req.body && req.body.decision;
+  if (!['verified', 'rejected'].includes(decision)) {
+    return res.status(400).json({ error: 'تصمیم بررسی باید تأیید یا رد باشد.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const payment = await client.query(
+      'SELECT id, order_id, method, amount_toman, status FROM payment_records WHERE id=$1 FOR UPDATE',
+      [req.params.id]
+    );
+    if (!payment.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'پرداخت پیدا نشد.' });
+    }
+    const p = payment.rows[0];
+    if (p.method !== 'card_transfer') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'بررسی دستی فقط برای پرداخت کارت‌به‌کارت مجاز است.' });
+    }
+    if (p.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'این پرداخت قبلاً بررسی شده یا در وضعیت قابل بررسی نیست.' });
+    }
+    const order = await client.query(
+      'SELECT id, total_toman, status FROM orders WHERE id=$1 FOR UPDATE',
+      [p.order_id]
+    );
+    if (!order.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'سفارش مربوط به پرداخت پیدا نشد.' });
+    }
+    if (decision === 'verified' && ['cancelled', 'returned'].includes(order.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'پرداخت سفارش لغوشده یا مرجوع‌شده قابل تأیید نیست؛ ابتدا وضعیت مالی سفارش را جداگانه بررسی کنید.' });
+    }
+    if (decision === 'verified' && String(p.amount_toman) !== String(order.rows[0].total_toman)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'مبلغ پرداخت با مبلغ نهایی سفارش یکسان نیست؛ ابتدا مغایرت را بررسی کنید.' });
+    }
+    if (decision === 'verified') {
+      const alreadyVerified = await client.query(
+        'SELECT id FROM payment_records WHERE order_id=$1 AND status=\'verified\' LIMIT 1',
+        [p.order_id]
+      );
+      if (alreadyVerified.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'برای این سفارش قبلاً یک پرداخت تأیید شده است؛ از ثبت پرداخت تکراری خودداری شد.' });
+      }
+    }
+    await client.query(
+      `UPDATE payment_records
+       SET status=$1, verified_by=$2, verified_at=NOW()
+       WHERE id=$3`,
+      [decision, req.admin.sub, p.id]
+    );
+    if (decision === 'verified') {
+      await client.query(
+        `UPDATE orders
+         SET payment_status='paid',
+             status=CASE WHEN status='awaiting_payment' THEN 'paid' ELSE status END,
+             updated_at=NOW()
+         WHERE id=$1`,
+        [p.order_id]
+      );
+    } else {
+      const remaining = await client.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE status='verified')::integer AS verified_count,
+           COUNT(*) FILTER (WHERE status='pending')::integer AS pending_count
+         FROM payment_records WHERE order_id=$1`,
+        [p.order_id]
+      );
+      const row = remaining.rows[0];
+      const nextPaymentStatus = Number(row.verified_count) > 0 ? 'paid'
+        : Number(row.pending_count) > 0 ? 'pending_verification' : 'failed';
+      await client.query(
+        'UPDATE orders SET payment_status=$1, updated_at=NOW() WHERE id=$2',
+        [nextPaymentStatus, p.order_id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({
+      ok: true,
+      decision,
+      message: decision === 'verified' ? 'پرداخت تأیید شد.' : 'پرداخت رد شد؛ سفارش خودکار لغو نشد.'
+    });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'ثبت نتیجه بررسی پرداخت ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/admin/customers', requireAdmin, allowRoles('owner', 'manager', 'orders', 'support'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.full_name, c.phone, c.created_at,
+              (SELECT COUNT(*)::integer FROM orders o WHERE o.customer_id = c.id) AS order_count,
+              (SELECT COALESCE(SUM(o.total_toman), 0)::bigint FROM orders o
+               WHERE o.customer_id = c.id AND o.status <> 'cancelled') AS total_purchase_toman,
+              COALESCE(
+                (SELECT json_agg(json_build_object(
+                  'id', a.id, 'title', a.title, 'recipient_name', a.recipient_name,
+                  'recipient_phone', a.recipient_phone, 'province', a.province,
+                  'city', a.city, 'postal_code', a.postal_code,
+                  'address', a.address, 'is_default', a.is_default
+                ) ORDER BY a.is_default DESC, a.id DESC)
+                 FROM customer_addresses a WHERE a.customer_id = c.id),
+                '[]'::json
+              ) AS addresses
+       FROM customers c
+       WHERE ($1 = '' OR c.phone ILIKE '%' || $1 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $1 || '%')
+       ORDER BY c.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت فهرست مشتریان ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/customers/:id', requireAdmin, allowRoles('owner', 'manager', 'support'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه مشتری معتبر نیست.' });
+  const fullName = req.body && req.body.full_name;
+  if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 160) {
+    return res.status(400).json({ error: 'نام مشتری باید بین ۱ تا ۱۶۰ نویسه باشد.' });
+  }
+  try {
+    const result = await pool.query(
+      'UPDATE customers SET full_name=$1, updated_at=NOW() WHERE id=$2 RETURNING id, full_name, phone, updated_at',
+      [fullName.trim(), req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'مشتری پیدا نشد.' });
+    res.json({ item: result.rows[0] });
+  } catch (_error) {
+    res.status(500).json({ error: 'ویرایش اطلاعات مشتری ناموفق بود.' });
+  }
+});
+
+
+app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  const lowStockOnly = req.query.low_stock === 'true';
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.sku, p.name, p.stock_quantity, p.is_active,
+              c.name AS category_name,
+              COALESCE(last_move.created_at, p.created_at) AS last_stock_activity
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       LEFT JOIN LATERAL (
+         SELECT sm.created_at FROM stock_movements sm
+         WHERE sm.product_id = p.id ORDER BY sm.created_at DESC LIMIT 1
+       ) last_move ON TRUE
+       WHERE ($1 = '' OR p.name ILIKE '%' || $1 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $1 || '%')
+         AND (NOT $2 OR p.stock_quantity <= 5)
+       ORDER BY p.stock_quantity ASC, p.name ASC
+       LIMIT $3 OFFSET $4`,
+      [search, lowStockOnly, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت موجودی انبار ناموفق بود.' });
+  }
+});
+
+app.get('/api/admin/inventory/:productId/history', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه کالا معتبر نیست.' });
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  try {
+    const product = await pool.query(
+      'SELECT id, sku, name, stock_quantity FROM products WHERE id=$1',
+      [req.params.productId]
+    );
+    if (!product.rowCount) return res.status(404).json({ error: 'کالا پیدا نشد.' });
+    const movements = await pool.query(
+      `SELECT sm.id, sm.movement_type, sm.quantity_change, sm.note, sm.created_at,
+              a.full_name AS admin_name
+       FROM stock_movements sm
+       LEFT JOIN admins a ON a.id = sm.admin_id
+       WHERE sm.product_id=$1
+       ORDER BY sm.created_at DESC LIMIT $2`,
+      [req.params.productId, limit]
+    );
+    res.json({ product: product.rows[0], movements: movements.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت سابقه موجودی ناموفق بود.' });
+  }
+});
+
+app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه کالا معتبر نیست.' });
+  const change = req.body && req.body.quantity_change;
+  const type = req.body && req.body.movement_type;
+  const note = req.body && req.body.note;
+  const allowedTypes = ['purchase', 'return', 'adjustment'];
+  if (!Number.isSafeInteger(change) || change === 0 || Math.abs(change) > 1000000) {
+    return res.status(400).json({ error: 'تعداد تغییر موجودی باید عدد صحیح و غیرصفر باشد.' });
+  }
+  if (!allowedTypes.includes(type)) return res.status(400).json({ error: 'نوع گردش انبار معتبر نیست.' });
+  if (note !== undefined && (typeof note !== 'string' || note.length > 500)) {
+    return res.status(400).json({ error: 'توضیحات نباید بیشتر از ۵۰۰ نویسه باشد.' });
+  }
+  if ((type === 'purchase' || type === 'return') && change < 0) {
+    return res.status(400).json({ error: 'ورود کالا باید با تعداد مثبت ثبت شود.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
+  try {
+    await client.query('BEGIN');
+    const product = await client.query(
+      'SELECT id, stock_quantity FROM products WHERE id=$1 FOR UPDATE',
+      [req.params.productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'کالا پیدا نشد.' });
+    }
+    const nextStock = product.rows[0].stock_quantity + change;
+    if (nextStock < 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'موجودی انبار نمی‌تواند منفی شود.' });
+    }
+    if (nextStock > 2147483647) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'موجودی از حد مجاز بیشتر می‌شود.' });
+    }
+    await client.query(
+      'UPDATE products SET stock_quantity=$1, updated_at=NOW() WHERE id=$2',
+      [nextStock, req.params.productId]
+    );
+    const movement = await client.query(
+      `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, movement_type, quantity_change, note, created_at`,
+      [req.params.productId, req.admin.sub, type, change, note ? note.trim() : null]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({
+      item: movement.rows[0],
+      stock_quantity: nextStock,
+      message: 'تغییر موجودی و سابقه آن با موفقیت ثبت شد.'
+    });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'ثبت گردش انبار ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
+
+const port = Number(process.env.PORT) || 3000;
+app.listen(port, () => {
+  console.log(`Online store API listening on port ${port}`);
+});
++values.length+' RETURNING id,name,slug,description,logo_url,is_active',values);
+    if (!result.rowCount) return res.status(404).json({ error: 'برند پیدا نشد.' });
+    res.json({ item: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: 'نام یا شناسه نشانی برند تکراری است.' });
+    res.status(500).json({ error: 'ویرایش برند ناموفق بود.' });
+  }
+});
+
+app.delete('/api/admin/brands/:id', requireAdmin, allowRoles('owner','manager','catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برند معتبر نیست.' });
+  try {
+    const result = await pool.query('UPDATE brands SET is_active=FALSE,updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',[req.params.id]);
+    if (!result.rowCount) return res.status(404).json({ error: 'برند فعال پیدا نشد.' });
+    res.json({ ok:true,message:'برند غیرفعال شد؛ محصولات و سوابق آن حذف نشدند.' });
+  } catch (_error) {
+    res.status(500).json({ error: 'غیرفعال‌سازی برند ناموفق بود.' });
+  }
+});
+
+// Product specification dictionary and per-product values.
+app.get('/api/admin/product-attributes', requireAdmin, allowRoles('owner','manager','catalog'), async (_req,res) => {
+  try {
+    const result = await pool.query('SELECT id,name,unit,is_filterable,sort_order,is_active FROM product_attributes ORDER BY sort_order,name');
+    res.json({items:result.rows});
+  } catch (_error) { res.status(500).json({error:'دریافت ویژگی‌های محصول ناموفق بود.'}); }
+});
+
+app.post('/api/admin/product-attributes', requireAdmin, allowRoles('owner','manager','catalog'), async (req,res) => {
+  const name=typeof req.body.name==='string'?req.body.name.trim():'';
+  const unit=req.body.unit===undefined||req.body.unit===null?null:req.body.unit;
+  const filterable=req.body.is_filterable===undefined?true:req.body.is_filterable;
+  const sort=req.body.sort_order===undefined?0:req.body.sort_order;
+  if(!name||name.length>120|| (unit!==null&&(typeof unit!=='string'||unit.length>40)) || typeof filterable!=='boolean' || !Number.isInteger(sort)||sort<0||sort>100000)
+    return res.status(400).json({error:'نام، واحد، وضعیت فیلتر و ترتیب ویژگی معتبر نیست.'});
+  try {
+    const result=await pool.query('INSERT INTO product_attributes (name,unit,is_filterable,sort_order) VALUES ($1,$2,$3,$4) RETURNING id,name,unit,is_filterable,sort_order,is_active',[name,unit,filterable,sort]);
+    res.status(201).json({item:result.rows[0]});
+  } catch(error) {
+    if(error.code==='23505')return res.status(409).json({error:'این ویژگی قبلاً ثبت شده است.'});
+    res.status(500).json({error:'ثبت ویژگی ناموفق بود.'});
+  }
+});
+
+app.put('/api/admin/products/:id/attributes', requireAdmin, allowRoles('owner','manager','catalog'), async (req,res) => {
+  if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
+  if(!Array.isArray(req.body.attributes)||req.body.attributes.length>100)return res.status(400).json({error:'فهرست ویژگی‌ها معتبر نیست.'});
+  const seen=new Set();
+  for(const item of req.body.attributes){
+    if(!item||!validPositiveId(item.attribute_id)||typeof item.value!=='string'||!item.value.trim()||item.value.trim().length>240||seen.has(String(item.attribute_id)))
+      return res.status(400).json({error:'شناسه یا مقدار ویژگی نامعتبر یا تکراری است.'});
+    seen.add(String(item.attribute_id));
+  }
+  let client;
+  try { client=await pool.connect(); }
+  catch(_error){return res.status(503).json({error:'اتصال به پایگاه داده موقتاً در دسترس نیست.'});}
+  try {
+    await client.query('BEGIN');
+    const product=await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE',[req.params.id]);
+    if(!product.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'محصول پیدا نشد.'});}
+    for(const item of req.body.attributes){
+      const valid=await client.query('SELECT id FROM product_attributes WHERE id=$1 AND is_active=TRUE',[item.attribute_id]);
+      if(!valid.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ویژگی‌ها فعال یا معتبر نیست.'});}
+    }
+    await client.query('DELETE FROM product_attribute_values WHERE product_id=$1',[req.params.id]);
+    for(const item of req.body.attributes){
+      await client.query('INSERT INTO product_attribute_values (product_id,attribute_id,value) VALUES ($1,$2,$3)',[req.params.id,item.attribute_id,item.value.trim()]);
+    }
+    const result=await client.query(
+      'SELECT pav.attribute_id,pa.name,pa.unit,pav.value FROM product_attribute_values pav JOIN product_attributes pa ON pa.id=pav.attribute_id WHERE pav.product_id=$1 ORDER BY pa.sort_order,pa.name',
+      [req.params.id]
+    );
+    await client.query('COMMIT');
+    res.json({items:result.rows});
+  } catch(_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({error:'ذخیره ویژگی‌های محصول ناموفق بود.'});
+  } finally { client.release(); }
+});
+
+app.get('/api/products/:id/attributes', async (req,res) => {
+  if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
+  try {
+    const result=await pool.query(
+      'SELECT pa.name,pa.unit,pav.value FROM product_attribute_values pav JOIN product_attributes pa ON pa.id=pav.attribute_id JOIN products p ON p.id=pav.product_id WHERE p.id=$1 AND p.is_active=TRUE AND pa.is_active=TRUE ORDER BY pa.sort_order,pa.name',
+      [req.params.id]
+    );
+    res.json({items:result.rows});
+  } catch(_error) { res.status(500).json({error:'دریافت مشخصات محصول ناموفق بود.'}); }
+});
+
 app.get('/api/products', async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
