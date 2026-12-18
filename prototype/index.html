@@ -1,77 +1,41 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
-  <title>فروشگاه اینترنتی | پیش‌نمایش اولیه</title>
-  <meta name="description" content="پیش‌نمایش اولیه فروشگاه اینترنتی اختصاصی">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f6f8f5">
+<title>فروشگاه من | پیش‌نمایش فروشگاه</title><meta name="description" content="پیش‌نمایش فروشگاه اینترنتی اختصاصی">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="صفحه اصلی">
-      <span class="brand-mark">ف</span>
-      <span><strong>فروشگاه من</strong><small>خرید آسان، مطمئن و سریع</small></span>
-    </a>
-    <label class="search">
-      <span aria-hidden="true">⌕</span>
-      <input id="searchInput" type="search" placeholder="دنبال چه محصولی می‌گردی؟" aria-label="جست‌وجوی محصولات">
-    </label>
-    <button class="cart-button" id="cartButton" type="button">سبد خرید <b id="cartCount">۰</b></button>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="eyebrow">فروشگاه اینترنتی اختصاصی</span>
-        <h1>خرید راحت،<br>انتخاب مطمئن</h1>
-        <p>محصولات مورد نیازت را ساده‌تر پیدا کن و سفارش خودت را ثبت کن.</p>
-        <a class="hero-link" href="#products">مشاهده محصولات <span>←</span></a>
-      </div>
-      <div class="hero-art" aria-hidden="true"><div class="art-circle">٪</div><div class="art-card">پیشنهادهای<br><strong>ویژه</strong></div></div>
-    </section>
-
-    <section class="section">
-      <div class="section-heading"><div><span class="eyebrow">دسته‌بندی‌ها</span><h2>از کجا شروع کنیم؟</h2></div></div>
-      <div class="categories">
-        <button class="category active" data-category="همه"><span>▦</span>همه کالاها</button>
-        <button class="category" data-category="دیجیتال"><span>▣</span>دیجیتال</button>
-        <button class="category" data-category="خانه"><span>⌂</span>خانه و آشپزخانه</button>
-        <button class="category" data-category="پوشاک"><span>◇</span>پوشاک</button>
-        <button class="category" data-category="ابزار"><span>⚒</span>ابزار</button>
-      </div>
-    </section>
-
-    <section class="section products-section" id="products">
-      <div class="section-heading">
-        <div><span class="eyebrow">منتخب فروشگاه</span><h2>محصولات پیشنهادی</h2></div>
-        <span class="muted" id="resultCount">۴ محصول</span>
-      </div>
-      <div class="products" id="productGrid">
-        <article class="product" data-category="دیجیتال" data-name="هدفون بی‌سیم">
-          <div class="product-picture picture-one"><span>تصویر محصول</span></div>
-          <div class="product-info"><span class="product-category">دیجیتال</span><h3>هدفون بی‌سیم</h3><p class="price">۱٬۲۵۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="هدفون بی‌سیم">افزودن به سبد</button></div>
-        </article>
-        <article class="product" data-category="خانه" data-name="چراغ رومیزی">
-          <div class="product-picture picture-two"><span>تصویر محصول</span></div>
-          <div class="product-info"><span class="product-category">خانه و آشپزخانه</span><h3>چراغ رومیزی</h3><p class="price">۸۹۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="چراغ رومیزی">افزودن به سبد</button></div>
-        </article>
-        <article class="product" data-category="پوشاک" data-name="کوله‌پشتی روزمره">
-          <div class="product-picture picture-three"><span>تصویر محصول</span></div>
-          <div class="product-info"><span class="product-category">پوشاک و اکسسوری</span><h3>کوله‌پشتی روزمره</h3><p class="price">۱٬۷۹۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="کوله‌پشتی روزمره">افزودن به سبد</button></div>
-        </article>
-        <article class="product" data-category="ابزار" data-name="جعبه ابزار">
-          <div class="product-picture picture-four"><span>تصویر محصول</span></div>
-          <div class="product-info"><span class="product-category">ابزار</span><h3>جعبه ابزار</h3><p class="price">۲٬۱۰۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="جعبه ابزار">افزودن به سبد</button></div>
-        </article>
-      </div>
-      <p class="empty-state" id="emptyState" hidden>محصولی با این مشخصات پیدا نشد.</p>
-    </section>
-  </main>
-
-  <footer><strong>فروشگاه من</strong><span>این صفحه فقط پیش‌نمایش اولیه طراحی است؛ خرید و پرداخت واقعی هنوز فعال نیست.</span></footer>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js"></script>
-</body>
-</html>
+<div class="announcement">ارسال به سراسر ایران <span>•</span> خرید آسان و مطمئن</div>
+<header class="site-header">
+<a class="brand" href="#home"><span class="brand-symbol">ف</span><span><strong>فروشگاه من</strong><small>همه‌چیز برای انتخاب بهتر</small></span></a>
+<label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="نام محصول یا دسته‌بندی را جست‌وجو کن..." aria-label="جست‌وجوی محصولات"></label>
+<div class="header-actions"><button class="account-button" id="accountButton" type="button">ورود / ثبت‌نام</button><button class="cart-button" id="cartButton" type="button">سبد خرید <b id="cartCount">۰</b></button></div>
+</header>
+<nav class="main-nav"><a class="nav-active" href="#home">صفحه اصلی</a><a href="#categories">دسته‌بندی کالاها</a><a href="#products">همه محصولات</a><a href="#why-us">مزیت‌های خرید</a></nav>
+<main>
+<section class="hero" id="home"><div class="hero-content"><span class="hero-kicker">✦ تجربه‌ای تازه از خرید آنلاین</span><h1>هر چیزی که<br><em>دنبالش هستی</em></h1><p>از بین محصولات متنوع بگرد، مقایسه کن و انتخابت را راحت‌تر انجام بده.</p><a class="primary-link" href="#products">مشاهده محصولات <span>←</span></a><div class="hero-trust"><span>✓ تنوع محصولات</span><span>✓ خرید آسان</span><span>✓ پشتیبانی مشتریان</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"></div><div class="hero-bag">🛍️</div><div class="float-note note-top">انتخاب‌های متنوع ✦</div><div class="float-note note-bottom">خرید آسان، هر روز</div></div></section>
+<section class="benefits" id="why-us"><div class="benefit"><span>🚚</span><div><strong>ارسال به سراسر کشور</strong><small>برای همه شهرهای ایران</small></div></div><div class="benefit"><span>🔒</span><div><strong>خرید مطمئن</strong><small>توجه به امنیت سفارش</small></div></div><div class="benefit"><span>☎</span><div><strong>پشتیبانی مشتریان</strong><small>همراه در مسیر خرید</small></div></div></section>
+<section class="section" id="categories"><div class="section-heading"><div><span class="eyebrow">انتخاب سریع</span><h2>دسته‌بندی کالاها</h2></div><span class="muted">دسته موردنظرت را انتخاب کن</span></div><div class="category-grid">
+<button class="category-card active" data-category="همه"><span>▦</span><strong>همه کالاها</strong><small>مشاهده همه محصولات</small></button>
+<button class="category-card" data-category="دیجیتال"><span>🎧</span><strong>دیجیتال</strong><small>گجت و لوازم</small></button>
+<button class="category-card" data-category="خانه"><span>🏠</span><strong>خانه و آشپزخانه</strong><small>وسایل کاربردی خانه</small></button>
+<button class="category-card" data-category="پوشاک"><span>🎒</span><strong>پوشاک و اکسسوری</strong><small>استایل روزمره</small></button>
+<button class="category-card" data-category="ابزار"><span>🧰</span><strong>ابزار</strong><small>وسایل فنی و کاربردی</small></button>
+<button class="category-card" data-category="زیبایی"><span>🧴</span><strong>زیبایی و سلامت</strong><small>مراقبت شخصی</small></button></div></section>
+<section class="section products-section" id="products"><div class="section-heading"><div><span class="eyebrow">ویترین فروشگاه</span><h2>محصولات پیشنهادی</h2></div><label class="sort-control">مرتب‌سازی <select id="sortSelect"><option value="default">پیشنهادی</option><option value="low">ارزان‌ترین</option><option value="high">گران‌ترین</option><option value="name">نام محصول</option></select></label></div>
+<div class="filter-line"><span id="activeCategory">همه کالاها</span><span id="resultCount">۶ محصول</span></div>
+<div class="product-grid" id="productGrid">
+<article class="product-card" data-category="دیجیتال" data-name="هدفون بی‌سیم" data-price="1250000"><div class="product-image product-a"><span class="tag">پیشنهادی</span><span class="product-art">🎧</span><button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>دیجیتال</small><h3>هدفون بی‌سیم</h3><div class="rating">★★★★★ <span>(۴.۸)</span></div><div class="product-bottom"><strong>۱٬۲۵۰٬۰۰۰ <small>تومان</small></strong><button class="add-button" data-product="هدفون بی‌سیم" type="button">افزودن +</button></div></div></article>
+<article class="product-card" data-category="خانه" data-name="چراغ رومیزی" data-price="890000"><div class="product-image product-b"><span class="product-art">💡</span><button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>خانه و آشپزخانه</small><h3>چراغ رومیزی</h3><div class="rating">★★★★★ <span>(۴.۶)</span></div><div class="product-bottom"><strong>۸۹۰٬۰۰۰ <small>تومان</small></strong><button class="add-button" data-product="چراغ رومیزی" type="button">افزودن +</button></div></div></article>
+<article class="product-card" data-category="پوشاک" data-name="کوله‌پشتی روزمره" data-price="1790000"><div class="product-image product-c"><span class="tag">محبوب</span><span class="product-art">🎒</span><button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>پوشاک و اکسسوری</small><h3>کوله‌پشتی روزمره</h3><div class="rating">★★★★★ <span>(۴.۹)</span></div><div class="product-bottom"><strong>۱٬۷۹۰٬۰۰۰ <small>تومان</small></strong><button class="add-button" data-product="کوله‌پشتی روزمره" type="button">افزودن +</button></div></div></article>
+<article class="product-card" data-category="ابزار" data-name="جعبه ابزار" data-price="2100000"><div class="product-image product-d"><span class="product-art">🧰</span><button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>ابزار</small><h3>جعبه ابزار</h3><div class="rating">★★★★☆ <span>(۴.۵)</span></div><div class="product-bottom"><strong>۲٬۱۰۰٬۰۰۰ <small>تومان</small></strong><button class="add-button" data-product="جعبه ابزار" type="button">افزودن +</button></div></div></article>
+<article class="product-card" data-category="زیبایی" data-name="ست مراقبت شخصی" data-price="670000"><div class="product-image product-e"><span class="product-art">🧴</span><button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>زیبایی و سلامت</small><h3>ست مراقبت شخصی</h3><div class="rating">★★★★★ <span>(۴.۷)</span></div><div class="product-bottom"><strong>۶۷۰٬۰۰۰ <small>تومان</small></strong><button class="add-button" data-product="ست مراقبت شخصی" type="button">افزودن +</button></div></div></article>
+<article class="product-card" data-category="دیجیتال" data-name="پایه نگهدارنده موبایل" data-price="420000"><div class="product-image product-f"><span class="product-art">📱</span><button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>دیجیتال</small><h3>پایه نگهدارنده موبایل</h3><div class="rating">★★★★☆ <span>(۴.۴)</span></div><div class="product-bottom"><strong>۴۲۰٬۰۰۰ <small>تومان</small></strong><button class="add-button" data-product="پایه نگهدارنده موبایل" type="button">افزودن +</button></div></div></article>
+</div><p class="empty-state" id="emptyState" hidden>محصولی پیدا نشد. عبارت جست‌وجو یا دسته‌بندی را تغییر بده.</p><p class="demo-note">کالاها و قیمت‌های این صفحه نمونه هستند و هنوز به موجودی یا فروش واقعی متصل نشده‌اند.</p></section>
+<section class="closing-banner"><div><span class="eyebrow">فروشگاهی برای انتخاب‌های بیشتر</span><h2>خرید خوب، با انتخاب درست شروع می‌شود.</h2><p>فروشگاه اختصاصی در حال آماده‌سازی است.</p></div><a href="#products">دیدن محصولات ←</a></section>
+</main>
+<footer class="footer"><div><strong>فروشگاه من</strong><span>پیش‌نمایش فروشگاه اینترنتی اختصاصی</span></div><small>© تمامی حقوق محفوظ است.</small></footer>
+<div class="overlay" id="overlay"></div><aside class="cart-drawer" id="cartDrawer" aria-hidden="true"><div class="drawer-header"><div><span class="eyebrow">سبد خرید</span><h2>کالاهای انتخاب‌شده</h2></div><button id="closeCart" class="close-button" aria-label="بستن سبد خرید">×</button></div><div class="cart-items" id="cartItems"><div class="cart-empty"><span>▱</span><strong>سبد خرید خالی است</strong><small>از بین محصولات، کالایی انتخاب کن.</small></div></div><div class="cart-summary"><div><span>جمع آزمایشی</span><strong id="cartTotal">۰ تومان</strong></div><button id="checkoutButton" type="button">ادامه سفارش</button><small>ثبت سفارش و پرداخت واقعی هنوز فعال نشده است.</small></div></aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div><script src="app.js"></script>
+</body></html>
