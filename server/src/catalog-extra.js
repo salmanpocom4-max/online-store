@@ -156,7 +156,7 @@ module.exports = function createCatalogExtraRouter({ pool, requireAdmin, allowRo
     const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
     const entity=typeof req.query.entity_type==='string'?req.query.entity_type.trim().slice(0,80):'';
     try {
-      const result=await pool.query('SELECT l.id,l.action,l.entity_type,l.entity_id,l.after_data,l.ip_address,l.created_at,a.full_name AS admin_name FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id WHERE ($1=\\'\\' OR l.entity_type=$1) ORDER BY l.created_at DESC,l.id DESC LIMIT $2 OFFSET $3',[entity,limit,offset]);
+      const result=await pool.query('SELECT l.id,l.action,l.entity_type,l.entity_id,l.after_data,l.ip_address,l.created_at,a.full_name AS admin_name FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id WHERE ($1::text IS NULL OR l.entity_type=$1) ORDER BY l.created_at DESC,l.id DESC LIMIT $2 OFFSET $3',[entity || null,limit,offset]);
       res.json({items:result.rows,limit,offset});
     } catch(_error) { res.status(500).json({error:'دریافت سوابق فعالیت مدیران ناموفق بود.'}); }
   });
