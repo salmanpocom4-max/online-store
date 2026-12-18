@@ -227,9 +227,14 @@ app.delete('/api/admin/categories/:id', requireAdmin, allowRoles('owner', 'manag
 app.get('/api/products', async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
-  const categoryId = req.query.category ? Number.parseInt(req.query.category, 10) : null;
+  const categoryRaw = req.query.category;
+  const categoryId = categoryRaw === undefined ? null : Number(categoryRaw);
   const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-  if (categoryId !== null && (!Number.isInteger(categoryId) || categoryId < 1)) {
+  if (categoryRaw !== undefined && (
+    typeof categoryRaw !== 'string' ||
+    !/^[1-9]\d*$/.test(categoryRaw) ||
+    !Number.isSafeInteger(categoryId)
+  )) {
     return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
   }
   try {
