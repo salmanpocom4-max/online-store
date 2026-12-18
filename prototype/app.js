@@ -113,6 +113,7 @@ updateCart();
   if(!settings)return;
   if(settings.color)document.documentElement.style.setProperty('--green',settings.color);
   const slides=[...document.querySelectorAll('.promo-slide')];
+  slides.forEach((slide,index)=>{const image=settings['image'+(index+1)];if(image)slide.style.backgroundImage='linear-gradient(90deg,rgba(24,63,45,.88),rgba(36,100,71,.50)),url("'+image+'")';slide.style.backgroundSize='cover';slide.style.backgroundPosition='center'});
   const titles=[settings.title1,settings.title2,settings.title3];
   slides.forEach((slide,index)=>{
    const heading=slide.querySelector('h2'),paragraph=slide.querySelector('p');
@@ -130,7 +131,7 @@ updateCart();
   ['bestsellerProducts',[...source].sort((x,y)=>(y.querySelector('.rating')?.textContent.match(/★/g)||[]).length-(x.querySelector('.rating')?.textContent.match(/★/g)||[]).length).slice(0,4)],
   ['newProductCards',[...source].slice(-4).reverse()],
   ['featuredProductCards',source.filter(x=>x.querySelector('.tag')).slice(0,4)],
-  ['dailyDealCards',source.filter(x=>x.querySelector('.tag')).slice(0,2)]
+  ['dailyDealCards',source.filter(x=>x.dataset.discountPrice && Number(x.dataset.discountPrice)>0).slice(0,4)]
  ];
  shelves.forEach(([id,items])=>{
   const target=document.getElementById(id);if(!target)return;
@@ -140,13 +141,13 @@ updateCart();
    if(id==='bestsellerProducts'&&tag)tag.textContent='پرفروش';
    if(id==='newProductCards'&&tag)tag.textContent='جدید';
    if(id==='featuredProductCards'&&tag)tag.textContent='پیشنهاد ویژه';
-   if(id==='dailyDealCards'&&tag)tag.textContent='تخفیف نمونه';
+   if(id==='dailyDealCards'&&tag)tag.textContent='تخفیف روزانه';
    const add=clone.querySelector('.add-button');
    if(add)add.addEventListener('click',()=>{const name=add.dataset.product,card=add.closest('.product-card');if(!cart[name])cart[name]={quantity:0,price:Number(card.dataset.price)};cart[name].quantity++;updateCart();showToast('«'+name+'» به سبد آزمایشی اضافه شد.')});
    const fav=clone.querySelector('.favorite');
    if(fav)fav.addEventListener('click',()=>{fav.classList.toggle('liked');fav.textContent=fav.classList.contains('liked')?'♥':'♡';showToast(fav.classList.contains('liked')?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});
    target.appendChild(clone);
   });
-  if(!items.length)target.innerHTML='<p class="demo-note">هنوز محصولی برای این بخش انتخاب نشده است.</p>';
+  if(!items.length)target.innerHTML='<p class="demo-note">هنوز تخفیف روزانه‌ای برای محصولی تعریف نشده است.</p>';
  });
 })();
