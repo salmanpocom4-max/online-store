@@ -41,7 +41,7 @@ function effectivePrice(card){const v=selectedVariant(card);return v?Number(v.pr
 async function attachVariantPicker(card){
  if(card.querySelector('.variant-picker'))return;
  let variants=getCardVariants(card);
- const apiBase=localStorage.getItem('store_api_base_url')||'';
+ const apiBase=new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'');
  if(card.dataset.productId&&/^https?:\/\//i.test(apiBase)&&!variantCache[card.dataset.productId]){
   const addButton=card.querySelector('.add-button');if(addButton)addButton.disabled=true;
   try{const response=await fetch(apiBase.replace(/\/+$/,'')+'/api/products/'+encodeURIComponent(card.dataset.productId)+'/variants',{headers:{Accept:'application/json'}});if(response.ok){const data=await response.json();variantCache[card.dataset.productId]=(data.items||[]).map(v=>({id:v.id,options:v.option_values||{},price:Number(v.price_toman),stock:Number(v.stock_quantity),sku:v.sku||''}));variants=variantCache[card.dataset.productId]}}catch{}
@@ -98,7 +98,7 @@ function updateSearchSuggestions(term) {
     .slice(0,7);
   const paint=items=>list.replaceChildren(...items.slice(0,10).map(item=>{const option=document.createElement('option');option.value=item.name;return option}));
   paint(local);
-  const apiBase=localStorage.getItem('store_api_base_url')||'';
+  const apiBase=new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'');
   if(normalized.length<2||!/^https?:\/\//i.test(apiBase))return;
   const requestId=++suggestionRequestId;
   fetch(apiBase.replace(/\/+$/,'')+'/api/search/suggestions?q='+encodeURIComponent(term),{headers:{Accept:'application/json'}})
@@ -202,7 +202,7 @@ function renderLiveProduct(p){
  return '<article class="product-card" data-product-id="'+Number(p.id)+'" data-category="'+category+'" data-category-id="'+Number(p.category_id||0)+'" data-name="'+name+'" data-sku="'+escapeText(p.sku||'')+'" data-brand="'+escapeText(p.brand_name||'')+'" data-brand-id="'+Number(p.brand_id||0)+'" data-model="" data-country="'+escapeText(p.country_of_origin||'')+'" data-price="'+price+'" data-stock="'+stock+'"><div class="product-image">'+image+'<button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>'+category+(p.brand_name?' · '+escapeText(p.brand_name):'')+'</small><h3>'+name+'</h3><div class="rating">— <span>بدون امتیاز</span></div><div class="product-bottom"><strong>'+money(price)+' <small>تومان</small></strong><button class="add-button" data-product="'+name+'" type="button">افزودن +</button></div></div></article>';
 }
 async function fetchLiveCatalog(){
- const apiBase=localStorage.getItem('store_api_base_url')||'';
+ const apiBase=new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'');
  if(!/^https?:\/\//i.test(apiBase))return;
  const requestId=++liveRequestId,params=new URLSearchParams(),term=searchInput.value.trim();
  if(term)params.set('q',term);if(selectedCategoryId)params.set('category',selectedCategoryId);
@@ -241,7 +241,7 @@ async function fetchLiveCatalog(){
 }}
 }
 async function activateLiveCatalog(){
- const apiBase=localStorage.getItem('store_api_base_url')||'';
+ const apiBase=new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'');
  if(!/^https?:\/\//i.test(apiBase))return;
  try{
   const [categoryResponse,brandResponse]=await Promise.all([
