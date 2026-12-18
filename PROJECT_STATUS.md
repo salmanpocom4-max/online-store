@@ -161,3 +161,14 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added the user's requested scope to `FEATURE_ROADMAP.md`: verified customer ratings/reviews, online chat/support, Rubika integration, related-product recommendations, wholesale/shopkeeper accounts and tiered pricing, multi-currency display, future mobile app/PWA, SEO, and automated SMS/email.
 - Important implementation constraints are documented: Toman remains the accounting currency; foreign-currency checkout waits for settlement/tax/legal confirmation; Rubika requires verified official API access; messaging requires selected providers and consent controls; live chat requires a reliable realtime service.
 - These are roadmap items, not completed functionality. No UI, external connection, live message, production DB, or deployment was changed.
+
+
+## Growth feature implementation pass (2026-12-19)
+- Added `server/src/growth.js` and mounted it in the API.
+- Added rule-based related-product endpoint using shared category, brand, and product attributes; it returns active products only and reports its recommendation strategy.
+- Added public approved-review listing and aggregate rating endpoint. Customer submission remains intentionally blocked until verified customer identity/session support exists; no unverified review path was introduced.
+- Added dynamic `/sitemap.xml` and `/robots.txt` routes. Sitemap output requires `PUBLIC_SITE_URL`; canonical URLs must be configured for the actual storefront before search-engine submission.
+- Added additive migration `database/migrations/20261219_growth_features.sql` for wholesale customer groups/memberships, tiered wholesale price lists and quantity/pack rules, notification templates/preferences/outbox queue, and exchange-rate snapshots.
+- Updated the CI syntax workflow and API documentation for the new routes.
+- Not yet done: wholesale management/approval and server-side price resolution APIs; support ticket/customer conversation APIs; customer verified review submission; notification queue worker/provider integration; Rubika official API verification; exchange-rate provider integration; frontend SEO metadata/schema integration; PWA/mobile application.
+- No migration was executed, no external provider connected, no messages sent, no storefront/admin visual changes, and no deployment performed. CI syntax run for this commit is pending; syntax checks do not replace PostgreSQL/runtime integration tests.
