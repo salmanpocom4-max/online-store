@@ -19,6 +19,7 @@ jobs:
       - name: Check backend JavaScript
         run: |
           node --check server/src/index.js
+          node --check server/src/catalog-extra.js
           node --check server/src/pool.js
           node --check server/scripts/create-owner.js
       - name: Check storefront JavaScript
