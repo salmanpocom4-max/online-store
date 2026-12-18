@@ -25,7 +25,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `GET /api/admin/purchase-orders`, `POST /api/admin/purchase-orders` — create/list supplier purchase orders.
 - `POST /api/admin/purchase-orders/:id/receive` — receive all or part of a purchase order; product stock and stock-movement history are updated in one transaction.
 - `GET /api/admin/coupons`, `POST /api/admin/coupons`, `PATCH /api/admin/coupons/:id`, `DELETE /api/admin/coupons/:id` — manage percentage/fixed coupon campaigns, dates, minimum basket, usage limits, and soft deactivation.
-- `GET /api/admin/returns`, `PATCH /api/admin/returns/:id/review`, and `PATCH /api/admin/returns/:id/receive` — list, review, and record physical receipt of return requests. Receipt records a per-item resolution and only restocks when the authorized manager explicitly confirms that the item is resalable.
+- `GET /api/admin/returns`, `PATCH /api/admin/returns/:id/review`, `PATCH /api/admin/returns/:id/receive`, and `POST /api/admin/returns/:id/close` — list, review, record physical receipt, and close replacement/store-credit cases. Receipt records a per-item resolution and only restocks when the authorized manager explicitly confirms that the item is resalable.
 - `POST /api/admin/returns/:id/refund` — records a manually completed refund only after physical receipt, paid-order validation, a bounded refund amount, and a real transfer reference. It does not initiate a bank transfer.
 - `GET /api/admin/reviews` and `PATCH /api/admin/reviews/:id/moderate` — list and moderate product reviews.
 - `GET /api/admin/brands`, `POST /api/admin/brands`, `PATCH /api/admin/brands/:id`, `DELETE /api/admin/brands/:id` — manage brands; delete is soft deactivation.
