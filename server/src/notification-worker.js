@@ -18,7 +18,7 @@ async function claimOne() {
       `SELECT id,channel,recipient,subject,body,attempts
        FROM notification_outbox
        WHERE ((status IN ('queued','failed') AND next_attempt_at<=NOW())
-          OR (status='processing' AND created_at<NOW()-INTERVAL '10 minutes'))
+          OR (status='processing' AND next_attempt_at<=NOW()))
          AND attempts<$1
        ORDER BY next_attempt_at,created_at,id
        FOR UPDATE SKIP LOCKED LIMIT 1`,
@@ -30,7 +30,7 @@ async function claimOne() {
     }
     const item = result.rows[0];
     await client.query(
-      "UPDATE notification_outbox SET status='processing',attempts=attempts+1,last_error=NULL WHERE id=$1",
+      "UPDATE notification_outbox SET status='processing',attempts=attempts+1,last_error=NULL,next_attempt_at=NOW()+INTERVAL '10 minutes' WHERE id=$1",
       [item.id]
     );
     await client.query('COMMIT');
