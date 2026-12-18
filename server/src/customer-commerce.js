@@ -8,7 +8,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
   function normalizePhone(value) {
     if (typeof value !== 'string') return '';
-    let phone = value.replace(/[\s()-]/g, '');
+    let phone = value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[\s()-]/g, '');
     if (phone.startsWith('0098')) phone = '+98' + phone.slice(4);
     if (phone.startsWith('98') && !phone.startsWith('+')) phone = '+' + phone;
     if (phone.startsWith('09')) phone = '+98' + phone.slice(1);
@@ -312,7 +312,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     }
     const guestSeen=new Set();
     for(const item of b.items){
-      if(!item||! /^[1-9]\d*$/.test(String(item.product_id))||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>50||(item.variant_id!==undefined&&item.variant_id!==null&&!/^[1-9]\\d*$/.test(String(item.variant_id)))||guestSeen.has(String(item.product_id)+':'+String(item.variant_id||''))){
+      if(!item||! /^[1-9]\d*$/.test(String(item.product_id))||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>50||(item.variant_id!==undefined&&item.variant_id!==null&&!/^[1-9]\d*$/.test(String(item.variant_id)))||guestSeen.has(String(item.product_id)+':'+String(item.variant_id||''))){
         return res.status(400).json({error:'یکی از اقلام سفارش مهمان نامعتبر یا تکراری است.'});
       }
       guestSeen.add(String(item.product_id)+':'+String(item.variant_id||''));
