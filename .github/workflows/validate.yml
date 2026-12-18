@@ -30,7 +30,10 @@ jobs:
           node --check server/src/pool.js
           node --check server/scripts/create-owner.js
       - name: Check storefront JavaScript
-        run: node --check prototype/app.js
+        run: |
+          node --check prototype/app.js
+          node --check prototype/service-worker.js
+          node -e "JSON.parse(require('node:fs').readFileSync('prototype/manifest.webmanifest','utf8'))"
       - name: Check inline admin JavaScript
         run: |
           node <<'NODE'
