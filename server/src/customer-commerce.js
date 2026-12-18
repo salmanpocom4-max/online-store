@@ -174,7 +174,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     } finally { client.release(); }
   });
 
-  router.post('/api/customer/orders', requireCustomer, async (req, res) => {
+  async function createOrderForCustomer(req,res,customer) {
     const b = req.body || {};
     const addressId = String(b.address_id || '');
     const key = typeof req.get('idempotency-key') === 'string' ? req.get('idempotency-key').trim() : '';
@@ -201,7 +201,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       await client.query('BEGIN');
       const previous = await client.query(
         'SELECT order_id FROM customer_order_requests WHERE customer_id=$1 AND idempotency_key=$2 FOR UPDATE',
-        [req.customer.id,key]
+        [customer.id,key]
       );
       if (previous.rowCount && previous.rows[0].order_id) {
         const existingOrder = await client.query('SELECT id,order_number,status,total_toman FROM orders WHERE id=$1', [previous.rows[0].order_id]);
@@ -209,9 +209,9 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
         return res.status(200).json({ order: existingOrder.rows[0], reused: true });
       }
       if (!previous.rowCount) {
-        await client.query('INSERT INTO customer_order_requests(customer_id,idempotency_key) VALUES($1,$2)', [req.customer.id,key]);
+        await client.query('INSERT INTO customer_order_requests(customer_id,idempotency_key) VALUES($1,$2)', [customer.id,key]);
       }
-      const address = await client.query('SELECT id FROM customer_addresses WHERE id=$1 AND customer_id=$2', [addressId,req.customer.id]);
+      const address = await client.query('SELECT id FROM customer_addresses WHERE id=$1 AND customer_id=$2', [addressId,customer.id]);
       if (!address.rowCount) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'نشانی انتخاب‌شده متعلق به این حساب نیست.' });
@@ -252,7 +252,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
         `INSERT INTO orders(order_number,customer_id,address_id,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,discount_toman,total_toman,customer_note,shipping_quote_status)
          VALUES($1,$2,$3,'pending_review',$4,'unpaid',$5,0,0,$5,$6,'awaiting_store_quote')
          RETURNING id,order_number,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,total_toman,created_at`,
-        [orderNumber,req.customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null]
+        [orderNumber,customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null]
       );
       const notificationTemplate = await client.query(
         `SELECT nt.subject,nt.body FROM notification_templates nt
@@ -260,7 +260,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
          WHERE nt.event_key='order.created' AND nt.channel='sms' AND nt.is_active=TRUE
            AND COALESCE(np.transactional_enabled,TRUE)=TRUE
          LIMIT 1`,
-        [req.customer.id]
+        [customer.id]
       );
       if (notificationTemplate.rowCount) {
         const template = notificationTemplate.rows[0];
@@ -270,7 +270,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
         await client.query(
           `INSERT INTO notification_outbox(customer_id,channel,event_key,recipient,subject,body)
            VALUES($1,'sms','order.created',$2,$3,$4)`,
-          [req.customer.id,req.customer.phone,template.subject||null,message]
+          [customer.id,customer.phone,template.subject||null,message]
         );
       }
       for (const line of lines) {
@@ -289,16 +289,48 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
           await client.query('INSERT INTO order_stock_reservations(order_id,product_id,quantity) VALUES($1,$2,$3)',[order.rows[0].id,line.product.id,line.quantity]);
         }
       }
-      await client.query('UPDATE customer_order_requests SET order_id=$1 WHERE customer_id=$2 AND idempotency_key=$3',[order.rows[0].id,req.customer.id,key]);
+      await client.query('UPDATE customer_order_requests SET order_id=$1 WHERE customer_id=$2 AND idempotency_key=$3',[order.rows[0].id,customer.id,key]);
       await client.query('COMMIT');
       res.status(201).json({ order: order.rows[0], message: 'سفارش ثبت شد و برای بررسی فروشگاه ارسال گردید.' });
     } catch (error) {
       await client.query('ROLLBACK');
       res.status(error.status || 500).json({ error: error.status ? error.message : 'ثبت سفارش ناموفق بود؛ موجودی و سفارش تغییری نکردند.' });
     } finally { client.release(); }
+  }
+
+  router.post('/api/customer/orders', requireCustomer, (req,res) => createOrderForCustomer(req,res,req.customer));
+
+  const guestOrderLimiter = require('express-rate-limit')({windowMs:15*60*1000,limit:10,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'تعداد تلاش‌های ثبت سفارش زیاد است؛ کمی بعد دوباره تلاش کنید.'}});
+  router.post('/api/guest/orders', guestOrderLimiter, async (req,res) => {
+    const b=req.body||{},key=typeof req.get('idempotency-key')==='string'?req.get('idempotency-key').trim():'';
+    const phone=normalizePhone(b.phone);
+    const required=['full_name','province','city','address'];
+    if(!phone||required.some(k=>typeof b[k]!=='string'||!b[k].trim())||b.full_name.trim().length>160||b.province.trim().length>100||b.city.trim().length>100||b.address.trim().length>2000||(b.postal_code!==undefined&&b.postal_code!==null&&(typeof b.postal_code!=='string'||b.postal_code.length>20))||!/^[A-Za-z0-9._:-]{12,100}$/.test(key)||!['card_transfer','cash_on_delivery'].includes(b.payment_method)){
+      return res.status(400).json({error:'نام، موبایل، نشانی، روش پرداخت یا شناسه یکتای سفارش معتبر نیست.'});
+    }
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});}
+    let customer,addressId;
+    try{
+      await client.query('BEGIN');
+      const savedCustomer=await client.query('INSERT INTO customers(phone,full_name) VALUES($1,$2) ON CONFLICT(phone) DO UPDATE SET full_name=COALESCE(customers.full_name,EXCLUDED.full_name),updated_at=NOW() RETURNING id,phone,full_name',[phone,b.full_name.trim()]);
+      customer=savedCustomer.rows[0];
+      await client.query('INSERT INTO customer_order_requests(customer_id,idempotency_key) VALUES($1,$2) ON CONFLICT(customer_id,idempotency_key) DO NOTHING',[customer.id,key]);
+      const previous=await client.query('SELECT order_id FROM customer_order_requests WHERE customer_id=$1 AND idempotency_key=$2 FOR UPDATE',[customer.id,key]);
+      if(previous.rowCount&&previous.rows[0].order_id){
+        const existing=await client.query('SELECT id,order_number,status,total_toman FROM orders WHERE id=$1',[previous.rows[0].order_id]);
+        await client.query('COMMIT');
+        return res.status(200).json({order:existing.rows[0],reused:true,message:'این سفارش قبلاً ثبت شده است.'});
+      }
+      const address=await client.query('INSERT INTO customer_addresses(customer_id,title,recipient_name,recipient_phone,province,city,postal_code,address,is_default) VALUES($1,$2,$3,$4,$5,$6,$7,$8,FALSE) RETURNING id',[customer.id,'نشانی سفارش مهمان',b.full_name.trim(),phone,b.province.trim(),b.city.trim(),b.postal_code||null,b.address.trim()]);
+      addressId=address.rows[0].id;
+      await client.query('COMMIT');
+    }catch(_error){await client.query('ROLLBACK');return res.status(503).json({error:'ثبت اطلاعات خریدار و نشانی ناموفق بود.'});}
+    finally{client.release();}
+    req.customer=customer;req.body={...b,address_id:String(addressId)};
+    return createOrderForCustomer(req,res,customer);
   });
 
-  router.post('/api/customer/support/tickets', requireCustomer, async (req, res) => {
+    router.post('/api/customer/support/tickets', requireCustomer, async (req, res) => {
     const b = req.body || {};
     const subject = typeof b.subject === 'string' ? b.subject.trim() : '';
     const message = typeof b.message === 'string' ? b.message.trim() : '';
