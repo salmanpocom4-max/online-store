@@ -217,3 +217,15 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The API already contains server-side variant CRUD and fuzzy suggestion routes; this change does not apply database migrations or connect the demo preview to the live API.
 - Work is committed on branch `feature/product-variants-smart-search`; it has not been merged into the default branch or deployed. No production database, WordPress/WooCommerce installation, or customer data was changed.
 - Remaining work: customer-facing variant selection/cart pricing, actual admin-to-API authentication and integration, search filters for brand/model/price/stock/country, and staging end-to-end tests. CI has not yet been confirmed for this branch.
+
+
+## Live catalog, customer variant selection, and admin API integration (2026-12-19)
+- Extended the storefront preview to use the configured API base URL (shared from the live admin connection setting) to load active products and categories, and to populate brand filters.
+- Added live catalog filters for category, brand, model attribute, country of origin, minimum/maximum price, and stock availability; sorting supports price ascending/descending, popularity, newest, and local alphabetical name ordering.
+- The storefront now requests public variant lists for live products and displays selectable option combinations with each variant's own price and stock. The demo cart keeps variants as separate line items and enforces the available variant quantity in the browser preview.
+- Autocomplete now combines local preview suggestions with results from the public search suggestions API when a valid API base URL is configured.
+- The live admin panel now includes product variant listing, creation, editing, and soft deactivation through the existing authenticated variant API. Stock adjustments continue through the API's variant stock ledger.
+- The existing local-only variant manager remains available for offline preview; it stores its data separately from the sample product records.
+- These are source-code changes only. They are committed on `feature/product-variants-smart-search` and included in the open draft PR #1; the PR is not merged and nothing is deployed.
+- Live catalog and variant API features require the backend and the documented additive database migrations to be deployed/applied to a reviewed staging database. No migration was executed and no live database or existing customer/order data was changed.
+- CI runs for the latest branch commits were queried but no workflow runs were returned. Browser-level and staging API tests remain outstanding.
