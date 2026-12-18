@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>فروشگاه اینترنتی | پیش‌نمایش اولیه</title>
+  <meta name="description" content="پیش‌نمایش اولیه فروشگاه اینترنتی اختصاصی">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="صفحه اصلی">
+      <span class="brand-mark">ف</span>
+      <span><strong>فروشگاه من</strong><small>خرید آسان، مطمئن و سریع</small></span>
+    </a>
+    <label class="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="searchInput" type="search" placeholder="دنبال چه محصولی می‌گردی؟" aria-label="جست‌وجوی محصولات">
+    </label>
+    <button class="cart-button" id="cartButton" type="button">سبد خرید <b id="cartCount">۰</b></button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">فروشگاه اینترنتی اختصاصی</span>
+        <h1>خرید راحت،<br>انتخاب مطمئن</h1>
+        <p>محصولات مورد نیازت را ساده‌تر پیدا کن و سفارش خودت را ثبت کن.</p>
+        <a class="hero-link" href="#products">مشاهده محصولات <span>←</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="art-circle">٪</div><div class="art-card">پیشنهادهای<br><strong>ویژه</strong></div></div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><span class="eyebrow">دسته‌بندی‌ها</span><h2>از کجا شروع کنیم؟</h2></div></div>
+      <div class="categories">
+        <button class="category active" data-category="همه"><span>▦</span>همه کالاها</button>
+        <button class="category" data-category="دیجیتال"><span>▣</span>دیجیتال</button>
+        <button class="category" data-category="خانه"><span>⌂</span>خانه و آشپزخانه</button>
+        <button class="category" data-category="پوشاک"><span>◇</span>پوشاک</button>
+        <button class="category" data-category="ابزار"><span>⚒</span>ابزار</button>
+      </div>
+    </section>
+
+    <section class="section products-section" id="products">
+      <div class="section-heading">
+        <div><span class="eyebrow">منتخب فروشگاه</span><h2>محصولات پیشنهادی</h2></div>
+        <span class="muted" id="resultCount">۴ محصول</span>
+      </div>
+      <div class="products" id="productGrid">
+        <article class="product" data-category="دیجیتال" data-name="هدفون بی‌سیم">
+          <div class="product-picture picture-one"><span>تصویر محصول</span></div>
+          <div class="product-info"><span class="product-category">دیجیتال</span><h3>هدفون بی‌سیم</h3><p class="price">۱٬۲۵۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="هدفون بی‌سیم">افزودن به سبد</button></div>
+        </article>
+        <article class="product" data-category="خانه" data-name="چراغ رومیزی">
+          <div class="product-picture picture-two"><span>تصویر محصول</span></div>
+          <div class="product-info"><span class="product-category">خانه و آشپزخانه</span><h3>چراغ رومیزی</h3><p class="price">۸۹۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="چراغ رومیزی">افزودن به سبد</button></div>
+        </article>
+        <article class="product" data-category="پوشاک" data-name="کوله‌پشتی روزمره">
+          <div class="product-picture picture-three"><span>تصویر محصول</span></div>
+          <div class="product-info"><span class="product-category">پوشاک و اکسسوری</span><h3>کوله‌پشتی روزمره</h3><p class="price">۱٬۷۹۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="کوله‌پشتی روزمره">افزودن به سبد</button></div>
+        </article>
+        <article class="product" data-category="ابزار" data-name="جعبه ابزار">
+          <div class="product-picture picture-four"><span>تصویر محصول</span></div>
+          <div class="product-info"><span class="product-category">ابزار</span><h3>جعبه ابزار</h3><p class="price">۲٬۱۰۰٬۰۰۰ <small>تومان</small></p><button class="add-button" data-product="جعبه ابزار">افزودن به سبد</button></div>
+        </article>
+      </div>
+      <p class="empty-state" id="emptyState" hidden>محصولی با این مشخصات پیدا نشد.</p>
+    </section>
+  </main>
+
+  <footer><strong>فروشگاه من</strong><span>این صفحه فقط پیش‌نمایش اولیه طراحی است؛ خرید و پرداخت واقعی هنوز فعال نیست.</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
