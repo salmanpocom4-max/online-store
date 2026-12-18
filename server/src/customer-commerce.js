@@ -300,5 +300,160 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     } catch (_error) { res.status(503).json({ error: 'ثبت درخواست پشتیبانی ناموفق بود.' }); }
   });
 
+
+  router.get('/api/customer/orders', requireCustomer, async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT o.id,o.order_number,o.status,o.payment_method,o.payment_status,o.subtotal_toman,
+                o.shipping_fee_toman,o.discount_toman,o.total_toman,o.created_at,
+                COALESCE(json_agg(json_build_object('id',oi.id,'product_name',oi.product_name_snapshot,
+                  'sku',oi.sku_snapshot,'quantity',oi.quantity,'unit_price_toman',oi.unit_price_toman,
+                  'line_total_toman',oi.line_total_toman,'variant',oi.variant_label_snapshot))
+                  FILTER(WHERE oi.id IS NOT NULL),'[]'::json) AS items
+         FROM orders o LEFT JOIN order_items oi ON oi.order_id=o.id
+         WHERE o.customer_id=$1 GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100`,
+        [req.customer.id]
+      );
+      res.json({ items: result.rows });
+    } catch (_error) { res.status(503).json({ error: 'دریافت سفارش‌ها ناموفق بود.' }); }
+  });
+
+  router.get('/api/customer/support/tickets', requireCustomer, async (req, res) => {
+    try {
+      const result = await pool.query(
+        'SELECT id,ticket_number,subject,status,priority,created_at,updated_at FROM support_tickets WHERE customer_id=$1 ORDER BY updated_at DESC LIMIT 100',
+        [req.customer.id]
+      );
+      res.json({ items: result.rows });
+    } catch (_error) { res.status(503).json({ error: 'دریافت درخواست‌های پشتیبانی ناموفق بود.' }); }
+  });
+
+  router.get('/api/customer/support/tickets/:id/messages', requireCustomer, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه درخواست معتبر نیست.' });
+    try {
+      const ticket = await pool.query('SELECT id FROM support_tickets WHERE id=$1 AND customer_id=$2', [req.params.id,req.customer.id]);
+      if (!ticket.rowCount) return res.status(404).json({ error: 'درخواست پشتیبانی پیدا نشد.' });
+      const messages = await pool.query(
+        `SELECT id,message,created_at,
+          CASE WHEN sender_customer_id IS NULL THEN 'support' ELSE 'customer' END AS sender
+         FROM support_messages WHERE ticket_id=$1 AND is_internal_note=FALSE ORDER BY created_at,id`,
+        [req.params.id]
+      );
+      res.json({ items: messages.rows });
+    } catch (_error) { res.status(503).json({ error: 'دریافت پیام‌ها ناموفق بود.' }); }
+  });
+
+  router.post('/api/customer/reviews', requireCustomer, async (req, res) => {
+    const b = req.body || {};
+    const rating = b.rating;
+    const body = typeof b.body === 'string' ? b.body.trim() : '';
+    const title = typeof b.title === 'string' ? b.title.trim() : null;
+    if (!/^[1-9]\\d*$/.test(String(b.order_item_id || '')) || !Number.isInteger(rating) ||
+        rating < 1 || rating > 5 || !body || body.length > 5000 || (title && title.length > 180)) {
+      return res.status(400).json({ error: 'امتیاز، متن نظر یا شناسه کالای خریداری‌شده معتبر نیست.' });
+    }
+    try {
+      const purchased = await pool.query(
+        `SELECT oi.id,oi.product_id,o.id AS order_id,o.status
+         FROM order_items oi JOIN orders o ON o.id=oi.order_id
+         WHERE oi.id=$1 AND o.customer_id=$2`,
+        [b.order_item_id,req.customer.id]
+      );
+      if (!purchased.rowCount || purchased.rows[0].status !== 'delivered') {
+        return res.status(403).json({ error: 'ثبت نظر فقط برای کالای سفارش تحویل‌شده امکان‌پذیر است.' });
+      }
+      const result = await pool.query(
+        `INSERT INTO product_reviews(product_id,customer_id,order_item_id,rating,title,body,status)
+         VALUES($1,$2,$3,$4,$5,$6,'pending')
+         RETURNING id,rating,title,body,status,created_at`,
+        [purchased.rows[0].product_id,req.customer.id,b.order_item_id,rating,title,body]
+      );
+      res.status(201).json({ item: result.rows[0], message: 'نظر برای بررسی مدیر فروشگاه ارسال شد.' });
+    } catch (error) {
+      if (error.code === '23505') return res.status(409).json({ error: 'برای این خرید قبلاً نظر ثبت شده است.' });
+      res.status(503).json({ error: 'ثبت نظر ناموفق بود.' });
+    }
+  });
+
+  router.post('/api/customer/returns', requireCustomer, async (req, res) => {
+    const b = req.body || {};
+    const reason = typeof b.reason === 'string' ? b.reason.trim() : '';
+    if (!/^[1-9]\\d*$/.test(String(b.order_id || '')) || !reason || reason.length > 2000 ||
+        !Array.isArray(b.items) || b.items.length < 1 || b.items.length > 30) {
+      return res.status(400).json({ error: 'اطلاعات درخواست مرجوعی معتبر نیست.' });
+    }
+    const seen = new Set();
+    for (const item of b.items) {
+      if (!item || !/^[1-9]\\d*$/.test(String(item.order_item_id || '')) ||
+          !Number.isInteger(item.quantity) || item.quantity < 1 || seen.has(String(item.order_item_id))) {
+        return res.status(400).json({ error: 'اقلام درخواست مرجوعی نامعتبر یا تکراری هستند.' });
+      }
+      seen.add(String(item.order_item_id));
+    }
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const order = await client.query('SELECT id,status FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE', [b.order_id,req.customer.id]);
+      if (!order.rowCount || order.rows[0].status !== 'delivered') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'درخواست مرجوعی فقط برای سفارش تحویل‌شده ثبت می‌شود.' });
+      }
+      const requestNumber = 'RT-' + crypto.randomBytes(6).toString('hex').toUpperCase();
+      const request = await client.query(
+        `INSERT INTO return_requests(return_number,order_id,customer_id,reason,customer_note)
+         VALUES($1,$2,$3,$4,$5) RETURNING id,return_number,status,created_at`,
+        [requestNumber,b.order_id,req.customer.id,reason,typeof b.note==='string'?b.note.slice(0,2000):null]
+      );
+      for (const item of b.items) {
+        const purchased = await client.query(
+          'SELECT id,quantity FROM order_items WHERE id=$1 AND order_id=$2',
+          [item.order_item_id,b.order_id]
+        );
+        if (!purchased.rowCount) throw Object.assign(new Error('یکی از کالاها متعلق به این سفارش نیست.'),{status:400});
+        const prior = await client.query(
+          `SELECT COALESCE(SUM(ri.quantity),0)::integer AS quantity
+           FROM return_request_items ri JOIN return_requests rr ON rr.id=ri.return_request_id
+           WHERE ri.order_item_id=$1 AND rr.status IN ('requested','approved','received','refunded')`,
+          [item.order_item_id]
+        );
+        if (Number(prior.rows[0].quantity)+item.quantity > purchased.rows[0].quantity) {
+          throw Object.assign(new Error('تعداد مرجوعی از تعداد خرید بیشتر می‌شود.'),{status:409});
+        }
+        await client.query('INSERT INTO return_request_items(return_request_id,order_item_id,quantity) VALUES($1,$2,$3)',[request.rows[0].id,item.order_item_id,item.quantity]);
+      }
+      await client.query('COMMIT');
+      res.status(201).json({ item: request.rows[0], message: 'درخواست مرجوعی برای بررسی فروشگاه ثبت شد؛ وجه یا موجودی هنوز تغییر نکرده است.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      res.status(error.status || 500).json({ error: error.status ? error.message : 'ثبت درخواست مرجوعی ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  router.post('/api/customer/wholesale-memberships', requireCustomer, async (req, res) => {
+    const b = req.body || {};
+    if (!/^[1-9]\\d*$/.test(String(b.group_id || '')) ||
+        (b.business_name !== undefined && (typeof b.business_name !== 'string' || b.business_name.trim().length > 180)) ||
+        (b.business_registration !== undefined && (typeof b.business_registration !== 'string' || b.business_registration.trim().length > 100))) {
+      return res.status(400).json({ error: 'اطلاعات درخواست همکاری معتبر نیست.' });
+    }
+    try {
+      const group = await pool.query('SELECT id FROM customer_groups WHERE id=$1 AND is_active=TRUE AND group_type IN (\'wholesale\',\'partner\')', [b.group_id]);
+      if (!group.rowCount) return res.status(404).json({ error: 'گروه همکاری فعال پیدا نشد.' });
+      const result = await pool.query(
+        `INSERT INTO customer_group_memberships(customer_id,group_id,business_name,business_registration,status)
+         VALUES($1,$2,$3,$4,'pending')
+         ON CONFLICT(customer_id,group_id) DO UPDATE SET
+           business_name=EXCLUDED.business_name,business_registration=EXCLUDED.business_registration,
+           status=CASE WHEN customer_group_memberships.status='rejected' THEN 'pending' ELSE customer_group_memberships.status END,
+           updated_at=NOW()
+         RETURNING id,group_id,status,created_at,updated_at`,
+        [req.customer.id,b.group_id,b.business_name ? b.business_name.trim() : null,b.business_registration ? b.business_registration.trim() : null]
+      );
+      res.status(201).json({ item: result.rows[0], message: 'درخواست عضویت برای بررسی مدیر ارسال شد.' });
+    } catch (_error) { res.status(503).json({ error: 'ثبت درخواست همکاری ناموفق بود.' }); }
+  });
+
   return router;
 };
