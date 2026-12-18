@@ -192,7 +192,7 @@ async function loadProductMeta(){
 }
 function resetProductForm(){
  editingProductId=null;
- ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription'].forEach(id=>$(id).value='');
+ ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes'].forEach(id=>$(id).value='');
  $('productCategory').value='';$('productBrand').value='';
  $('saveProductButton').textContent='ثبت محصول';$('cancelProductButton').classList.add('hidden');
 }
