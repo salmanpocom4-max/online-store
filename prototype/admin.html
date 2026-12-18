@@ -49,7 +49,7 @@ $('productForm').addEventListener('submit',e=>{
 });
 $('productRows').addEventListener('click',e=>{
  const edit=e.target.dataset.edit,del=e.target.dataset.delete;
- if(edit){const p=products.find(x=>x.id===Number(edit));if(!p)return;editing=p.id;$('name').value=p.name;$('category').value=p.category;$('price').value=p.price;$('stock').value=p.stock;$('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelButton').hidden=false;$('notice').textContent='';window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}
+ if(edit){const p=products.find(x=>x.id===Number(edit));if(!p)return;editing=p.id;$('name').value=p.name;if(!$('category').querySelector('option[value="'+CSS.escape(p.category)+'"]'))$('category').add(new Option(p.category,p.category));$('category').value=p.category;$('price').value=p.price;$('stock').value=p.stock;$('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelButton').hidden=false;$('notice').textContent='';window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}
  if(del){if(!confirm('این محصول نمونه از فهرست آزمایشی حذف شود؟'))return;products=products.filter(p=>p.id!==Number(del));persist();$('notice').textContent='محصول از فهرست آزمایشی حذف شد.'}
 });
 function resetForm(){editing=null;$('productForm').reset();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;$('notice').textContent=''}
@@ -68,7 +68,7 @@ function normalizeHeader(v){
 }
 $('templateButton').addEventListener('click',()=>{
  const csv='نام محصول,دسته‌بندی,قیمت,موجودی\nنمونه کالا,سایر,250000,5\n';
- const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+ const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='نمونه-ورود-محصولات.csv';a.click();URL.revokeObjectURL(url);
 });
 $('importButton').addEventListener('click',async()=>{
