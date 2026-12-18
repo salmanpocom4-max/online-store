@@ -15,7 +15,6 @@ const createVariantsRouter = require('./variants');
 const createSearchRouter = require('./search');
 const createCustomerCommerceRouter = require('./customer-commerce');
 const createShippingQuotesRouter = require('./shipping-quotes');
-const createShippingQuotesRouter = require('./shipping-quotes');
 
 const app = express();
 app.disable('x-powered-by');
