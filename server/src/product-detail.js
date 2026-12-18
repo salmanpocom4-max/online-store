@@ -21,9 +21,9 @@ module.exports = function createProductDetailRouter({ pool, validPositiveId }) {
           FROM product_relations r JOIN products p ON p.id=r.related_product_id
           WHERE r.product_id=$1 AND p.is_active=TRUE ORDER BY r.relation_type,r.sort_order LIMIT 24`,[req.params.id]),
         pool.query(`SELECT r.id,r.rating,r.title,r.body,r.created_at,c.full_name
-          FROM product_detail_reviews r JOIN customers c ON c.id=r.customer_id
-          WHERE r.product_id=$1 AND r.status='published' ORDER BY r.created_at DESC LIMIT 30`,[req.params.id]),
-        pool.query("SELECT COALESCE(ROUND(AVG(rating)::numeric,1),0) AS average,COUNT(*)::integer AS count FROM product_detail_reviews WHERE product_id=$1 AND status='published'",[req.params.id])
+          FROM product_reviews r JOIN customers c ON c.id=r.customer_id
+          WHERE r.product_id=$1 AND r.status='approved' ORDER BY r.created_at DESC LIMIT 30`,[req.params.id]),
+        pool.query("SELECT COALESCE(ROUND(AVG(rating)::numeric,1),0) AS average,COUNT(*)::integer AS count FROM product_reviews WHERE product_id=$1 AND status='approved'",[req.params.id])
       ]);
       res.json({
         item: productResult.rows[0], images: images.rows, specifications: attributes.rows,
