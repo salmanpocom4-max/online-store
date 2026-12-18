@@ -12,6 +12,7 @@ const cartTotal = document.getElementById('cartTotal');
 const overlay = document.getElementById('overlay');
 const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
+const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory = 'همه';
 let cart = {};
 let toastTimer, suggestionRequestId=0;
@@ -143,7 +144,7 @@ function updateCart() {
     return;
   }
   cartItems.innerHTML = entries.map(([name, item]) =>
-    '<div class="cart-row"><div><strong>' + item.displayName + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + name + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + name + '" aria-label="کاهش تعداد">−</button></div></div>'
+    '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد">−</button></div></div>'
   ).join('');
 }
 cartItems.addEventListener('click', event => {
