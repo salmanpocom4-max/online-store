@@ -61,7 +61,7 @@ function addCardToCart(card,button){
  const variant=selectedVariant(card),key=variant?'variant-'+variant.id:'product-'+name;
  const stock=variant?Number(variant.stock):(card.dataset.stock!==undefined?Number(card.dataset.stock):null);
  if(stock!==null&&stock<=0){showToast('این کالا یا ترکیب فعلاً موجود نیست.');return}
- if(!cart[key])cart[key]={quantity:0,price:variant?Number(variant.price):Number(card.dataset.price),displayName:name+(variant?' — '+Object.entries(variant.options||{}).map(([k,v])=>k+': '+v).join('، '):''),stock,variantId:variant?.id||null};
+ if(!cart[key])cart[key]={quantity:0,price:variant?Number(variant.price):Number(card.dataset.price),displayName:name+(variant?' — '+Object.entries(variant.options||{}).map(([k,v])=>k+': '+v).join('، '):''),stock,productId:Number(card.dataset.productId)||null,variantId:variant?.id||null};
  if(stock!==null&&cart[key].quantity>=stock){showToast('تعداد انتخابی از موجودی این تنوع بیشتر است.');return}
  cart[key].quantity++;updateCart();showToast('«'+cart[key].displayName+'» به سبد آزمایشی اضافه شد.');
 }
@@ -185,8 +185,117 @@ document.getElementById('cartButton').addEventListener('click', openCart);
 document.getElementById('closeCart').addEventListener('click', closeCart);
 overlay.addEventListener('click', closeCart);
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeCart(); });
-document.getElementById('checkoutButton').addEventListener('click', () => showToast('این پیش‌نمایش آزمایشی است؛ ثبت سفارش هنوز فعال نشده.'));
-document.getElementById('accountButton').addEventListener('click', () => showToast('ورود مشتری در مرحله بعدی برنامه‌نویسی می‌شود.'));
+const customerApiBase=()=>new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'').replace(/\\/+$/,'');
+let customerToken=sessionStorage.getItem('store_customer_token')||'';
+let customerAfterLogin='';
+let customerModal;
+function customerRequest(path,options={}) {
+ const base=customerApiBase();
+ if(!/^https?:\\/\\//i.test(base)) throw new Error('نشانی API فروشگاه تنظیم نشده است.');
+ const headers={Accept:'application/json','Content-Type':'application/json',...(options.headers||{})};
+ if(customerToken)headers.Authorization='Bearer '+customerToken;
+ return fetch(base+path,{...options,headers}).then(async response=>{
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'ارتباط با فروشگاه ناموفق بود.');
+  return data;
+ });
+}
+function ensureCustomerModal(){
+ if(customerModal)return customerModal;
+ customerModal=document.createElement('div');customerModal.className='customer-modal-shell';customerModal.hidden=true;
+ customerModal.innerHTML='<div class="customer-modal-backdrop" data-customer-close></div><section class="customer-modal" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle"><button class="customer-modal-close" type="button" data-customer-close aria-label="بستن">×</button><h2 id="customerModalTitle">ورود به حساب مشتری</h2><p class="customer-modal-note">برای ثبت سفارش، شماره موبایل خود را تأیید کن.</p><div class="customer-modal-body"></div><p class="customer-modal-error" role="alert"></p></section>';
+ document.body.appendChild(customerModal);
+ customerModal.addEventListener('click',event=>{if(event.target.closest('[data-customer-close]'))closeCustomerModal()});
+ customerModal.addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-customer-form]');if(!form)return;event.preventDefault();
+  const error=customerModal.querySelector('.customer-modal-error');error.textContent='';
+  const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+  try{
+   if(form.dataset.customerForm==='request-otp'){
+    const phone=form.elements.phone.value.trim();
+    await customerRequest('/api/customer/otp/request',{method:'POST',body:JSON.stringify({phone})});
+    customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="verify-otp"><label>شماره موبایل<input name="phone" value="'+escapeText(phone)+'" readonly></label><label>کد شش‌رقمی پیامک‌شده<input name="code" inputmode="numeric" pattern="[0-9۰-۹]{6}" maxlength="6" required autocomplete="one-time-code"></label><button type="submit">تأیید و ورود</button><button type="button" class="customer-secondary" data-customer-back>تغییر شماره</button></form>';
+   }else if(form.dataset.customerForm==='verify-otp'){
+    const phone=form.elements.phone.value,code=form.elements.code.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    const data=await customerRequest('/api/customer/otp/verify',{method:'POST',body:JSON.stringify({phone,code})});
+    customerToken=data.token;sessionStorage.setItem('store_customer_token',customerToken);
+    customerModal.querySelector('.customer-modal-note').textContent='ورود با موفقیت انجام شد.';
+    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد. اکنون می‌توانی نشانی ثبت کنی یا سفارش خود را ادامه بدهی.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button>';
+    showToast('ورود مشتری با موفقیت انجام شد.');
+    if(customerAfterLogin==='checkout')startCustomerCheckout();
+   }else if(form.dataset.customerForm==='save-address'){
+    const payload=Object.fromEntries(new FormData(form).entries());
+    const address=await customerRequest('/api/customer/addresses',{method:'POST',body:JSON.stringify(payload)});
+    showToast('نشانی ثبت شد.');
+    if(form.dataset.forCheckout==='true')placeCustomerOrder(address.item.id,form.dataset.paymentMethod);
+    else showCustomerAddresses();
+   }else if(form.dataset.customerForm==='place-order'){
+    placeCustomerOrder(form.elements.address_id.value,form.elements.payment_method.value);
+   }
+  }catch(err){error.textContent=err.message||'عملیات انجام نشد.';}
+  finally{if(submit)submit.disabled=false;}
+ });
+ customerModal.addEventListener('click',event=>{
+  if(event.target.closest('[data-customer-back]'))showCustomerLogin();
+  if(event.target.closest('[data-customer-checkout]'))startCustomerCheckout();
+  if(event.target.closest('[data-customer-addresses]'))showCustomerAddresses();
+  if(event.target.closest('[data-customer-new-address]'))showCustomerAddressForm(false);
+  if(event.target.closest('[data-customer-logout]')){customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin();}
+ });
+ return customerModal;
+}
+function openCustomerModal(){ensureCustomerModal();customerModal.hidden=false;document.body.classList.add('customer-modal-open')}
+function closeCustomerModal(){if(customerModal)customerModal.hidden=true;document.body.classList.remove('customer-modal-open')}
+function showCustomerLogin(){
+ openCustomerModal();customerAfterLogin='';
+ customerModal.querySelector('#customerModalTitle').textContent='ورود / ثبت‌نام مشتری';
+ customerModal.querySelector('.customer-modal-note').textContent='شماره موبایل ایران را وارد کن تا کد یک‌بارمصرف برایت ارسال شود.';
+ customerModal.querySelector('.customer-modal-error').textContent='';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
+}
+async function showCustomerAddresses(){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='نشانی‌های من';
+ customerModal.querySelector('.customer-modal-error').textContent='';
+ try{
+  const data=await customerRequest('/api/customer/addresses');
+  const items=data.items||[];
+  customerModal.querySelector('.customer-modal-body').innerHTML=items.map(a=>'<div class="customer-address"><strong>'+escapeText(a.title||a.city)+'</strong><p>'+escapeText(a.recipient_name)+'، '+escapeText(a.province)+'، '+escapeText(a.city)+'، '+escapeText(a.address)+'</p></div>').join('')+'<button type="button" data-customer-new-address>افزودن نشانی جدید</button>';
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+function showCustomerAddressForm(forCheckout=false,paymentMethod='card_transfer'){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نشانی تحویل';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'" data-payment-method="'+paymentMethod+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" required></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی<input name="postal_code"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label><button type="submit">ذخیره نشانی</button></form>';
+}
+async function startCustomerCheckout(){
+ if(!customerToken){customerAfterLogin='checkout';showCustomerLogin();return}
+ if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId)){
+  showToast('برای خرید واقعی باید ویترین به کاتالوگ زنده متصل باشد؛ محصولات نمونه قابل سفارش نیستند.');return;
+ }
+ try{
+  const data=await customerRequest('/api/customer/addresses');
+  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='تکمیل سفارش';
+  const options=(data.items||[]).map(a=>'<option value="'+Number(a.id)+'">'+escapeText(a.title||a.city)+' — '+escapeText(a.address)+'</option>').join('');
+  customerModal.querySelector('.customer-modal-body').innerHTML=(options?'<form data-customer-form="place-order"><label>نشانی تحویل<select name="address_id" required>'+options+'</select></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button></form>':'<p>هنوز نشانی ثبت نکرده‌ای.</p>')+'<button type="button" class="customer-secondary" data-customer-new-address>ثبت نشانی جدید</button>';
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+async function placeCustomerOrder(addressId,paymentMethod){
+ const items=Object.values(cart).map(item=>({product_id:item.productId,quantity:item.quantity,...(item.variantId?{variant_id:item.variantId}:{})}));
+ const key=window.crypto&&crypto.randomUUID?crypto.randomUUID():'order-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+ try{
+  const data=await customerRequest('/api/customer/orders',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({address_id:addressId,payment_method:paymentMethod,items})});
+  cart={};updateCart();closeCustomerModal();closeCart();
+  showToast('سفارش '+data.order.order_number+' ثبت شد و برای بررسی فروشگاه ارسال گردید.');
+ }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+document.getElementById('checkoutButton').addEventListener('click',startCustomerCheckout);
+document.getElementById('accountButton').addEventListener('click',()=>{
+ if(!customerToken){showCustomerLogin();return}
+ customerRequest('/api/customer/me').then(data=>{
+  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='حساب مشتری';
+  customerModal.querySelector('.customer-modal-body').innerHTML='<p>شماره موبایل تأییدشده: <strong>'+escapeText(data.customer.phone)+'</strong></p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>نشانی‌های من</button><button type="button" class="customer-secondary" data-customer-logout>خروج از حساب</button>';
+ }).catch(()=>{customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin()});
+});
+
 document.querySelectorAll('.favorite').forEach(button => button.addEventListener('click', () => {
   button.classList.toggle('liked');
   button.textContent = button.classList.contains('liked') ? '♥' : '♡';
