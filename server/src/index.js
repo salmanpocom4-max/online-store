@@ -249,6 +249,96 @@ app.delete('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager
   }
 });
 
+
+const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
+const orderTransitions = {
+  pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
+  awaiting_payment: ['paid', 'preparing', 'cancelled'],
+  paid: ['preparing', 'cancelled'],
+  preparing: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'returned'],
+  delivered: ['returned'],
+  cancelled: [],
+  returned: []
+};
+
+app.get('/api/admin/orders', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (status && !orderStatuses.includes(status)) return res.status(400).json({ error: 'وضعیت سفارش معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      `SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status,
+              o.subtotal_toman, o.shipping_fee_toman, o.discount_toman, o.total_toman,
+              o.created_at, c.full_name AS customer_name, c.phone AS customer_phone,
+              COALESCE(json_agg(json_build_object(
+                'product_name', oi.product_name_snapshot,
+                'quantity', oi.quantity,
+                'unit_price_toman', oi.unit_price_toman,
+                'line_total_toman', oi.line_total_toman
+              )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN order_items oi ON oi.order_id = o.id
+       WHERE ($1 = '' OR o.status = $1)
+         AND ($2 = '' OR o.order_number ILIKE '%' || $2 || '%' OR c.phone ILIKE '%' || $2 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $2 || '%')
+       GROUP BY o.id, c.id
+       ORDER BY o.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت سفارش‌ها ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'manager', 'orders'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+  const nextStatus = req.body && req.body.status;
+  if (typeof nextStatus !== 'string' || !orderStatuses.includes(nextStatus)) {
+    return res.status(400).json({ error: 'وضعیت جدید سفارش معتبر نیست.' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'سفارش پیدا نشد.' });
+    }
+    const previousStatus = current.rows[0].status;
+    if (previousStatus === nextStatus) {
+      await client.query('ROLLBACK');
+      return res.json({ ok: true, message: 'وضعیت سفارش تغییری نکرد.', status: previousStatus });
+    }
+    if (!orderTransitions[previousStatus] || !orderTransitions[previousStatus].includes(nextStatus)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'این تغییر وضعیت برای سفارش مجاز نیست.' });
+    }
+    const approved = previousStatus === 'pending_review' && nextStatus !== 'cancelled';
+    const updated = await client.query(
+      `UPDATE orders
+       SET status=$1,
+           approved_by=CASE WHEN $2 THEN $3 ELSE approved_by END,
+           approved_at=CASE WHEN $2 THEN NOW() ELSE approved_at END,
+           updated_at=NOW()
+       WHERE id=$4
+       RETURNING id, order_number, status, payment_status, updated_at`,
+      [nextStatus, approved, req.admin.sub, req.params.id]
+    );
+    await client.query('COMMIT');
+    res.json({ ok: true, item: updated.rows[0] });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'تغییر وضعیت سفارش ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
 const port = Number(process.env.PORT) || 3000;
