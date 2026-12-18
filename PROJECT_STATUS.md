@@ -337,3 +337,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - GitHub Actions validation run #247 on commit `cc709b469dbd35a9ce0134c2e0d2a607ef56684b` completed successfully.
 - Passed: backend JavaScript syntax (including customer commerce, shipping quote and notification worker), storefront JavaScript, service-worker syntax, PWA manifest JSON parsing, and inline scripts in both admin pages.
 - This remains syntax validation only; it is not PostgreSQL integration, payment/SMS provider, concurrency, browser, staging, or production verification.
+
+
+## Product detail administration (2026-12-19)
+- Added protected administrator endpoints to read and update product-detail metadata: original/list price, technical code, additional HTTPS image URLs, and similar/complementary product relationships.
+- Added a separate Persian RTL admin page at `prototype/product-detail-admin.html`. It authenticates through the existing admin login, lists products, loads their existing detail metadata, and submits updates to the protected API.
+- Image and relation writes are additive/upsert-only. This pass does not delete existing images, relations, products, or other records. Image file upload/storage is not implemented; the current UI accepts HTTPS image URLs only.
+- Existing product-attribute API remains the route for technical specifications. The product-detail migration remains required before these endpoints can operate against PostgreSQL.
+- This is committed to the feature branch only. It has not been deployed, and no production database migration has been run. Browser/runtime integration and CI are pending confirmation.
