@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: online-store-preview
+    runtime: static
+    rootDir: prototype
+    buildCommand: ""
+    staticPublishPath: .
