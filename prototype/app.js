@@ -264,6 +264,8 @@ function ensureCustomerModal(){
   const ticketButton=event.target.closest('[data-customer-ticket]');if(ticketButton)showCustomerSupportMessages(ticketButton.dataset.customerTicket);
   const reviewButton=event.target.closest('[data-customer-review]');if(reviewButton)showCustomerReviewForm(reviewButton.dataset.customerReview);
   const returnButton=event.target.closest('[data-customer-return]');if(returnButton)showCustomerReturnForm(returnButton.dataset.customerReturn);
+  const quoteButton=event.target.closest('[data-customer-quote]');if(quoteButton)respondToShippingQuote(quoteButton.dataset.orderId,quoteButton.dataset.customerQuote);
+  const cancelOrderButton=event.target.closest('[data-customer-cancel]');if(cancelOrderButton)cancelCustomerOrder(cancelOrderButton.dataset.customerCancel);
  });
  return customerModal;
 }
@@ -294,8 +296,23 @@ async function showCustomerOrders(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='سفارش‌های من';
  try{
   const data=await customerRequest('/api/customer/orders');
-  customerModal.querySelector('.customer-modal-body').innerHTML=(data.items||[]).map(order=>'<article class="customer-order"><strong>'+escapeText(order.order_number)+'</strong><span>'+escapeText(order.status)+'</span><p>مبلغ: '+money(Number(order.total_toman)||0)+' تومان</p><div>'+((order.items||[]).map(item=>'<div class="customer-order-line">'+escapeText(item.product_name)+' × '+money(item.quantity)+(item.variant?' — '+escapeText(item.variant):'')+(order.status==='delivered'?'<div><button type="button" class="customer-secondary" data-customer-review="'+Number(item.id)+'">ثبت نظر</button></div>':'')+'</div>').join(''))+'</div>'+(order.status==='delivered'?'<button type="button" class="customer-secondary" data-customer-return="'+Number(order.id)+'">درخواست مرجوعی</button>':'')+'</article>').join('')||'<p>هنوز سفارشی ثبت نکرده‌ای.</p>';
+  customerModal.querySelector('.customer-modal-body').innerHTML=(data.items||[]).map(order=>{
+   const quoteStatus=order.shipping_quote_status||'awaiting_store_quote';
+   const quoteText={awaiting_store_quote:'در انتظار تعیین هزینه ارسال فروشگاه',pending_customer:'هزینه ارسال در انتظار تأیید شما',accepted:'هزینه ارسال تأیید شده',rejected:'هزینه ارسال رد شده'}[quoteStatus]||quoteStatus;
+   const quoteActions=quoteStatus==='pending_customer'?'<div class="customer-quote-actions"><button type="button" data-customer-quote="accepted" data-order-id="'+Number(order.id)+'">تأیید هزینه ارسال</button><button type="button" class="customer-secondary" data-customer-quote="rejected" data-order-id="'+Number(order.id)+'">رد هزینه ارسال</button></div>':'';
+   const cancelAction=['pending_review','awaiting_payment'].includes(order.status)&&order.payment_status==='unpaid'?'<button type="button" class="customer-secondary" data-customer-cancel="'+Number(order.id)+'">لغو سفارش</button>':'';
+   return '<article class="customer-order"><strong>'+escapeText(order.order_number)+'</strong><span>'+escapeText(order.status)+'</span><p>مبلغ کالاها: '+money(Number(order.subtotal_toman)||0)+' تومان</p><p>هزینه ارسال: '+money(Number(order.shipping_fee_toman)||0)+' تومان</p><p>مبلغ نهایی: <b>'+money(Number(order.total_toman)||0)+' تومان</b></p><p class="customer-quote-status">'+escapeText(quoteText)+'</p>'+(order.shipping_quote_note?'<p>'+escapeText(order.shipping_quote_note)+'</p>':'')+quoteActions+cancelAction+'<div>'+((order.items||[]).map(item=>'<div class="customer-order-line">'+escapeText(item.product_name)+' × '+money(item.quantity)+(item.variant?' — '+escapeText(item.variant):'')+(order.status==='delivered'?'<div><button type="button" class="customer-secondary" data-customer-review="'+Number(item.id)+'">ثبت نظر</button></div>':'')+'</div>').join(''))+'</div>'+(order.status==='delivered'?'<button type="button" class="customer-secondary" data-customer-return="'+Number(order.id)+'">درخواست مرجوعی</button>':'')+'</article>';
+  }).join('')||'<p>هنوز سفارشی ثبت نکرده‌ای.</p>';
  }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+async function respondToShippingQuote(orderId,decision){
+ try{await customerRequest('/api/customer/orders/'+Number(orderId)+'/shipping-quote',{method:'POST',body:JSON.stringify({decision})});showToast(decision==='accepted'?'هزینه ارسال را تأیید کردی.':'هزینه ارسال را رد کردی.');showCustomerOrders()}
+ catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+async function cancelCustomerOrder(orderId){
+ if(!confirm('سفارش لغو شود؟ موجودی رزروشده به انبار برمی‌گردد.'))return;
+ try{await customerRequest('/api/customer/orders/'+Number(orderId)+'/cancel',{method:'POST',body:'{}'});showToast('سفارش لغو شد و موجودی آزاد شد.');showCustomerOrders()}
+ catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
 }
 function showCustomerReviewForm(itemId){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نظر درباره خرید';
