@@ -22,6 +22,38 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
 }
+const VARIANTS_KEY='store_demo_product_variants_v1', PRODUCTS_KEY='store_demo_products_v1';
+function readLocalArray(key){try{const value=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(value)?value:[]}catch{return []}}
+function getCardVariants(card){
+ const products=readLocalArray(PRODUCTS_KEY),variants=readLocalArray(VARIANTS_KEY);
+ const product=products.find(item=>String(item.name||'').trim()===String(card.dataset.name||'').trim());
+ if(!product)return [];
+ return variants.filter(v=>String(v.productId)===String(product.id)&&v.active!==false);
+}
+function selectedVariant(card){
+ const id=card.dataset.selectedVariantId;
+ return id?getCardVariants(card).find(v=>String(v.id)===String(id))||null:null;
+}
+function effectivePrice(card){const v=selectedVariant(card);return v?Number(v.price):Number(card.dataset.price)||0}
+function attachVariantPicker(card){
+ if(card.querySelector('.variant-picker'))return;
+ const variants=getCardVariants(card);if(!variants.length)return;
+ const info=card.querySelector('.product-info'),bottom=card.querySelector('.product-bottom');if(!info||!bottom)return;
+ const wrap=document.createElement('label');wrap.className='variant-picker';wrap.innerHTML='<span>انتخاب ویژگی محصول</span><select aria-label="انتخاب تنوع محصول"></select><small class="variant-stock"></small>';
+ const select=wrap.querySelector('select');
+ variants.forEach(v=>{const option=document.createElement('option');option.value=String(v.id);option.textContent=Object.entries(v.options||{}).map(([k,val])=>k+': '+val).join('، ')+' — '+money(v.price)+' تومان'+(Number(v.stock)<=0?' (ناموجود)':'');select.appendChild(option)});
+ info.insertBefore(wrap,bottom);
+ const apply=()=>{const v=variants.find(item=>String(item.id)===select.value)||variants[0];card.dataset.selectedVariantId=String(v.id);const price=bottom.querySelector('strong');if(price)price.innerHTML=money(v.price)+' <small>تومان</small>';const stock=wrap.querySelector('.variant-stock');if(stock)stock.textContent=Number(v.stock)>0?'موجودی: '+money(v.stock):'فعلاً ناموجود';const button=card.querySelector('.add-button');if(button){button.disabled=Number(v.stock)<=0;button.textContent=Number(v.stock)>0?'افزودن +':'ناموجود'}};select.addEventListener('change',apply);apply();
+}
+function addCardToCart(card,button){
+ const name=card.dataset.name||button.dataset.product||'محصول';
+ const variant=selectedVariant(card),key=variant?'variant-'+variant.id:'product-'+name;
+ const stock=variant?Number(variant.stock):null;
+ if(variant&&stock<=0){showToast('این ترکیب فعلاً موجود نیست.');return}
+ if(!cart[key])cart[key]={quantity:0,price:variant?Number(variant.price):Number(card.dataset.price),displayName:name+(variant?' — '+Object.entries(variant.options||{}).map(([k,v])=>k+': '+v).join('، '):''),stock,variantId:variant?.id||null};
+ if(stock!==null&&cart[key].quantity>=stock){showToast('تعداد انتخابی از موجودی این تنوع بیشتر است.');return}
+ cart[key].quantity++;updateCart();showToast('«'+cart[key].displayName+'» به سبد آزمایشی اضافه شد.');
+}
 function normalizeSearch(value) {
   return String(value || '').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک')
     .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
@@ -56,17 +88,19 @@ function updateSearchSuggestions(term) {
   list.replaceChildren(...suggestions.map(item=>{const option=document.createElement('option');option.value=item.name;return option}));
 }
 function filterProducts() {
-  const term = normalizeSearch(searchInput.value);
-  updateSearchSuggestions(searchInput.value.trim());
-  let visible = 0;
-  cards.forEach(card => {
-    const categoryMatch = selectedCategory === 'همه' || card.dataset.category === selectedCategory;
-    card.hidden = !(categoryMatch && matchesSearch(card,term));
-    if (!card.hidden) visible++;
+  const term=normalizeSearch(searchInput.value),brand=normalizeSearch(document.getElementById('filterBrand')?.value),model=normalizeSearch(document.getElementById('filterModel')?.value),country=normalizeSearch(document.getElementById('filterCountry')?.value);
+  const min=Number(document.getElementById('minPrice')?.value)||0,max=Number(document.getElementById('maxPrice')?.value)||Infinity,stockMode=document.getElementById('stockFilter')?.value||'all';
+  updateSearchSuggestions(searchInput.value.trim());let visible=0;
+  cards.forEach(card=>{
+    const categoryMatch=selectedCategory==='همه'||card.dataset.category===selectedCategory;
+    const metadata=normalizeSearch([card.dataset.brand,card.dataset.model,card.dataset.country,card.dataset.sku].join(' '));
+    const brandMatch=!brand||normalizeSearch(card.dataset.brand).includes(brand),modelMatch=!model||normalizeSearch(card.dataset.model).includes(model),countryMatch=!country||normalizeSearch(card.dataset.country).includes(country);
+    const price=effectivePrice(card),priceMatch=price>=min&&price<=max;
+    const stock=Number(card.dataset.stock),stockMatch=stockMode==='all'||(stockMode==='available'?(Number.isFinite(stock)&&stock>0):stockMode==='unavailable'?(Number.isFinite(stock)&&stock<=0):true);
+    card.hidden=!(categoryMatch&&matchesSearch(card,term)&&brandMatch&&modelMatch&&countryMatch&&priceMatch&&stockMatch);
+    if(!card.hidden)visible++;
   });
-  resultCount.textContent = money(visible) + ' محصول';
-  activeCategory.textContent = selectedCategory === 'همه' ? 'همه کالاها' : selectedCategory;
-  emptyState.hidden = visible !== 0;
+  resultCount.textContent=money(visible)+' محصول';activeCategory.textContent=selectedCategory==='همه'?'همه کالاها':selectedCategory;emptyState.hidden=visible!==0;
 }
 categoryButtons.forEach(button => button.addEventListener('click', () => {
   categoryButtons.forEach(item => item.classList.remove('active'));
@@ -85,14 +119,8 @@ sortSelect.addEventListener('change', () => {
   });
   sorted.forEach(card => grid.appendChild(card));
 });
-document.querySelectorAll('.add-button').forEach(button => button.addEventListener('click', () => {
-  const name = button.dataset.product;
-  const card = button.closest('.product-card');
-  if (!cart[name]) cart[name] = {quantity: 0, price: Number(card.dataset.price)};
-  cart[name].quantity++;
-  updateCart();
-  showToast('«' + name + '» به سبد آزمایشی اضافه شد.');
-}));
+cards.forEach(card=>{attachVariantPicker(card);const button=card.querySelector('.add-button');if(button)button.addEventListener('click',()=>addCardToCart(card,button))});
+['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('input',filterProducts));
 function updateCart() {
   const entries = Object.entries(cart).filter(([, item]) => item.quantity > 0);
   const totalQuantity = entries.reduce((sum, [, item]) => sum + item.quantity, 0);
@@ -104,7 +132,7 @@ function updateCart() {
     return;
   }
   cartItems.innerHTML = entries.map(([name, item]) =>
-    '<div class="cart-row"><div><strong>' + name + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + name + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + name + '" aria-label="کاهش تعداد">−</button></div></div>'
+    '<div class="cart-row"><div><strong>' + item.displayName + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + name + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + name + '" aria-label="کاهش تعداد">−</button></div></div>'
   ).join('');
 }
 cartItems.addEventListener('click', event => {
@@ -112,6 +140,7 @@ cartItems.addEventListener('click', event => {
   if (!button) return;
   const name = button.dataset.name;
   if (!cart[name]) return;
+  if(button.dataset.action==='plus'&&cart[name].stock!==null&&cart[name].quantity>=cart[name].stock){showToast('موجودی این تنوع کافی نیست.');return}
   cart[name].quantity += button.dataset.action === 'plus' ? 1 : -1;
   if (cart[name].quantity <= 0) delete cart[name];
   updateCart();
@@ -163,8 +192,9 @@ updateCart();
  const ranked=[...source].sort((a,b)=>(b.querySelector('.rating')?.textContent.match(/★/g)||[]).length-(a.querySelector('.rating')?.textContent.match(/★/g)||[]).length);
  const best=ranked.slice(0,2), newest=source.slice(-2).reverse(), featured=source.filter(x=>!best.includes(x)&&!newest.includes(x));
  const bindCard=clone=>{
+  attachVariantPicker(clone);
   const add=clone.querySelector('.add-button');
-  if(add)add.addEventListener('click',()=>{const name=add.dataset.product,card=add.closest('.product-card');if(!cart[name])cart[name]={quantity:0,price:Number(card.dataset.price)};cart[name].quantity++;updateCart();showToast('«'+name+'» به سبد آزمایشی اضافه شد.')});
+  if(add)add.addEventListener('click',()=>addCardToCart(clone,add));
   const fav=clone.querySelector('.favorite');
   if(fav)fav.addEventListener('click',()=>{fav.classList.toggle('liked');fav.textContent=fav.classList.contains('liked')?'♥':'♡';showToast(fav.classList.contains('liked')?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});
  };
@@ -182,3 +212,5 @@ updateCart();
   if(match&&dailyTarget&&dailySection){const original=Number(match.dataset.price),discounted=Math.round(original*(100-percent)/100),clone=match.cloneNode(true);clone.dataset.price=String(discounted);const price=clone.querySelector('.product-bottom strong');if(price)price.innerHTML=money(discounted)+' <small>تومان</small> <del>'+money(original)+'</del>';let tag=clone.querySelector('.tag');if(!tag){tag=document.createElement('span');tag.className='tag';clone.querySelector('.product-image')?.appendChild(tag)}if(tag)tag.textContent=percent+'٪ تخفیف';bindCard(clone);dailyTarget.replaceChildren(clone);dailySection.hidden=false}
  }catch{}
 })();;
+
+window.addEventListener('storage',event=>{if([VARIANTS_KEY,PRODUCTS_KEY].includes(event.key)){cards.forEach(card=>{const picker=card.querySelector('.variant-picker');if(picker)picker.remove();delete card.dataset.selectedVariantId;attachVariantPicker(card)});filterProducts()}});
