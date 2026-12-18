@@ -235,3 +235,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Re-fetched the latest storefront and admin HTML files from the feature branch and parsed the storefront script plus both admin inline scripts with the JavaScript engine; all three parsed successfully.
 - Parsed the backend entry point and the existing variants/search route modules successfully.
 - GitHub Actions did not report a run for the latest branch commit, so this is a source syntax check only, not a CI, browser, API, or database integration test.
+
+
+## Live product editor and specifications (2026-12-19)
+- Expanded the connected admin panel with authenticated product creation, editing, and soft deactivation using the existing product API.
+- Product form now supports category, brand, SKU, price, base stock, image URL, country of origin, description, and a JSON dictionary of specifications (including model).
+- When saving specifications, the panel reuses existing specification definitions or creates missing filterable definitions, then writes product values through the existing transactional API. Omitted old specifications are preserved by the API; this UI does not delete specification history.
+- Product listing now exposes edit/deactivation actions and the form loads category and brand choices from public catalog endpoints.
+- This remains source code in the feature branch only; it is not deployed. Syntax checks passed for the storefront and both admin scripts. CI, browser, staging database, and end-to-end testing remain unverified.
