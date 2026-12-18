@@ -280,3 +280,13 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The storefront navigation links may wrap onto multiple lines on phones; category chips and wide data tables intentionally scroll within their own sections where appropriate.
 - Changes remain on the feature branch only. No deployment, merge, database migration, data deletion, or WordPress/WooCommerce change was made.
 - A real browser/device screenshot pass could not be completed in this environment; GitHub Actions did not return a workflow run for the latest head commit. These changes are source-reviewed, not visually/browser-verified.
+
+
+## Customer commerce implementation pass (2026-12-19)
+- Added a customer commerce router and mounted it in the API.
+- Added fail-closed SMS OTP request/verification, one-time challenge expiry/attempt limits, HMAC-protected code hashes, and separate customer JWT audience/session validation. SMS sending requires private `CUSTOMER_OTP_PEPPER`, `SMS_PROVIDER_URL`, and `SMS_PROVIDER_TOKEN`; no fixed test code or bypass exists.
+- Added customer profile and saved-address endpoints; customer order history; customer support ticket creation/list/conversation reads; verified-delivery review submission pending moderation; return requests for delivered orders; and wholesale/partner membership applications.
+- Added transactional checkout with server-side price calculation, row locks, product/variant stock checks, variant snapshots, an idempotency key, and stock reservation records. Only card transfer and cash on delivery are enabled; online gateway payment remains disabled.
+- Added an additive final migration `20261219_z_customer_identity.sql` for OTP challenges, idempotency records, stock reservations, cancellation stock release, and one-review-per-purchased-item enforcement. It depends on the earlier catalog expansion and product-variant migrations and must be applied last.
+- Important: the migration has not been run, no SMS provider credentials are configured, no staging database exists in this verified workflow, and no production deployment or real order/payment has occurred.
+- Remaining before customer launch: connect the storefront checkout/account/support/review/return/wholesale UI; confirm the chosen SMS provider's exact request contract; add online gateway adapter and secure receipt upload; add customer notifications and shipping-cost quotation/confirmation; run migration and full concurrency/security tests in staging.
