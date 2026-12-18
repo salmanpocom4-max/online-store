@@ -18,7 +18,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
   router.get('/api/admin/suppliers',requireAdmin,canManage,async(req,res)=>{
     const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,100):'';
     try {
-      const result=await pool.query('SELECT id,name,phone,email,contact_name,address,notes,is_active,created_at FROM suppliers WHERE ($1::text IS NULL OR name ILIKE $1 OR COALESCE(phone,\\'\\') ILIKE $1) ORDER BY name',[q?'%'+q+'%':null]);
+      const result=await pool.query('SELECT id,name,phone,email,contact_name,address,notes,is_active,created_at FROM suppliers WHERE ($1::text IS NULL OR name ILIKE $1 OR COALESCE(phone,\'\') ILIKE $1) ORDER BY name',[q?'%'+q+'%':null]);
       res.json({items:result.rows});
     } catch(_error){res.status(500).json({error:'دریافت تأمین‌کنندگان ناموفق بود.'});}
   });
@@ -60,7 +60,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
   router.get('/api/admin/purchase-orders',requireAdmin,canManage,async(_req,res)=>{
     try{
       const result=await pool.query(
-        'SELECT po.id,po.purchase_number,po.status,po.subtotal_toman,po.notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\\'id\\',poi.id,\\'product_id\\',poi.product_id,\\'product_name\\',p.name,\\'quantity_ordered\\',poi.quantity_ordered,\\'quantity_received\\',poi.quantity_received,\\'unit_cost_toman\\',poi.unit_cost_toman)) FILTER (WHERE poi.id IS NOT NULL),\\'[]\\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100'
+        'SELECT po.id,po.purchase_number,po.status,po.subtotal_toman,po.notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\'id\',poi.id,\'product_id\',poi.product_id,\'product_name\',p.name,\'quantity_ordered\',poi.quantity_ordered,\'quantity_received\',poi.quantity_received,\'unit_cost_toman\',poi.unit_cost_toman)) FILTER (WHERE poi.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100'
       );
       res.json({items:result.rows});
     }catch(_error){res.status(500).json({error:'دریافت سفارش‌های خرید ناموفق بود.'});}
@@ -83,7 +83,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       if(!supplier.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'تأمین‌کننده فعال پیدا نشد.'});}
       for(const item of b.items){const p=await client.query('SELECT id FROM products WHERE id=$1 FOR SHARE',[item.product_id]);if(!p.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از محصولات سفارش خرید پیدا نشد.'});}}
       const purchaseNumber='PUR-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();
-      const po=await client.query('INSERT INTO purchase_orders (purchase_number,supplier_id,status,subtotal_toman,notes,created_by) VALUES ($1,$2,\\'ordered\\',$3,$4,$5) RETURNING id,purchase_number,status,subtotal_toman',[purchaseNumber,b.supplier_id,subtotal.toString(),b.notes||null,req.admin.sub]);
+      const po=await client.query('INSERT INTO purchase_orders (purchase_number,supplier_id,status,subtotal_toman,notes,created_by) VALUES ($1,$2,\'ordered\',$3,$4,$5) RETURNING id,purchase_number,status,subtotal_toman',[purchaseNumber,b.supplier_id,subtotal.toString(),b.notes||null,req.admin.sub]);
       for(const item of b.items)await client.query('INSERT INTO purchase_order_items (purchase_order_id,product_id,quantity_ordered,unit_cost_toman) VALUES ($1,$2,$3,$4)',[po.rows[0].id,item.product_id,item.quantity_ordered,item.unit_cost_toman]);
       await client.query('COMMIT');await audit(req,'purchase_order.create','purchase_order',po.rows[0].id,po.rows[0]);
       res.status(201).json({item:po.rows[0]});
@@ -112,11 +112,11 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
         if(next>2147483647){await client.query('ROLLBACK');return res.status(409).json({error:'موجودی کالا از سقف مجاز بیشتر می‌شود.'});}
         await client.query('UPDATE products SET stock_quantity=$1,updated_at=NOW() WHERE id=$2',[next,row.product_id]);
         await client.query('UPDATE purchase_order_items SET quantity_received=quantity_received+$1 WHERE id=$2',[entry.quantity_received,entry.id]);
-        await client.query('INSERT INTO stock_movements (product_id,admin_id,movement_type,quantity_change,note) VALUES ($1,$2,\\'purchase\\',$3,$4)',[row.product_id,req.admin.sub,entry.quantity_received,'دریافت سفارش خرید شماره '+req.params.id]);
+        await client.query('INSERT INTO stock_movements (product_id,admin_id,movement_type,quantity_change,note) VALUES ($1,$2,\'purchase\',$3,$4)',[row.product_id,req.admin.sub,entry.quantity_received,'دریافت سفارش خرید شماره '+req.params.id]);
       }
       const totals=await client.query('SELECT COUNT(*)::integer AS total,COUNT(*) FILTER (WHERE quantity_received=quantity_ordered)::integer AS completed FROM purchase_order_items WHERE purchase_order_id=$1',[req.params.id]);
       const nextStatus=Number(totals.rows[0].completed)===Number(totals.rows[0].total)?'received':'partially_received';
-      await client.query('UPDATE purchase_orders SET status=$1,received_at=CASE WHEN $1=\\'received\\' THEN NOW() ELSE received_at END,updated_at=NOW() WHERE id=$2',[nextStatus,req.params.id]);
+      await client.query('UPDATE purchase_orders SET status=$1,received_at=CASE WHEN $1=\'received\' THEN NOW() ELSE received_at END,updated_at=NOW() WHERE id=$2',[nextStatus,req.params.id]);
       await client.query('COMMIT');await audit(req,'purchase_order.receive','purchase_order',req.params.id,{status:nextStatus,received_lines:items.length});
       res.json({ok:true,status:nextStatus,message:nextStatus==='received'?'همه اقلام سفارش خرید دریافت شد.':'دریافت بخشی از اقلام ثبت شد.'});
     }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت دریافت کالا ناموفق بود.'});}finally{client.release();}
