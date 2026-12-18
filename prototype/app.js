@@ -191,7 +191,7 @@ let customerAfterLogin='';
 let customerModal;
 function customerRequest(path,options={}) {
  const base=customerApiBase();
- if(!/^https?:\\/\\//i.test(base)) throw new Error('نشانی API فروشگاه تنظیم نشده است.');
+ if(!/^https?:\/\//i.test(base)) throw new Error('نشانی API فروشگاه تنظیم نشده است.');
  const headers={Accept:'application/json','Content-Type':'application/json',...(options.headers||{})};
  if(customerToken)headers.Authorization='Bearer '+customerToken;
  return fetch(base+path,{...options,headers}).then(async response=>{
