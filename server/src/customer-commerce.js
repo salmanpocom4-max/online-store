@@ -176,10 +176,10 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
   async function createOrderForCustomer(req,res,customer) {
     const b = req.body || {};
-    const addressId = String(b.address_id || '');
+    let addressId = req.guestCheckout ? '' : String(b.address_id || '');
     const key = typeof req.get('idempotency-key') === 'string' ? req.get('idempotency-key').trim() : '';
     const method = b.payment_method;
-    if (!/^[1-9]\d*$/.test(addressId) || !/^[A-Za-z0-9._:-]{12,100}$/.test(key) ||
+    if ((!req.guestCheckout && !/^[1-9]\d*$/.test(addressId)) || !/^[A-Za-z0-9._:-]{12,100}$/.test(key) ||
         !['card_transfer','cash_on_delivery'].includes(method) ||
         !Array.isArray(b.items) || b.items.length < 1 || b.items.length > 30) {
       return res.status(400).json({ error: 'نشانی، روش پرداخت، کلید یکتای درخواست یا اقلام سفارش معتبر نیست.' });
@@ -211,10 +211,12 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       if (!previous.rowCount) {
         await client.query('INSERT INTO customer_order_requests(customer_id,idempotency_key) VALUES($1,$2)', [customer.id,key]);
       }
-      const address = await client.query('SELECT id FROM customer_addresses WHERE id=$1 AND customer_id=$2', [addressId,customer.id]);
-      if (!address.rowCount) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'نشانی انتخاب‌شده متعلق به این حساب نیست.' });
+      if(req.guestCheckout){
+        const address=await client.query('INSERT INTO customer_addresses(customer_id,title,recipient_name,recipient_phone,province,city,postal_code,address,is_default) VALUES($1,$2,$3,$4,$5,$6,$7,$8,FALSE) RETURNING id',[customer.id,'نشانی سفارش مهمان',b.full_name.trim(),customer.phone,b.province.trim(),b.city.trim(),b.postal_code||null,b.address.trim()]);
+        addressId=String(address.rows[0].id);
+      }else{
+        const address=await client.query('SELECT id FROM customer_addresses WHERE id=$1 AND customer_id=$2',[addressId,customer.id]);
+        if(!address.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'نشانی انتخاب‌شده متعلق به این حساب نیست.'});}
       }
       const lines = [];
       let subtotal = 0;
@@ -316,7 +318,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       guestSeen.add(String(item.product_id)+':'+String(item.variant_id||''));
     }
     let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});}
-    let customer,addressId;
+    let customer;
     try{
       await client.query('BEGIN');
       const savedCustomer=await client.query('INSERT INTO customers(phone,full_name) VALUES($1,$2) ON CONFLICT(phone) DO UPDATE SET full_name=COALESCE(customers.full_name,EXCLUDED.full_name),updated_at=NOW() RETURNING id,phone,full_name',[phone,b.full_name.trim()]);
@@ -328,12 +330,10 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
         await client.query('COMMIT');
         return res.status(200).json({order:existing.rows[0],reused:true,message:'این سفارش قبلاً ثبت شده است.'});
       }
-      const address=await client.query('INSERT INTO customer_addresses(customer_id,title,recipient_name,recipient_phone,province,city,postal_code,address,is_default) VALUES($1,$2,$3,$4,$5,$6,$7,$8,FALSE) RETURNING id',[customer.id,'نشانی سفارش مهمان',b.full_name.trim(),phone,b.province.trim(),b.city.trim(),b.postal_code||null,b.address.trim()]);
-      addressId=address.rows[0].id;
       await client.query('COMMIT');
     }catch(_error){await client.query('ROLLBACK');return res.status(503).json({error:'ثبت اطلاعات خریدار و نشانی ناموفق بود.'});}
     finally{client.release();}
-    req.customer=customer;req.guestCheckout=true;req.body={...b,address_id:String(addressId)};
+    req.customer=customer;req.guestCheckout=true;req.body={...b};
     return createOrderForCustomer(req,res,customer);
   });
 
