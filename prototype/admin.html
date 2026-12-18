@@ -6,6 +6,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}.top{background:#183f2d;color:white;padding:13px max(16px,calc((100% - 1080px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}.top strong{font-size:15px}.top a{color:#eaf3ec;text-decoration:none;font-size:12px}.wrap{max-width:1080px;margin:28px auto;padding:0 16px}.intro{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.intro h1{font-size:23px;margin:0 0 5px}.intro p{font-size:12px;color:var(--muted);margin:0}.demo{background:#fff5df;color:#805b16;border:1px solid #f1dfb8;padding:9px 12px;border-radius:10px;font-size:11px;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px}.stat small{display:block;color:var(--muted);font-size:11px}.stat b{display:block;font-size:22px;margin-top:6px}.layout{display:grid;grid-template-columns: minmax(0,1.3fr) minmax(270px,.7fr);gap:15px}.panel h2{font-size:16px;margin:0 0 14px}.field{display:block;margin:11px 0}.field span{display:block;font-size:11px;color:#59675d;margin-bottom:6px}.field input,.field select{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 11px;background:#fff;outline-color:#a8c9ae;font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.primary,.secondary,.danger{border:0;border-radius:9px;padding:10px 15px;font-size:12px}.primary{background:var(--green);color:white}.secondary{background:#edf4ee;color:var(--green)}.danger{background:#fff0ef;color:#a33d38}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:450px}th,td{text-align:right;padding:11px 8px;border-bottom:1px solid var(--line);font-size:11px}th{color:var(--muted);font-weight:600}td b{font-size:11px}.status{display:inline-block;background:#edf5ee;color:#286344;border-radius:20px;padding:4px 8px;font-size:10px}.empty{text-align:center;color:var(--muted);padding:25px;font-size:12px}.hint{font-size:10px;color:var(--muted);line-height:1.9;margin-top:12px}.notice{font-size:11px;color:var(--green);min-height:20px;margin-top:9px}@media(max-width:720px){.wrap{margin:18px auto}.intro{align-items:flex-start;flex-direction:column}.stats{gap:7px}.stat{padding:12px}.stat b{font-size:18px}.stat small{font-size:9px}.layout{grid-template-columns:1fr}.intro h1{font-size:20px}}
+
+.customer-placeholder{color:#777}
 </style></head>
 <body>
 <header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
@@ -40,6 +42,24 @@
 <div class="notice" id="orderNotice" role="status"></div>
 <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>شماره</th><th>مشتری</th><th>تماس</th><th>مبلغ</th><th>وضعیت</th><th>تغییر وضعیت</th></tr></thead><tbody id="orderRows"></tbody></table><div class="empty" id="orderEmpty">هنوز سفارشی ثبت نشده است.</div></div>
 </section>
+
+<section class="panel" style="margin-top:16px">
+<h2>مدیریت مشتریان و نشانی‌های ارسال</h2>
+<p class="hint">در این قسمت می‌توانی اطلاعات تماس و نشانی مشتریان آزمایشی را ثبت کنی. اطلاعات فقط در همین مرورگر ذخیره می‌شوند.</p>
+<div class="two">
+<label class="field"><span>نام و نام خانوادگی</span><input id="customerName" maxlength="80" placeholder="نام مشتری"></label>
+<label class="field"><span>شماره موبایل</span><input id="customerPhone" inputmode="tel" maxlength="11" placeholder="09xxxxxxxxx"></label>
+<label class="field"><span>استان</span><input id="customerProvince" maxlength="50" placeholder="مثلاً خراسان رضوی"></label>
+<label class="field"><span>شهر</span><input id="customerCity" maxlength="50" placeholder="مثلاً تایباد"></label>
+<label class="field"><span>کد پستی</span><input id="customerPostal" inputmode="numeric" maxlength="10" placeholder="۱۰ رقم کد پستی"></label>
+<label class="field"><span>نشانی کامل</span><input id="customerAddress" maxlength="300" placeholder="خیابان، کوچه، پلاک و واحد"></label>
+</div>
+<div class="actions"><button class="primary" type="button" id="saveCustomerButton">ثبت مشتری و نشانی</button></div>
+<div class="notice" id="customerNotice" role="status"></div>
+<label class="field"><span>جست‌وجوی مشتری</span><input id="customerSearch" type="search" placeholder="نام یا شماره موبایل"></label>
+<div class="table-wrap"><table><thead><tr><th>نام مشتری</th><th>شماره موبایل</th><th>شهر و استان</th><th>کد پستی</th><th>نشانی</th><th>عملیات</th></tr></thead><tbody id="customerRows"></tbody></table><div class="empty" id="customerEmpty">هنوز مشتری‌ای ثبت نشده است.</div></div>
+</section>
+
 </main>
 <script>
 const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1', ORDER_KEY='store_demo_orders_v1';
@@ -150,4 +170,33 @@ $('orderRows').addEventListener('change',e=>{
 });
 
 renderOrders();
+
+const CUSTOMER_KEY='store_demo_customers_v1';
+let customers=JSON.parse(localStorage.getItem(CUSTOMER_KEY)||'[]');
+function renderCustomers(){
+ const term=$('customerSearch').value.trim().toLocaleLowerCase('fa');
+ const visible=customers.filter(c=>(c.name+' '+c.phone+' '+c.city+' '+c.province).toLocaleLowerCase('fa').includes(term));
+ $('customerRows').innerHTML=visible.map(c=>'<tr><td><b>'+escapeHtml(c.name)+'</b></td><td>'+escapeHtml(c.phone)+'</td><td>'+escapeHtml(c.city)+'، '+escapeHtml(c.province)+'</td><td>'+escapeHtml(c.postal||'—')+'</td><td>'+escapeHtml(c.address)+'</td><td><button class="danger" data-customer-delete="'+c.id+'">حذف</button></td></tr>').join('');
+ $('customerEmpty').hidden=visible.length>0;
+ $('customerEmpty').textContent=customers.length?'مشتری‌ای با این جست‌وجو پیدا نشد.':'هنوز مشتری‌ای ثبت نشده است.';
+}
+$('saveCustomerButton').addEventListener('click',()=>{
+ const name=$('customerName').value.trim(),phone=$('customerPhone').value.trim(),province=$('customerProvince').value.trim(),city=$('customerCity').value.trim(),postal=$('customerPostal').value.trim(),address=$('customerAddress').value.trim();
+ if(!name||!/^09[0-9]{9}$/.test(phone)||!province||!city||!address){$('customerNotice').textContent='نام، شماره موبایل معتبر، استان، شهر و نشانی کامل را وارد کن.';return}
+ const existing=customers.find(c=>c.phone===phone);
+ if(existing){$('customerNotice').textContent='این شماره موبایل قبلاً ثبت شده است. برای جلوگیری از ثبت تکراری، مشتری جدید ساخته نشد.';return}
+ customers.unshift({id:Date.now(),name,phone,province,city,postal,address});
+ localStorage.setItem(CUSTOMER_KEY,JSON.stringify(customers));renderCustomers();
+ ['customerName','customerPhone','customerProvince','customerCity','customerPostal','customerAddress'].forEach(id=>$(id).value='');
+ $('customerNotice').textContent='مشتری و نشانی آزمایشی ثبت شد.';
+});
+$('customerSearch').addEventListener('input',renderCustomers);
+$('customerRows').addEventListener('click',e=>{
+ const id=Number(e.target.dataset.customerDelete);if(!id)return;
+ if(!confirm('این مشتری از فهرست آزمایشی همین مرورگر حذف شود؟'))return;
+ customers=customers.filter(c=>c.id!==id);localStorage.setItem(CUSTOMER_KEY,JSON.stringify(customers));renderCustomers();
+ $('customerNotice').textContent='مشتری از فهرست آزمایشی حذف شد.';
+});
+renderCustomers();
+
 </script></body></html>
