@@ -46,7 +46,8 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `PATCH /api/admin/products/:id` — edit product and record stock adjustments.
 - `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
 - `GET /api/admin/orders` — authenticated order list; supports `status`, `q`, `limit`, and `offset`.
-- `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review.
+- `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review. Non-cancelled fulfillment transitions require customer acceptance of the shipping quote.
+- `PATCH /api/admin/orders/:id/shipping-quote` — set the shipping fee in toman and send the quote to the customer for acceptance.
 - `GET /api/admin/payments` — authenticated payment list; supports status and customer/order search.
 - `PATCH /api/admin/payments/:id/review` — manually verify or reject pending card-transfer payments; verification requires the amount to match the order total.
 - `GET /api/admin/customers` — authenticated customer list with search, order totals, and saved addresses.
@@ -114,7 +115,9 @@ Customer identity and checkout are implemented in `src/customer-commerce.js` and
 - `POST /api/customer/otp/verify` — verifies the one-time code and returns a 30-day customer JWT.
 - `GET /api/customer/me` and `GET/POST /api/customer/addresses` — customer profile and saved delivery addresses.
 - `POST /api/customer/orders` — creates an order from server-side prices, locks stock rows, reserves product/variant stock transactionally, snapshots purchased lines, and requires an `Idempotency-Key` header. Only card transfer and cash on delivery are accepted; online gateway payment is deliberately not enabled.
-- `GET /api/customer/orders` — customer order history.
+- `GET /api/customer/orders` — customer order history, shipping quote status and final totals.
+- `POST /api/customer/orders/:id/shipping-quote` — accept or reject the store's shipping fee.
+- `POST /api/customer/orders/:id/cancel` — cancel an unpaid order in an eligible early state; reserved stock is released by the database trigger.
 - `POST /api/customer/support/tickets`, `GET /api/customer/support/tickets`, `GET /api/customer/support/tickets/:id/messages`, and `POST /api/customer/support/tickets/:id/reply` — customer support requests and authenticated conversation replies.
 - `POST /api/customer/reviews` — review submission only for a product line in a delivered order; reviews are pending moderation.
 - `POST /api/customer/returns` — request return of quantities from a delivered order; approval, inspection, refund and restocking remain separate admin operations.
@@ -129,3 +132,6 @@ Configure the following only in the private server environment:
 If SMS settings are absent, OTP requests fail closed with HTTP 503; no test code or SMS bypass is exposed. The final additive migration `20261219_z_customer_identity.sql` creates OTP challenges, order idempotency records, stock reservations, a cancellation-release trigger, and a uniqueness guard for verified-purchase reviews. When an order is cancelled, reserved stock is restored transactionally by the database trigger; when fulfillment begins, the reservation is marked consumed.
 
 This is source implementation only. The migration has not been applied, no SMS provider credentials are configured, and no live order/payment has been accepted. The storefront now has an OTP account dialog, saved-address form, and live-catalog checkout UI wired to these endpoints. Customer return/review/support/wholesale screens are connected to the customer API. The complete customer flow still needs browser and staging tests.
+
+
+The additive migration `20261220_shipping_quotes.sql` adds a shipping-quote state and optional note to orders. New customer orders wait for the store to set a shipping fee; the customer must accept the quote before the admin can move the order into payment/fulfillment. Existing orders retain their current totals and are marked accepted for backward compatibility. The migration is not applied until explicitly approved for staging.
