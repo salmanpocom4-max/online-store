@@ -390,6 +390,119 @@ app.patch('/api/admin/customers/:id', requireAdmin, allowRoles('owner', 'manager
   }
 });
 
+
+app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  const lowStockOnly = req.query.low_stock === 'true';
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.sku, p.name, p.stock_quantity, p.is_active,
+              c.name AS category_name,
+              COALESCE(last_move.created_at, p.created_at) AS last_stock_activity
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       LEFT JOIN LATERAL (
+         SELECT sm.created_at FROM stock_movements sm
+         WHERE sm.product_id = p.id ORDER BY sm.created_at DESC LIMIT 1
+       ) last_move ON TRUE
+       WHERE ($1 = '' OR p.name ILIKE '%' || $1 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $1 || '%')
+         AND (NOT $2 OR p.stock_quantity <= 5)
+       ORDER BY p.stock_quantity ASC, p.name ASC
+       LIMIT $3 OFFSET $4`,
+      [search, lowStockOnly, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت موجودی انبار ناموفق بود.' });
+  }
+});
+
+app.get('/api/admin/inventory/:productId/history', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه کالا معتبر نیست.' });
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  try {
+    const product = await pool.query(
+      'SELECT id, sku, name, stock_quantity FROM products WHERE id=$1',
+      [req.params.productId]
+    );
+    if (!product.rowCount) return res.status(404).json({ error: 'کالا پیدا نشد.' });
+    const movements = await pool.query(
+      `SELECT sm.id, sm.movement_type, sm.quantity_change, sm.note, sm.created_at,
+              a.full_name AS admin_name
+       FROM stock_movements sm
+       LEFT JOIN admins a ON a.id = sm.admin_id
+       WHERE sm.product_id=$1
+       ORDER BY sm.created_at DESC LIMIT $2`,
+      [req.params.productId, limit]
+    );
+    res.json({ product: product.rows[0], movements: movements.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت سابقه موجودی ناموفق بود.' });
+  }
+});
+
+app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
+  if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه کالا معتبر نیست.' });
+  const change = req.body && req.body.quantity_change;
+  const type = req.body && req.body.movement_type;
+  const note = req.body && req.body.note;
+  const allowedTypes = ['purchase', 'return', 'adjustment'];
+  if (!Number.isSafeInteger(change) || change === 0 || Math.abs(change) > 1000000) {
+    return res.status(400).json({ error: 'تعداد تغییر موجودی باید عدد صحیح و غیرصفر باشد.' });
+  }
+  if (!allowedTypes.includes(type)) return res.status(400).json({ error: 'نوع گردش انبار معتبر نیست.' });
+  if (note !== undefined && (typeof note !== 'string' || note.length > 500)) {
+    return res.status(400).json({ error: 'توضیحات نباید بیشتر از ۵۰۰ نویسه باشد.' });
+  }
+  if ((type === 'purchase' || type === 'return') && change < 0) {
+    return res.status(400).json({ error: 'ورود کالا باید با تعداد مثبت ثبت شود.' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const product = await client.query(
+      'SELECT id, stock_quantity FROM products WHERE id=$1 FOR UPDATE',
+      [req.params.productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'کالا پیدا نشد.' });
+    }
+    const nextStock = product.rows[0].stock_quantity + change;
+    if (nextStock < 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'موجودی انبار نمی‌تواند منفی شود.' });
+    }
+    if (nextStock > 2147483647) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'موجودی از حد مجاز بیشتر می‌شود.' });
+    }
+    await client.query(
+      'UPDATE products SET stock_quantity=$1, updated_at=NOW() WHERE id=$2',
+      [nextStock, req.params.productId]
+    );
+    const movement = await client.query(
+      `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, movement_type, quantity_change, note, created_at`,
+      [req.params.productId, req.admin.sub, type, change, note ? note.trim() : null]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({
+      item: movement.rows[0],
+      stock_quantity: nextStock,
+      message: 'تغییر موجودی و سابقه آن با موفقیت ثبت شد.'
+    });
+  } catch (_error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'ثبت گردش انبار ناموفق بود.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
 const port = Number(process.env.PORT) || 3000;
