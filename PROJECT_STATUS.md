@@ -190,3 +190,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Improved the API category-deactivation route so deactivating a parent also deactivates its active descendants. This is soft deactivation only: product rows, category rows, and historical references are not physically deleted.
 - Re-fetched the changed sources and parsed the model-2 inline script and API JavaScript successfully. GitHub Actions validation run #95 was created and was still in progress at the last check; final CI result is not yet confirmed.
 - The preview admin category manager still stores demo data in browser localStorage and is not connected to the PostgreSQL API. No migration, live database, or deployment was performed.
+
+
+## Product variants foundation (2026-12-19)
+- Added additive migration `database/migrations/20261219_product_variants.sql`: variant rows with independent price, stock, SKU, image and option combination; a separate variant stock movement ledger; nullable order-item variant reference and immutable option/SKU snapshots. No existing records are deleted or rewritten.
+- Added `server/src/variants.js` and mounted its router. Admin APIs list/create/edit/soft-deactivate variants; public API lists active variants for an active product. Exact option combinations are unique per product, stock is validated, and initial/adjustment stock changes are recorded transactionally.
+- Existing simple products remain compatible and continue using product-level price/stock. The public variant endpoint includes zero-stock variants so a future customer interface can show them as unavailable; checkout must reject them.
+- Updated API documentation and CI syntax checks to include the new router.
+- Not yet done: migration execution, PostgreSQL runtime tests, admin variant editor, customer option selector/cart integration, and transactional checkout validation/stock reservation. No UI was changed, no live database migration was run, and nothing was deployed.
