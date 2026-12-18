@@ -927,6 +927,22 @@ app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL })
 app.use(createGrowthAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createSearchRouter({ pool }));
+const customerOtpRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'تعداد درخواست کد ورود از این اتصال بیش از حد مجاز است.' }
+});
+const customerOtpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'تعداد تلاش برای تأیید کد بیش از حد مجاز است.' }
+});
+app.use('/api/customer/otp/request', customerOtpRequestLimiter);
+app.use('/api/customer/otp/verify', customerOtpVerifyLimiter);
 app.use(createCustomerCommerceRouter({ pool }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
