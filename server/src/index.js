@@ -32,11 +32,30 @@ function requireAdmin(req, res, next) {
   const header = req.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return res.status(401).json({ error: 'ابتدا وارد حساب مدیر شوید.' });
+  let payload;
   try {
-    req.admin = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: 'online-store-api', audience: 'online-store-admin' });
-    return next();
+    payload = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: 'online-store-api', audience: 'online-store-admin' });
   } catch (_error) {
     return res.status(401).json({ error: 'نشست ورود معتبر نیست؛ دوباره وارد شوید.' });
+  }
+
+  if (!payload || !validPositiveId(payload.sub)) {
+    return res.status(401).json({ error: 'نشست ورود معتبر نیست؛ دوباره وارد شوید.' });
+  }
+
+  try {
+    // Re-check the account on every request so disabled admins and changed roles
+    // lose access immediately, even if an older JWT has not expired yet.
+    const result = await pool.query(
+      'SELECT id, full_name, role FROM admins WHERE id=$1 AND is_active=TRUE LIMIT 1',
+      [payload.sub]
+    );
+    const admin = result.rows[0];
+    if (!admin) return res.status(401).json({ error: 'حساب مدیر غیرفعال شده است؛ دوباره وارد شوید.' });
+    req.admin = { sub: String(admin.id), name: admin.full_name, role: admin.role };
+    return next();
+  } catch (_error) {
+    return res.status(503).json({ error: 'بررسی دسترسی مدیر موقتاً در دسترس نیست.' });
   }
 }
 
