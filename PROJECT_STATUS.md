@@ -362,3 +362,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added a «دیدگاه‌ها» section to the main connected admin panel, using the existing review list and moderation APIs. Managers can approve or reject pending reviews from the same panel.
 - Customer review submission already exists in the customer API and is restricted to items in delivered orders; new reviews remain pending until moderation.
 - No review records were moved, deleted, or rewritten. The separate `product_detail_reviews` table from the earlier additive migration is not used by the public review display.
+
+## Product form and optional detail display rules (2026-12-19)
+- Recorded the user's explicit requirement that optional product information must not create an empty row/section on the public product page. For example, when manufacturer country is not entered, the country-of-origin row must be omitted entirely rather than shown with a blank value or placeholder.
+- Recorded that motorcycle-compatible model selection must be removed from the new product registration/editing form and must not be a required field or part of the new product-entry rules.
+- These are confirmed product requirements. They must be implemented and verified in the storefront rendering and main admin form before being described as complete. Do not delete the existing compatibility database table or migration as part of this UI/rule change; any database removal would require separate review and explicit approval.
+- No production deployment or database migration was performed by this documentation update.
