@@ -78,3 +78,10 @@ The user asked to include the following in the target scope:
 - SEO: canonical URLs, metadata, structured data, sitemap, robots, category/product landing pages, and performance/accessibility basics.
 - Automated SMS/email: event-based templates, queue/retry, delivery logs, preferences/consent, and opt-out where required. No provider is selected and no messages are sent yet.
 These are roadmap requirements, not completed features. No visual changes, provider connections, production deployment, or live messaging were performed.
+
+
+## Implementation progress (2026-12-19)
+- Implemented first rule-based related-product API and public approved-review/rating read API.
+- Implemented dynamic sitemap and robots endpoints; `PUBLIC_SITE_URL` is required for canonical sitemap URLs.
+- Added schema foundation for wholesale groups/pricing, notification preferences/templates/queue, and exchange-rate snapshots.
+- Customer review submission, wholesale approval/price resolution, support conversations, actual SMS/email delivery, Rubika, live FX feeds, and frontend SEO metadata remain unimplemented and are not represented as complete.
