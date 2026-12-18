@@ -4,7 +4,7 @@ const money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0)+' تومان'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const apiBase=localStorage.getItem('store_api_base_url')||'';
 function setText(id,value){document.getElementById(id).textContent=value??'—'}
-function setOptional(id,value){const el=document.getElementById(id);el.textContent=value||'';if(el.parentElement?.tagName==='DD')el.parentElement.parentElement.hidden=!value;else el.hidden=!value}
+function setOptional(id,value){const el=document.getElementById(id);el.textContent=value||'';if(el.tagName==='DD')el.parentElement.hidden=!value;else el.hidden=!value}
 function renderRelated(id,items){const el=document.getElementById(id);el.innerHTML=items.length?items.map(p=>'<a href="product.html?id='+encodeURIComponent(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<b>'+esc(p.name)+'</b><small>'+money(p.price_toman)+'</small></a>').join(''):'<p>هنوز محصولی ثبت نشده است.</p>'}
 function render(data){
  const p=data.item||{};document.title=esc(p.name)+' | فروشگاه اختصاصی';setText('crumbName',p.name);setOptional('categoryName',p.category_name);setText('productName',p.name);
