@@ -75,3 +75,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Re-fetched the API source and confirmed the check is present.
 - GitHub Actions validation run #11 was created for the change and was observed queued; its final result has not yet been confirmed.
 - No UI, database schema, deployment, or customer data was changed.
+
+## Admin preview script syntax fix (2026-12-18)
+- GitHub Actions run #11 confirmed backend JavaScript checks and storefront JavaScript checks passed, but the inline script check in prototype/admin-live.html failed.
+- The log identified an incorrectly escaped HTTPS URL regular expression in the receipt-link rendering code, causing a JavaScript parser error before the panel script could run.
+- Corrected the regular expression and re-fetched the file; the source now contains the intended HTTPS-only pattern.
+- A new validation run for this correction has not yet appeared in the Actions run lookup, so the fix is committed and source-confirmed but its rerun remains unverified.
+- No visual design, database schema, deployment, or customer data was changed.
