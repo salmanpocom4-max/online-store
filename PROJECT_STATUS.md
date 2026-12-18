@@ -331,3 +331,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - New order confirmation SMS is queued only when an active `order.created` template exists and transactional SMS preference is enabled.
 - Added CI syntax validation and documented provider environment variables.
 - No worker is running on a server and no SMS/email delivery credentials are configured. Provider-specific request formats still need to be adapted and tested against the chosen vendors.
+
+
+## Latest syntax validation (2026-12-19)
+- GitHub Actions validation run #247 on commit `cc709b469dbd35a9ce0134c2e0d2a607ef56684b` completed successfully.
+- Passed: backend JavaScript syntax (including customer commerce, shipping quote and notification worker), storefront JavaScript, service-worker syntax, PWA manifest JSON parsing, and inline scripts in both admin pages.
+- This remains syntax validation only; it is not PostgreSQL integration, payment/SMS provider, concurrency, browser, staging, or production verification.
