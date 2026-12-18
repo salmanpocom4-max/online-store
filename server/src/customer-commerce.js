@@ -8,11 +8,11 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
   function normalizePhone(value) {
     if (typeof value !== 'string') return '';
-    let phone = value.replace(/[\\s()-]/g, '');
+    let phone = value.replace(/[\s()-]/g, '');
     if (phone.startsWith('0098')) phone = '+98' + phone.slice(4);
     if (phone.startsWith('98') && !phone.startsWith('+')) phone = '+' + phone;
     if (phone.startsWith('09')) phone = '+98' + phone.slice(1);
-    return /^\\+989\\d{9}$/.test(phone) ? phone : '';
+    return /^\+989\d{9}$/.test(phone) ? phone : '';
   }
 
   function hashCode(phone, code) {
@@ -31,7 +31,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     } catch (_error) {
       return res.status(401).json({ error: 'نشست مشتری معتبر نیست؛ دوباره وارد شوید.' });
     }
-    if (!payload || !/^[1-9]\\d*$/.test(String(payload.sub))) return res.status(401).json({ error: 'نشست مشتری معتبر نیست.' });
+    if (!payload || !/^[1-9]\d*$/.test(String(payload.sub))) return res.status(401).json({ error: 'نشست مشتری معتبر نیست.' });
     try {
       const result = await pool.query('SELECT id,phone,full_name FROM customers WHERE id=$1', [payload.sub]);
       if (!result.rowCount) return res.status(401).json({ error: 'حساب مشتری پیدا نشد.' });
@@ -84,7 +84,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
   router.post('/api/customer/otp/verify', async (req, res) => {
     const phone = normalizePhone(req.body && req.body.phone);
     const code = typeof req.body.code === 'string' ? req.body.code.trim() : '';
-    if (!phone || !/^\\d{6}$/.test(code)) return res.status(400).json({ error: 'شماره موبایل یا کد شش‌رقمی معتبر نیست.' });
+    if (!phone || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'شماره موبایل یا کد شش‌رقمی معتبر نیست.' });
     if (otpPepper.length < 32 || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
       return res.status(503).json({ error: 'تنظیمات امنیتی ورود کامل نشده است.' });
     }
@@ -179,16 +179,16 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     const addressId = String(b.address_id || '');
     const key = typeof req.get('idempotency-key') === 'string' ? req.get('idempotency-key').trim() : '';
     const method = b.payment_method;
-    if (!/^[1-9]\\d*$/.test(addressId) || !/^[A-Za-z0-9._:-]{12,100}$/.test(key) ||
+    if (!/^[1-9]\d*$/.test(addressId) || !/^[A-Za-z0-9._:-]{12,100}$/.test(key) ||
         !['card_transfer','cash_on_delivery'].includes(method) ||
         !Array.isArray(b.items) || b.items.length < 1 || b.items.length > 30) {
       return res.status(400).json({ error: 'نشانی، روش پرداخت، کلید یکتای درخواست یا اقلام سفارش معتبر نیست.' });
     }
     const seen = new Set();
     for (const item of b.items) {
-      if (!item || !/^[1-9]\\d*$/.test(String(item.product_id)) ||
+      if (!item || !/^[1-9]\d*$/.test(String(item.product_id)) ||
           !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 50 ||
-          (item.variant_id !== undefined && item.variant_id !== null && !/^[1-9]\\d*$/.test(String(item.variant_id))) ||
+          (item.variant_id !== undefined && item.variant_id !== null && !/^[1-9]\d*$/.test(String(item.variant_id))) ||
           seen.has(String(item.product_id) + ':' + String(item.variant_id || ''))) {
         return res.status(400).json({ error: 'یکی از اقلام سفارش نامعتبر یا تکراری است.' });
       }
@@ -339,7 +339,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
 
   router.post('/api/customer/orders/:id/shipping-quote', requireCustomer, async (req, res) => {
-    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+    if (!/^[1-9]\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
     const decision = req.body && req.body.decision;
     if (!['accepted','rejected'].includes(decision)) return res.status(400).json({ error: 'پاسخ هزینه ارسال معتبر نیست.' });
     let client;
@@ -369,7 +369,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
   });
 
   router.post('/api/customer/orders/:id/cancel', requireCustomer, async (req, res) => {
-    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+    if (!/^[1-9]\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده موقتاً در دسترس نیست.' }); }
@@ -404,7 +404,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
   });
 
   router.get('/api/customer/support/tickets/:id/messages', requireCustomer, async (req, res) => {
-    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه درخواست معتبر نیست.' });
+    if (!/^[1-9]\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه درخواست معتبر نیست.' });
     try {
       const ticket = await pool.query('SELECT id FROM support_tickets WHERE id=$1 AND customer_id=$2', [req.params.id,req.customer.id]);
       if (!ticket.rowCount) return res.status(404).json({ error: 'درخواست پشتیبانی پیدا نشد.' });
@@ -423,7 +423,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     const rating = b.rating;
     const body = typeof b.body === 'string' ? b.body.trim() : '';
     const title = typeof b.title === 'string' ? b.title.trim() : null;
-    if (!/^[1-9]\\d*$/.test(String(b.order_item_id || '')) || !Number.isInteger(rating) ||
+    if (!/^[1-9]\d*$/.test(String(b.order_item_id || '')) || !Number.isInteger(rating) ||
         rating < 1 || rating > 5 || !body || body.length > 5000 || (title && title.length > 180)) {
       return res.status(400).json({ error: 'امتیاز، متن نظر یا شناسه کالای خریداری‌شده معتبر نیست.' });
     }
@@ -453,13 +453,13 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
   router.post('/api/customer/returns', requireCustomer, async (req, res) => {
     const b = req.body || {};
     const reason = typeof b.reason === 'string' ? b.reason.trim() : '';
-    if (!/^[1-9]\\d*$/.test(String(b.order_id || '')) || !reason || reason.length > 2000 ||
+    if (!/^[1-9]\d*$/.test(String(b.order_id || '')) || !reason || reason.length > 2000 ||
         !Array.isArray(b.items) || b.items.length < 1 || b.items.length > 30) {
       return res.status(400).json({ error: 'اطلاعات درخواست مرجوعی معتبر نیست.' });
     }
     const seen = new Set();
     for (const item of b.items) {
-      if (!item || !/^[1-9]\\d*$/.test(String(item.order_item_id || '')) ||
+      if (!item || !/^[1-9]\d*$/.test(String(item.order_item_id || '')) ||
           !Number.isInteger(item.quantity) || item.quantity < 1 || seen.has(String(item.order_item_id))) {
         return res.status(400).json({ error: 'اقلام درخواست مرجوعی نامعتبر یا تکراری هستند.' });
       }
@@ -508,7 +508,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
   router.post('/api/customer/wholesale-memberships', requireCustomer, async (req, res) => {
     const b = req.body || {};
-    if (!/^[1-9]\\d*$/.test(String(b.group_id || '')) ||
+    if (!/^[1-9]\d*$/.test(String(b.group_id || '')) ||
         (b.business_name !== undefined && (typeof b.business_name !== 'string' || b.business_name.trim().length > 180)) ||
         (b.business_registration !== undefined && (typeof b.business_registration !== 'string' || b.business_registration.trim().length > 100))) {
       return res.status(400).json({ error: 'اطلاعات درخواست همکاری معتبر نیست.' });
@@ -533,7 +533,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
 
   router.post('/api/customer/support/tickets/:id/reply', requireCustomer, async (req, res) => {
-    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه درخواست معتبر نیست.' });
+    if (!/^[1-9]\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه درخواست معتبر نیست.' });
     const message = typeof (req.body && req.body.message) === 'string' ? req.body.message.trim() : '';
     if (!message || message.length > 5000) return res.status(400).json({ error: 'متن پیام باید بین ۱ تا ۵۰۰۰ نویسه باشد.' });
     let client;
