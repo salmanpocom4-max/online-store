@@ -33,7 +33,7 @@ function requireAdmin(req, res, next) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return res.status(401).json({ error: 'ابتدا وارد حساب مدیر شوید.' });
   try {
-    req.admin = jwt.verify(token, secret, { algorithms: ['HS256'] });
+    req.admin = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: 'online-store-api', audience: 'online-store-admin' });
     return next();
   } catch (_error) {
     return res.status(401).json({ error: 'نشست ورود معتبر نیست؛ دوباره وارد شوید.' });
