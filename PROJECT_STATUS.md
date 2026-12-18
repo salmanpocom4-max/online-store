@@ -243,3 +243,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - When saving specifications, the panel reuses existing specification definitions or creates missing filterable definitions, then writes product values through the existing transactional API. Omitted old specifications are preserved by the API; this UI does not delete specification history.
 - Product listing now exposes edit/deactivation actions and the form loads category and brand choices from public catalog endpoints.
 - This remains source code in the feature branch only; it is not deployed. Syntax checks passed for the storefront and both admin scripts. CI, browser, staging database, and end-to-end testing remain unverified.
+
+
+## Excel/CSV product import (2026-12-19)
+- Added an authenticated batch endpoint for importing 1–25 new products per request. Each batch is transactional: if a row has an invalid category/brand reference or a duplicate SKU/slug, the whole current batch rolls back. Earlier successfully imported batches are retained.
+- The connected admin panel now accepts Excel and CSV files, includes a downloadable CSV template, recognizes Persian/English column headers, and sends small batches with progress feedback.
+- Imports create initial inventory movement records. Existing products are never overwritten by this import path.
+- Import requires the connected API and the product schema already deployed. No live import has been run and no database migration was executed.
