@@ -28,6 +28,7 @@ jobs:
           node --check server/src/customer-commerce.js
           node --check server/src/shipping-quotes.js
           node --check server/src/product-detail.js
+          node --check server/src/product-detail-admin.js
           node --check server/src/notification-worker.js
           node --check server/src/pool.js
           node --check server/scripts/create-owner.js
