@@ -38,7 +38,7 @@ function selectedVariant(card){
  return id?getCardVariants(card).find(v=>String(v.id)===String(id))||null:null;
 }
 function effectivePrice(card){const v=selectedVariant(card);return v?Number(v.price):Number(card.dataset.price)||0}
-async async function attachVariantPicker(card){
+async function attachVariantPicker(card){
  if(card.querySelector('.variant-picker'))return;
  let variants=getCardVariants(card);
  const apiBase=localStorage.getItem('store_api_base_url')||'';
