@@ -44,6 +44,22 @@
 <label class="field">ترتیب نمایش<input id="catSort" type="number" min="0" max="100000" value="0"></label>
 </div><div class="actions"><button id="saveCategoryButton">ثبت دسته‌بندی</button><button id="cancelCategoryButton" class="secondary hidden">لغو ویرایش</button></div>
 <p class="muted">غیرفعال‌کردن دسته‌بندی، اطلاعات و محصولات را حذف نمی‌کند.</p></section>
+<section id="productTools" class="panel hidden">
+<h2>ثبت و ویرایش محصول</h2><p class="muted">اطلاعات در پایگاه داده سرور ذخیره می‌شود. تغییر موجودی از مسیر ثبت گردش انبار انجام می‌شود.</p>
+<div class="grid">
+<label class="field">نام محصول<input id="productName" maxlength="240"></label>
+<label class="field">شناسه نشانی (Slug)<input id="productSlug" maxlength="260"></label>
+<label class="field">کد کالا / SKU<input id="productSku" maxlength="80"></label>
+<label class="field">دسته‌بندی<select id="productCategory"></select></label>
+<label class="field">برند<select id="productBrand"></select></label>
+<label class="field">کشور سازنده<input id="productCountry" maxlength="100"></label>
+<label class="field">قیمت (تومان)<input id="productPrice" type="number" min="0" step="1"></label>
+<label class="field">موجودی<input id="productStock" type="number" min="0" step="1"></label>
+<label class="field">تصویر محصول (HTTPS)<input id="productImage" type="url" maxlength="2000"></label>
+<label class="field">توضیحات کوتاه<input id="productDescription" maxlength="1000"></label>
+</div>
+<div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
+</section>
 <section id="variantTools" class="panel hidden">
 <h2>مدیریت تنوع محصول</h2><p class="muted">قیمت، موجودی و کد فنی هر ترکیب جداگانه ذخیره می‌شود. غیرفعال‌سازی، سابقه را حذف نمی‌کند.</p>
 <div class="grid">
@@ -63,7 +79,7 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let token='',kind='products',editingCategoryId=null,editingVariantId=null,variantProducts=[];
+let token='',kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
 const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',variants:'تنوع محصولات'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
 const columns={
@@ -108,7 +124,7 @@ $('logoutButton').addEventListener('click',()=>{token='';$('workspace').classLis
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
 });
@@ -135,7 +151,12 @@ $('refreshButton').addEventListener('click',async()=>{
  try{
   const d=await request(routes[kind]);
   const items=Array.isArray(d.items)?d.items:[];
-  if(kind==='payments'){
+  if(kind==='products'){
+   productItems=items;
+   $('tableHead').innerHTML='<tr>'+columns.products.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.products.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';if(typeof v==='boolean')v=v?'بله':'خیر';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td><button class="secondary" data-product-edit="'+item.id+'">ویرایش</button> '+(item.is_active?'<button class="danger" data-product-disable="'+item.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
+   showStatus('dataStatus',items.length+' محصول دریافت شد.');
+  }else if(kind==='payments'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{let v=item[c[0]];if(c[0]==='receipt_image_url'){const url=typeof v==='string'&&/^https:\/\//i.test(v)?v:'';return '<td>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">مشاهده رسید</a>':'—')+'</td>'}if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.method==='card_transfer'&&item.status==='pending'?'<button data-pay-review="verified" data-pay-id="'+item.id+'">تأیید</button> <button class="danger" data-pay-review="rejected" data-pay-id="'+item.id+'">رد پرداخت</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' پرداخت دریافت شد. فقط پرداخت‌های کارت‌به‌کارتِ در انتظار بررسی قابل اقدام هستند.');
@@ -161,6 +182,33 @@ $('refreshButton').addEventListener('click',async()=>{
  }catch(e){showStatus('dataStatus','دریافت اطلاعات ناموفق بود: '+e.message)}
 });
 
+
+async function loadProductMeta(){
+ const [categoryData,brandData]=await Promise.all([request('/api/categories'),request('/api/brands')]);
+ const categories=categoryData.items||[],brands=brandData.items||[];
+ $('productCategory').innerHTML='<option value="">بدون دسته‌بندی</option>'+categories.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join('');
+ $('productBrand').innerHTML='<option value="">بدون برند</option>'+brands.map(b=>'<option value="'+b.id+'">'+escapeHtml(b.name)+'</option>').join('');
+}
+function resetProductForm(){
+ editingProductId=null;
+ ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription'].forEach(id=>$(id).value='');
+ $('productCategory').value='';$('productBrand').value='';
+ $('saveProductButton').textContent='ثبت محصول';$('cancelProductButton').classList.add('hidden');
+}
+$('productName').addEventListener('input',()=>{if(!$('productSlug').value.trim())$('productSlug').value=$('productName').value.trim().replace(/\s+/g,'-')});
+$('loadProductMetaButton').addEventListener('click',async()=>{try{await loadProductMeta();showStatus('dataStatus','فهرست دسته‌بندی‌ها و برندها به‌روز شد.')}catch(e){showStatus('dataStatus','دریافت اطلاعات پایه ناموفق بود: '+e.message)}});
+$('cancelProductButton').addEventListener('click',resetProductForm);
+$('saveProductButton').addEventListener('click',async()=>{
+ if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ const name=$('productName').value.trim(),slug=$('productSlug').value.trim(),price=Number($('productPrice').value),stock=Number($('productStock').value);
+ if(!name||!slug||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','نام، شناسه نشانی، قیمت و موجودی معتبر را وارد کن.');return}
+ const category=$('productCategory').value,brand=$('productBrand').value,image=$('productImage').value.trim();
+ const body={name,slug,sku:$('productSku').value.trim()||null,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,country_of_origin:$('productCountry').value.trim()||null,price_toman:price,stock_quantity:stock,image_url:image||null,description:$('productDescription').value.trim()||null};
+ try{
+  await request(editingProductId?'/api/admin/products/'+editingProductId:'/api/admin/products',{method:editingProductId?'PATCH':'POST',body:JSON.stringify(body)});
+  showStatus('dataStatus',editingProductId?'محصول ویرایش شد.':'محصول ثبت شد.');resetProductForm();$('refreshButton').click();
+ }catch(e){showStatus('dataStatus','ذخیره محصول ناموفق بود: '+e.message)}
+});
 async function loadVariantProducts(){
  const data=await request('/api/admin/products?limit=100');
  variantProducts=Array.isArray(data.items)?data.items:[];
@@ -211,6 +259,12 @@ $('tableBody').addEventListener('click',async e=>{
   catch(err){showStatus('dataStatus','بررسی پرداخت انجام نشد: '+err.message)}
   return;
  }
+ const productEdit=e.target.closest('[data-product-edit]'),productDisable=e.target.closest('[data-product-disable]');
+ if(productEdit){
+  try{await loadProductMeta();const item=productItems.find(p=>String(p.id)===productEdit.dataset.productEdit);if(!item)return;editingProductId=item.id;$('productName').value=item.name||'';$('productSlug').value=item.slug||'';$('productSku').value=item.sku||'';$('productCategory').value=item.category_id||'';$('productBrand').value=item.brand_id||'';$('productCountry').value=item.country_of_origin||'';$('productPrice').value=item.price_toman;$('productStock').value=item.stock_quantity;$('productImage').value=item.image_url||'';$('productDescription').value=item.description||'';$('saveProductButton').textContent='ذخیره تغییرات';$('cancelProductButton').classList.remove('hidden');$('productTools').scrollIntoView({behavior:'smooth',block:'start'})}
+  catch(err){showStatus('dataStatus','دریافت اطلاعات محصول ناموفق بود: '+err.message)}
+ }
+ if(productDisable){if(!confirm('محصول غیرفعال شود؟ اطلاعات، سفارش‌ها و سوابق آن حذف نمی‌شوند.'))return;try{await request('/api/admin/products/'+productDisable.dataset.productDisable,{method:'DELETE'});showStatus('dataStatus','محصول غیرفعال شد؛ اطلاعات حذف نشد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','غیرفعال‌سازی محصول ناموفق بود: '+err.message)}return}
  const variantEdit=e.target.closest('[data-variant-edit]'),variantDisable=e.target.closest('[data-variant-disable]');
  if(variantEdit){
   try{
