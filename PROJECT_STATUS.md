@@ -323,3 +323,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The service worker intentionally excludes all API requests and private customer/order/payment data. It only caches the storefront shell assets.
 - Added CI checks for service-worker JavaScript syntax and manifest JSON parsing.
 - This provides an installable web app foundation, not a native Android/iOS application. Browser installability and offline behavior still require HTTPS hosting and device/browser tests.
+
+
+## Notification outbox worker (2026-12-19)
+- Added a standalone notification worker and `npm run worker:notifications`.
+- Worker claims queued records with `FOR UPDATE SKIP LOCKED`, sends through configurable HTTPS JSON providers, stores provider IDs, retries with exponential backoff and avoids duplicate concurrent claims.
+- New order confirmation SMS is queued only when an active `order.created` template exists and transactional SMS preference is enabled.
+- Added CI syntax validation and documented provider environment variables.
+- No worker is running on a server and no SMS/email delivery credentials are configured. Provider-specific request formats still need to be adapted and tested against the chosen vendors.
