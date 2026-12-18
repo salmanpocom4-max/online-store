@@ -12,6 +12,7 @@ const createOperationsRouter = require('./operations-extra');
 const createGrowthRouter = require('./growth');
 const createGrowthAdminRouter = require('./growth-admin');
 const createVariantsRouter = require('./variants');
+const createSearchRouter = require('./search');
 
 const app = express();
 app.disable('x-powered-by');
@@ -250,31 +251,96 @@ app.get('/api/products', async (req, res) => {
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
   const categoryRaw = req.query.category;
   const categoryId = categoryRaw === undefined ? null : Number(categoryRaw);
-  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-  if (categoryRaw !== undefined && (
-    typeof categoryRaw !== 'string' ||
-    !/^[1-9]\d*$/.test(categoryRaw) ||
-    !Number.isSafeInteger(categoryId)
-  )) {
+  const brandRaw = req.query.brand_id;
+  const brandId = brandRaw === undefined ? null : Number(brandRaw);
+  const minPrice = req.query.min_price === undefined ? null : Number(req.query.min_price);
+  const maxPrice = req.query.max_price === undefined ? null : Number(req.query.max_price);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100).replace(/[يى]/g,'ی').replace(/ك/g,'ک') : '';
+  const model = typeof req.query.model === 'string' ? req.query.model.trim().slice(0,100) : '';
+  const country = typeof req.query.country === 'string' ? req.query.country.trim().slice(0,100) : '';
+  const inStock = req.query.in_stock === 'true' ? true : req.query.in_stock === 'false' ? false : null;
+  const sort = ['price_asc','price_desc','popular','newest'].includes(req.query.sort) ? req.query.sort : 'newest';
+  if (categoryRaw !== undefined && (typeof categoryRaw !== 'string' || !/^[1-9]\\d*$/.test(categoryRaw) || !Number.isSafeInteger(categoryId)))
     return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
-  }
+  if (brandRaw !== undefined && (typeof brandRaw !== 'string' || !/^[1-9]\\d*$/.test(brandRaw) || !Number.isSafeInteger(brandId)))
+    return res.status(400).json({ error: 'شناسه برند معتبر نیست.' });
+  if ((minPrice !== null && (!Number.isSafeInteger(minPrice) || minPrice < 0)) ||
+      (maxPrice !== null && (!Number.isSafeInteger(maxPrice) || maxPrice < 0)) ||
+      (minPrice !== null && maxPrice !== null && minPrice > maxPrice))
+    return res.status(400).json({ error: 'محدوده قیمت معتبر نیست.' });
+  if (req.query.in_stock !== undefined && !['true','false'].includes(req.query.in_stock))
+    return res.status(400).json({ error: 'فیلتر موجودی معتبر نیست.' });
   try {
     const result = await pool.query(
-      `SELECT p.id, p.sku, p.name, p.slug, p.description, p.price_toman,
-              p.stock_quantity, p.image_url, c.name AS category_name, b.id AS brand_id, b.name AS brand_name
-       FROM products p
-       LEFT JOIN categories c ON c.id = p.category_id
-       LEFT JOIN brands b ON b.id = p.brand_id
-       WHERE p.is_active = TRUE
-         AND ($1::bigint IS NULL OR p.category_id = $1)
-         AND ($2 = '' OR p.name ILIKE '%' || $2 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $2 || '%')
-       ORDER BY p.created_at DESC
-       LIMIT $3 OFFSET $4`,
-      [categoryId, search, limit, offset]
+      `WITH catalog AS (
+         SELECT p.id,p.sku,p.name,p.slug,p.description,p.price_toman,p.stock_quantity,
+                p.image_url,p.country_of_origin,p.created_at,
+                c.id AS category_id,c.name AS category_name,
+                b.id AS brand_id,b.name AS brand_name,
+                COALESCE((SELECT MIN(v.price_toman) FROM product_variants v
+                          WHERE v.product_id=p.id AND v.is_active=TRUE),p.price_toman) AS effective_price_toman,
+                CASE WHEN EXISTS (SELECT 1 FROM product_variants v
+                                  WHERE v.product_id=p.id AND v.is_active=TRUE)
+                     THEN EXISTS (SELECT 1 FROM product_variants v
+                                  WHERE v.product_id=p.id AND v.is_active=TRUE AND v.stock_quantity>0)
+                     ELSE p.stock_quantity>0 END AS has_stock,
+                COALESCE((SELECT SUM(oi.quantity)::bigint FROM order_items oi
+                          JOIN orders o ON o.id=oi.order_id
+                          WHERE oi.product_id=p.id AND o.status IN ('paid','preparing','shipped','delivered')),0) AS popularity,
+                GREATEST(similarity(lower(p.name),lower($1)),
+                         similarity(lower(COALESCE(p.sku,'')),lower($1)),
+                         similarity(lower(COALESCE(b.name,'')),lower($1))) AS search_score
+         FROM products p
+         LEFT JOIN categories c ON c.id=p.category_id
+         LEFT JOIN brands b ON b.id=p.brand_id
+         WHERE p.is_active=TRUE
+       ),
+       filtered AS (
+         SELECT x.* FROM catalog x
+         WHERE ($2::bigint IS NULL OR x.category_id=$2)
+           AND ($3::bigint IS NULL OR x.brand_id=$3)
+           AND ($4::bigint IS NULL OR x.effective_price_toman >= $4)
+           AND ($5::bigint IS NULL OR x.effective_price_toman <= $5)
+           AND ($6::boolean IS NULL OR x.has_stock=$6)
+           AND ($7='' OR COALESCE(x.country_of_origin,'') ILIKE '%'||$7||'%')
+           AND ($8='' OR x.name ILIKE '%'||$8||'%' OR COALESCE(x.sku,'') ILIKE '%'||$8||'%'
+             OR COALESCE(x.brand_name,'') ILIKE '%'||$8||'%'
+             OR COALESCE(x.category_name,'') ILIKE '%'||$8||'%'
+             OR COALESCE(x.country_of_origin,'') ILIKE '%'||$8||'%'
+             OR x.search_score>0.16
+             OR EXISTS (SELECT 1 FROM product_attribute_values pav
+                        WHERE pav.product_id=x.id AND
+                        (pav.value ILIKE '%'||$8||'%' OR pav.name ILIKE '%'||$8||'%'
+                         OR similarity(lower(pav.value),lower($8))>0.20))
+             OR EXISTS (SELECT 1 FROM product_variants pv
+                        WHERE pv.product_id=x.id AND pv.is_active=TRUE
+                        AND (COALESCE(pv.sku,'') ILIKE '%'||$8||'%'
+                         OR pv.option_values::text ILIKE '%'||$8||'%'
+                         OR similarity(lower(COALESCE(pv.sku,'')),lower($8))>0.22)))
+           AND ($9='' OR EXISTS (SELECT 1 FROM product_attribute_values pav
+                        JOIN product_attributes pa ON pa.id=pav.attribute_id
+                        WHERE pav.product_id=x.id AND
+                         (pa.name ILIKE '%model%' OR pa.name ILIKE '%مدل%')
+                         AND pav.value ILIKE '%'||$9||'%'))
+       )
+       SELECT f.*,COUNT(*) OVER()::integer AS total_count
+       FROM filtered f
+       ORDER BY
+         CASE WHEN $10='price_asc' THEN f.effective_price_toman END ASC,
+         CASE WHEN $10='price_desc' THEN f.effective_price_toman END DESC,
+         CASE WHEN $10='popular' THEN f.popularity END DESC,
+         f.created_at DESC,f.id DESC
+       LIMIT $11 OFFSET $12`,
+      [search,categoryId,brandId,minPrice,maxPrice,inStock,country,search,model,sort,limit,offset]
     );
-    res.json({ items: result.rows, limit, offset });
-  } catch (_error) {
-    res.status(500).json({ error: 'دریافت محصولات با خطا روبه‌رو شد.' });
+    res.json({
+      items: result.rows.map(({ total_count, ...item }) => item),
+      total: result.rows.length ? result.rows[0].total_count : 0,
+      limit,offset,sort
+    });
+  } catch (error) {
+    console.error('Public product search failed:', error.message);
+    res.status(503).json({ error: 'جست‌وجو فعلاً در دسترس نیست؛ مهاجرت جست‌وجوی هوشمند را بررسی کنید.' });
   }
 });
 
@@ -812,6 +878,7 @@ app.use(createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId
 app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL }));
 app.use(createGrowthAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
+app.use(createSearchRouter({ pool }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
