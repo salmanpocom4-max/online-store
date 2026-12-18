@@ -127,11 +127,13 @@ updateCart();
 
 (() => {
  const source=[...document.querySelectorAll('#productGrid .product-card')];
+ let dailyItems=[];
+ try{const deal=JSON.parse(localStorage.getItem('store_demo_daily_deal_v1')||'null');if(deal){const match=source.find(x=>x.dataset.name===deal.name);if(match){const original=Number(match.dataset.price),discounted=Math.round(original*(100-deal.percent)/100);const clone=match.cloneNode(true);clone.dataset.price=String(discounted);clone.dataset.discountPrice=String(discounted);const price=clone.querySelector('.product-bottom strong');if(price)price.innerHTML=money(discounted)+' <small>تومان</small> <del>'+money(original)+'</del>';const tag=clone.querySelector('.tag');if(tag)tag.textContent=deal.percent+'٪ تخفیف';dailyItems=[clone]}}}catch{}
  const shelves=[
   ['bestsellerProducts',[...source].sort((x,y)=>(y.querySelector('.rating')?.textContent.match(/★/g)||[]).length-(x.querySelector('.rating')?.textContent.match(/★/g)||[]).length).slice(0,4)],
   ['newProductCards',[...source].slice(-4).reverse()],
   ['featuredProductCards',source.filter(x=>x.querySelector('.tag')).slice(0,4)],
-  ['dailyDealCards',source.filter(x=>x.dataset.discountPrice && Number(x.dataset.discountPrice)>0).slice(0,4)]
+  ['dailyDealCards',dailyItems]
  ];
  shelves.forEach(([id,items])=>{
   const target=document.getElementById(id);if(!target)return;
