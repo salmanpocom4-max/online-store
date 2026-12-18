@@ -456,6 +456,37 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
   });
 
 
+
+  router.post('/api/customer/support/tickets/:id/reply', requireCustomer, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(req.params.id)) return res.status(400).json({ error: 'شناسه درخواست معتبر نیست.' });
+    const message = typeof (req.body && req.body.message) === 'string' ? req.body.message.trim() : '';
+    if (!message || message.length > 5000) return res.status(400).json({ error: 'متن پیام باید بین ۱ تا ۵۰۰۰ نویسه باشد.' });
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const ticket = await client.query(
+        'SELECT id,status FROM support_tickets WHERE id=$1 AND customer_id=$2 FOR UPDATE',
+        [req.params.id,req.customer.id]
+      );
+      if (!ticket.rowCount || ticket.rows[0].status === 'closed') {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'درخواست پشتیبانی فعال پیدا نشد.' });
+      }
+      const result = await client.query(
+        'INSERT INTO support_messages(ticket_id,sender_customer_id,message) VALUES($1,$2,$3) RETURNING id,message,created_at',
+        [req.params.id,req.customer.id,message]
+      );
+      await client.query("UPDATE support_tickets SET status='waiting_staff',updated_at=NOW() WHERE id=$1", [req.params.id]);
+      await client.query('COMMIT');
+      res.status(201).json({ item: result.rows[0] });
+    } catch (_error) {
+      await client.query('ROLLBACK');
+      res.status(503).json({ error: 'ارسال پیام پشتیبانی ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
   router.get('/api/customer-groups', async (_req, res) => {
     try {
       const result = await pool.query(
