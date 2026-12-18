@@ -368,3 +368,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Recorded that motorcycle-compatible model selection must be removed from the new product registration/editing form and must not be a required field or part of the new product-entry rules.
 - These are confirmed product requirements. They must be implemented and verified in the storefront rendering and main admin form before being described as complete. Do not delete the existing compatibility database table or migration as part of this UI/rule change; any database removal would require separate review and explicit approval.
 - No production deployment or database migration was performed by this documentation update.
+
+
+## Cart persistence improvement (2026-12-19)
+- The storefront cart now restores its line items from browser local storage and saves quantity changes automatically, so a page refresh or browser revisit on the same device does not immediately empty the cart.
+- Cart restoration validates stored item shape and numeric values before use. This is a browser-local convenience only; it is not a server-synchronized cart and does not guarantee cross-device recovery.
+- Guest checkout is not implemented: order creation currently requires an authenticated customer account and saved delivery address.
+- Online gateway payment is not implemented: current order creation accepts card transfer and cash on delivery only. A real gateway requires selection of the Iranian payment provider and private merchant credentials/callback configuration.
+- Return-request creation is available to customers for delivered orders, and admin list/review APIs exist. The main admin panel still needs a returns-management screen and the return lifecycle needs explicit inspection/refund/restock handling before being considered complete.
+- Source changes are on `feature/product-variants-smart-search` only. No database migration, production deployment, gateway transaction, or customer data change was performed.
