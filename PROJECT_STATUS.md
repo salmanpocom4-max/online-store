@@ -155,3 +155,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added protected product-review listing and approve/reject moderation, with moderator identity and timestamp.
 - Customer-facing return submission, physical receipt inspection, restocking/refund completion, and customer review submission still depend on customer authentication and the next workflow group; no automatic refund or inventory restock is performed at approval.
 - Coupon, return, review, supplier, and purchasing endpoints are syntax-validated. Live PostgreSQL integration testing remains pending.
+
+
+## Additional growth features requested by user (2026-12-19)
+- Added the user's requested scope to `FEATURE_ROADMAP.md`: verified customer ratings/reviews, online chat/support, Rubika integration, related-product recommendations, wholesale/shopkeeper accounts and tiered pricing, multi-currency display, future mobile app/PWA, SEO, and automated SMS/email.
+- Important implementation constraints are documented: Toman remains the accounting currency; foreign-currency checkout waits for settlement/tax/legal confirmation; Rubika requires verified official API access; messaging requires selected providers and consent controls; live chat requires a reliable realtime service.
+- These are roadmap items, not completed functionality. No UI, external connection, live message, production DB, or deployment was changed.
