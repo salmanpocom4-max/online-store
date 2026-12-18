@@ -290,3 +290,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added an additive final migration `20261219_z_customer_identity.sql` for OTP challenges, idempotency records, stock reservations, cancellation stock release, and one-review-per-purchased-item enforcement. It depends on the earlier catalog expansion and product-variant migrations and must be applied last.
 - Important: the migration has not been run, no SMS provider credentials are configured, no staging database exists in this verified workflow, and no production deployment or real order/payment has occurred.
 - Remaining before customer launch: connect the storefront checkout/account/support/review/return/wholesale UI; confirm the chosen SMS provider's exact request contract; add online gateway adapter and secure receipt upload; add customer notifications and shipping-cost quotation/confirmation; run migration and full concurrency/security tests in staging.
+
+
+## Customer storefront UI connection (2026-12-19)
+- Replaced the placeholder account button with a customer sign-in flow using the OTP request/verification endpoints. Customer bearer tokens are kept in sessionStorage rather than persistent localStorage.
+- Added customer address listing/creation and a checkout form for live catalog items. Checkout submits product/variant IDs and quantities to the server, sends an Idempotency-Key, and displays the returned order number.
+- Demo/sample products are deliberately blocked from real checkout; the UI requires live catalog mode and real product IDs. Preview mode ignores the configured API URL as before.
+- Added responsive modal styling for account and checkout flows.
+- Customer return/review/support/wholesale APIs exist, but their customer-facing screens are still pending. OTP and order UI have not been tested in a browser or against staging; SMS provider and migration setup are still absent.
+- GitHub Actions run lookup for the latest UI commit did not return a workflow run. Syntax validation is therefore pending, not passed.
