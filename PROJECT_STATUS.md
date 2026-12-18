@@ -172,3 +172,13 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Updated the CI syntax workflow and API documentation for the new routes.
 - Not yet done: wholesale management/approval and server-side price resolution APIs; support ticket/customer conversation APIs; customer verified review submission; notification queue worker/provider integration; Rubika official API verification; exchange-rate provider integration; frontend SEO metadata/schema integration; PWA/mobile application.
 - No migration was executed, no external provider connected, no messages sent, no storefront/admin visual changes, and no deployment performed. CI syntax run for this commit is pending; syntax checks do not replace PostgreSQL/runtime integration tests.
+
+
+## Wholesale, support and notification admin API pass (2026-12-19)
+- Added protected admin APIs for customer-group creation/listing, wholesale membership review, and transactional creation of wholesale price lists with product validation, minimum order quantities, and pack quantities.
+- Added protected support inbox, conversation history, staff replies/internal notes, status/priority/assignment management.
+- Added protected SMS/email template listing and creation. No worker sends these messages and no provider is connected.
+- Added a public read endpoint for the latest stored exchange-rate snapshots; it does not fetch live rates or enable non-Toman checkout.
+- Mounted the new router and added it to CI syntax validation.
+- Customer membership application, customer support ticket creation, verified customer identity, checkout-time wholesale price resolution, notification delivery/retry worker, and live FX provider remain pending.
+- Requires the unexecuted additive growth migration. No UI, external service, production DB, or deployment was changed.
