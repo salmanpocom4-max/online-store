@@ -193,7 +193,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
     const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
     try{
-      const result=await pool.query('SELECT rr.id,rr.return_number,rr.order_id,o.order_number,rr.customer_id,c.full_name AS customer_name,c.phone AS customer_phone,rr.status,rr.reason,rr.customer_note,rr.admin_note,rr.created_at,rr.reviewed_at,COALESCE(json_agg(json_build_object(\\'id\\',rri.id,\\'order_item_id\\',rri.order_item_id,\\'product_name\\',oi.product_name_snapshot,\\'quantity\\',rri.quantity,\\'resolution\\',rri.resolution)) FILTER (WHERE rri.id IS NOT NULL),\\'[]\\'::json) AS items FROM return_requests rr JOIN orders o ON o.id=rr.order_id JOIN customers c ON c.id=rr.customer_id LEFT JOIN return_request_items rri ON rri.return_request_id=rr.id LEFT JOIN order_items oi ON oi.id=rri.order_item_id GROUP BY rr.id,o.order_number,c.full_name,c.phone ORDER BY rr.created_at DESC LIMIT $1 OFFSET $2',[limit,offset]);
+      const result=await pool.query('SELECT rr.id,rr.return_number,rr.order_id,o.order_number,rr.customer_id,c.full_name AS customer_name,c.phone AS customer_phone,rr.status,rr.reason,rr.customer_note,rr.admin_note,rr.created_at,rr.reviewed_at,COALESCE(json_agg(json_build_object(\'id\',rri.id,\'order_item_id\',rri.order_item_id,\'product_name\',oi.product_name_snapshot,\'quantity\',rri.quantity,\'resolution\',rri.resolution)) FILTER (WHERE rri.id IS NOT NULL),\'[]\'::json) AS items FROM return_requests rr JOIN orders o ON o.id=rr.order_id JOIN customers c ON c.id=rr.customer_id LEFT JOIN return_request_items rri ON rri.return_request_id=rr.id LEFT JOIN order_items oi ON oi.id=rri.order_item_id GROUP BY rr.id,o.order_number,c.full_name,c.phone ORDER BY rr.created_at DESC LIMIT $1 OFFSET $2',[limit,offset]);
       res.json({items:result.rows,limit,offset});
     }catch(_error){res.status(500).json({error:'دریافت درخواست‌های مرجوعی ناموفق بود.'});}
   });
@@ -217,7 +217,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
         for(const item of items.rows){
           const orderItem=await client.query('SELECT quantity FROM order_items WHERE id=$1 AND order_id=$2',[item.order_item_id,rr.rows[0].order_id]);
           if(!orderItem.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'یکی از اقلام مرجوعی متعلق به این سفارش نیست.'});}
-          const used=await client.query('SELECT COALESCE(SUM(rri.quantity),0)::integer AS qty FROM return_request_items rri JOIN return_requests other ON other.id=rri.return_request_id WHERE rri.order_item_id=$1 AND other.id<>$2 AND other.status IN (\\'approved\\',\\'received\\',\\'refunded\\')',[item.order_item_id,req.params.id]);
+          const used=await client.query('SELECT COALESCE(SUM(rri.quantity),0)::integer AS qty FROM return_request_items rri JOIN return_requests other ON other.id=rri.return_request_id WHERE rri.order_item_id=$1 AND other.id<>$2 AND other.status IN (\'approved\',\'received\',\'refunded\')',[item.order_item_id,req.params.id]);
           if(Number(used.rows[0].qty)+Number(item.quantity)>Number(orderItem.rows[0].quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار مرجوعی از تعداد خریداری‌شده بیشتر می‌شود.'});}
         }
       }
