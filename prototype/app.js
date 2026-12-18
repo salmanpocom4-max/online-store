@@ -127,29 +127,25 @@ updateCart();
 
 (() => {
  const source=[...document.querySelectorAll('#productGrid .product-card')];
- let dailyItems=[];
- try{const deal=JSON.parse(localStorage.getItem('store_demo_daily_deal_v1')||'null');if(deal){const match=source.find(x=>x.dataset.name===deal.name);if(match){const original=Number(match.dataset.price),discounted=Math.round(original*(100-deal.percent)/100);const clone=match.cloneNode(true);clone.dataset.price=String(discounted);clone.dataset.discountPrice=String(discounted);const price=clone.querySelector('.product-bottom strong');if(price)price.innerHTML=money(discounted)+' <small>تومان</small> <del>'+money(original)+'</del>';const tag=clone.querySelector('.tag');if(tag)tag.textContent=deal.percent+'٪ تخفیف';dailyItems=[clone]}}}catch{}
- const shelves=[
-  ['bestsellerProducts',[...source].sort((x,y)=>(y.querySelector('.rating')?.textContent.match(/★/g)||[]).length-(x.querySelector('.rating')?.textContent.match(/★/g)||[]).length).slice(0,4)],
-  ['newProductCards',[...source].slice(-4).reverse()],
-  ['featuredProductCards',source.filter(x=>x.querySelector('.tag')).slice(0,4)],
-  ['dailyDealCards',dailyItems]
- ];
- shelves.forEach(([id,items])=>{
+ const ranked=[...source].sort((a,b)=>(b.querySelector('.rating')?.textContent.match(/★/g)||[]).length-(a.querySelector('.rating')?.textContent.match(/★/g)||[]).length);
+ const best=ranked.slice(0,2), newest=source.slice(-2).reverse(), featured=source.filter(x=>!best.includes(x)&&!newest.includes(x));
+ const bindCard=clone=>{
+  const add=clone.querySelector('.add-button');
+  if(add)add.addEventListener('click',()=>{const name=add.dataset.product,card=add.closest('.product-card');if(!cart[name])cart[name]={quantity:0,price:Number(card.dataset.price)};cart[name].quantity++;updateCart();showToast('«'+name+'» به سبد آزمایشی اضافه شد.')});
+  const fav=clone.querySelector('.favorite');
+  if(fav)fav.addEventListener('click',()=>{fav.classList.toggle('liked');fav.textContent=fav.classList.contains('liked')?'♥':'♡';showToast(fav.classList.contains('liked')?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});
+ };
+ [['bestsellerProducts',best,'پرفروش'],['newProductCards',newest,'جدید'],['featuredProductCards',featured,'منتخب']].forEach(([id,items,label])=>{
   const target=document.getElementById(id);if(!target)return;
-  target.replaceChildren();
-  items.forEach(item=>{
-   const clone=item.cloneNode(true),tag=clone.querySelector('.tag');
-   if(id==='bestsellerProducts'&&tag)tag.textContent='پرفروش';
-   if(id==='newProductCards'&&tag)tag.textContent='جدید';
-   if(id==='featuredProductCards'&&tag)tag.textContent='پیشنهاد ویژه';
-   if(id==='dailyDealCards'&&tag)tag.textContent='تخفیف روزانه';
-   const add=clone.querySelector('.add-button');
-   if(add)add.addEventListener('click',()=>{const name=add.dataset.product,card=add.closest('.product-card');if(!cart[name])cart[name]={quantity:0,price:Number(card.dataset.price)};cart[name].quantity++;updateCart();showToast('«'+name+'» به سبد آزمایشی اضافه شد.')});
-   const fav=clone.querySelector('.favorite');
-   if(fav)fav.addEventListener('click',()=>{fav.classList.toggle('liked');fav.textContent=fav.classList.contains('liked')?'♥':'♡';showToast(fav.classList.contains('liked')?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});
-   target.appendChild(clone);
-  });
-  if(!items.length)target.innerHTML='<p class="demo-note">هنوز تخفیف روزانه‌ای برای محصولی تعریف نشده است.</p>';
+  const section=target.closest('.showcase-section');target.replaceChildren();
+  if(!items.length){if(section)section.hidden=true;return}
+  if(section)section.hidden=false;
+  items.forEach(item=>{const clone=item.cloneNode(true);let tag=clone.querySelector('.tag');if(!tag){tag=document.createElement('span');tag.className='tag';clone.querySelector('.product-image')?.appendChild(tag)}if(tag)tag.textContent=label;bindCard(clone);target.appendChild(clone)});
  });
-})();
+ const dailySection=document.querySelector('.daily-deals-section'),dailyTarget=document.getElementById('dailyDealCards');
+ try{
+  const deal=JSON.parse(localStorage.getItem('store_demo_daily_deal_v1')||'null');
+  const percent=Number(deal?.percent),match=deal&&Number.isInteger(percent)&&percent>=1&&percent<=90?source.find(x=>x.dataset.name===deal.name):null;
+  if(match&&dailyTarget&&dailySection){const original=Number(match.dataset.price),discounted=Math.round(original*(100-percent)/100),clone=match.cloneNode(true);clone.dataset.price=String(discounted);const price=clone.querySelector('.product-bottom strong');if(price)price.innerHTML=money(discounted)+' <small>تومان</small> <del>'+money(original)+'</del>';let tag=clone.querySelector('.tag');if(!tag){tag=document.createElement('span');tag.className='tag';clone.querySelector('.product-image')?.appendChild(tag)}if(tag)tag.textContent=percent+'٪ تخفیف';bindCard(clone);dailyTarget.replaceChildren(clone);dailySection.hidden=false}
+ }catch{}
+})();;
