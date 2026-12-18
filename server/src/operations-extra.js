@@ -279,6 +279,24 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت سابقه بازپرداخت ناموفق بود.'});}finally{client.release();}
   });
 
+  router.post('/api/admin/returns/:id/close',requireAdmin,allowRoles('owner','manager','orders'),async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه مرجوعی معتبر نیست.'});
+    const reference=typeof (req.body&&req.body.resolution_reference)==='string'?req.body.resolution_reference.trim():'';
+    if(!reference||reference.length>160)return res.status(400).json({error:'شماره پیگیری واقعی تعویض یا اعتبار فروشگاه الزامی است.'});
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const rr=await client.query('SELECT id,status FROM return_requests WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!rr.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'درخواست مرجوعی پیدا نشد.'});}
+      if(rr.rows[0].status!=='received'){await client.query('ROLLBACK');return res.status(409).json({error:'فقط مرجوعی دریافت‌شده قابل بستن است.'});}
+      const resolutions=await client.query('SELECT DISTINCT resolution FROM return_request_items WHERE return_request_id=$1',[req.params.id]);
+      if(!resolutions.rowCount||resolutions.rows.some(row=>!['replacement','store_credit'].includes(row.resolution))){await client.query('ROLLBACK');return res.status(409).json({error:'این درخواست برای بازپرداخت وجه است یا روش تعیین تکلیف آن مشخص نشده است.'});}
+      const updated=await client.query('UPDATE return_requests SET status=\'closed\',resolution_reference=$1,closed_by=$2,closed_at=NOW(),updated_at=NOW() WHERE id=$3 RETURNING id,status,resolution_reference,closed_at',[reference,req.admin.sub,req.params.id]);
+      await client.query('COMMIT');await audit(req,'return.close','return_request',req.params.id,updated.rows[0]);
+      res.json({item:updated.rows[0],message:'تکمیل دستی تعویض یا اعتبار فروشگاه ثبت شد؛ این سامانه کالا یا اعتبار مالی را خودکار ایجاد نکرده است.'});
+    }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'بستن درخواست مرجوعی ناموفق بود.'});}finally{client.release();}
+  });
+
   router.get('/api/admin/reviews',requireAdmin,allowRoles('owner','manager','catalog','support'),async(req,res)=>{
     const status=['pending','approved','rejected'].includes(req.query.status)?req.query.status:null;
     const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
