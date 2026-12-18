@@ -88,9 +88,9 @@ function updateSearchSuggestions(term) {
   const paint=items=>list.replaceChildren(...items.slice(0,10).map(item=>{const option=document.createElement('option');option.value=item.name;return option}));
   paint(local);
   const apiBase=localStorage.getItem('store_api_base_url')||'';
-  if(normalized.length<2||!/^https?:\\/\\//i.test(apiBase))return;
+  if(normalized.length<2||!/^https?:\/\//i.test(apiBase))return;
   const requestId=++suggestionRequestId;
-  fetch(apiBase.replace(/\\/+$/,'')+'/api/search/suggestions?q='+encodeURIComponent(term),{headers:{Accept:'application/json'}})
+  fetch(apiBase.replace(/\/+$/,'')+'/api/search/suggestions?q='+encodeURIComponent(term),{headers:{Accept:'application/json'}})
     .then(response=>response.ok?response.json():null).then(data=>{
       if(requestId!==suggestionRequestId||!data)return;
       const remote=(data.products||[]).map(item=>({name:item.name})).filter(item=>item.name);
