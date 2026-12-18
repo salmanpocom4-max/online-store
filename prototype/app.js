@@ -107,3 +107,19 @@ document.querySelectorAll('.favorite').forEach(button => button.addEventListener
 filterProducts();
 updateCart();
 (() => {const slides=[...document.querySelectorAll('.promo-slide')];if(slides.length){let active=0;const dots=document.getElementById('slideDots');const paint=()=>{slides.forEach((s,i)=>s.classList.toggle('active',i===active));if(dots)dots.textContent=slides.map((_,i)=>i===active?'●':'○').join(' ')};document.getElementById('slideNext')?.addEventListener('click',()=>{active=(active+1)%slides.length;paint()});document.getElementById('slidePrev')?.addEventListener('click',()=>{active=(active+slides.length-1)%slides.length;paint()});paint()}document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();document.getElementById('searchInput')?.focus()}})})();
+(() => {
+ try {
+  const settings=JSON.parse(localStorage.getItem('store_demo_appearance_v1')||'null');
+  if(!settings)return;
+  if(settings.color)document.documentElement.style.setProperty('--green',settings.color);
+  const slides=[...document.querySelectorAll('.promo-slide')];
+  const titles=[settings.title1,settings.title2,settings.title3];
+  slides.forEach((slide,index)=>{
+   const heading=slide.querySelector('h2'),paragraph=slide.querySelector('p');
+   if(heading&&titles[index])heading.textContent=titles[index];
+   if(index===0&&paragraph&&settings.text1)paragraph.textContent=settings.text1;
+  });
+  const slider=document.querySelector('.promo-slider');
+  if(slider&&settings.enabled===false)slider.hidden=true;
+ } catch {}
+})();
