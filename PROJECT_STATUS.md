@@ -54,3 +54,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Re-fetched both changed files after commit and confirmed the corrected validator and README line are present.
 - GitHub Actions run lookup for the latest documentation commit returned no runs; automated workflow execution is therefore still unverified. No claim is made that CI passed.
 - No database, deployment, storefront design, or customer data was changed in this maintenance pass.
+
+## Admin authorization hardening (2026-12-18)
+- Updated admin authorization middleware to re-check the administrator record in PostgreSQL on each protected API request.
+- Requests now use the current database role and reject accounts that have been deactivated, so an older still-valid JWT cannot retain access after an account is disabled or its role is changed.
+- Database lookup failures return a temporary service-unavailable response instead of being misreported as an invalid token.
+- The change was committed and re-fetched from GitHub for confirmation. GitHub Actions still returned no run for the push commit, so CI execution remains unverified.
+- No UI, database schema, existing data, or deployment settings were changed.
