@@ -250,3 +250,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The connected admin panel now accepts Excel and CSV files, includes a downloadable CSV template, recognizes Persian/English column headers, and sends small batches with progress feedback.
 - Imports create initial inventory movement records. Existing products are never overwritten by this import path.
 - Import requires the connected API and the product schema already deployed. No live import has been run and no database migration was executed.
+
+
+## Product import safety and source checks (2026-12-19)
+- The batch import API validates each row before opening a transaction, rejects malformed row objects, and rolls back only the current batch on a database constraint/reference failure.
+- The connected admin import UI processes files in batches of 10 (within the API's 25-row limit), reports progress, and clearly reports that earlier successful batches remain if a later batch fails.
+- Persian/English headers and Persian/Arabic digits are normalized; generated slugs are restricted to the same Latin/Persian characters accepted by the product API.
+- Latest backend, storefront, and admin inline scripts were parsed successfully with the JavaScript engine. This does not replace browser, API, or database integration tests.
