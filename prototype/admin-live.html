@@ -122,7 +122,9 @@ $('loginButton').addEventListener('click',async()=>{
  try{
   const d=await request('/api/admin/login',{method:'POST',body:JSON.stringify({phone,password})});
   token=d.token; $('password').value='';$('workspace').classList.remove('hidden');
+  $('productTools').classList.remove('hidden');loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
   showStatus('loginStatus','ورود موفق بود. خوش آمدید '+(d.admin?.full_name||'مدیر')+'؛ نقش: '+(d.admin?.role||'—'));
+  $('refreshButton').click();
  }catch(e){token='';showStatus('loginStatus','ورود انجام نشد: '+e.message)}
 });
 $('logoutButton').addEventListener('click',()=>{token='';$('workspace').classList.add('hidden');$('password').value='';showStatus('loginStatus','از پنل خارج شدی.');$('tableHead').innerHTML='';$('tableBody').innerHTML=''});
