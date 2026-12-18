@@ -83,7 +83,7 @@ let token='',kind='products',editingCategoryId=null,editingVariantId=null,editin
 const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',variants:'تنوع محصولات'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
 const columns={
- products:[['name','نام محصول'],['sku','کد کالا'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
+ products:[['name','نام محصول'],['sku','کد کالا'],['category_id','شناسه دسته'],['brand_id','شناسه برند'],['country_of_origin','کشور سازنده'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
  categories:[['name','نام دسته‌بندی'],['slug','شناسه نشانی'],['parent_id','شناسه والد'],['product_count','تعداد محصولات'],['sort_order','ترتیب'],['is_active','فعال']],
  orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['total_toman','مبلغ (تومان)'],['status','وضعیت'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
@@ -127,6 +127,7 @@ $('dataNav').addEventListener('click',e=>{
  $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
+ if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
 });
 function resetCategoryForm(){
  editingCategoryId=null;$('catName').value='';$('catSlug').value='';$('catParent').value='';$('catSort').value='0';
