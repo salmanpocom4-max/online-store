@@ -230,7 +230,15 @@ async function fetchLiveCatalog(){
   resultCount.textContent=money(data.total??cards.length)+' محصول';
   activeCategory.textContent=selectedCategory==='همه'?'همه کالاها':selectedCategory;
   emptyState.hidden=cards.length!==0;
- }catch(error){if(requestId===liveRequestId){if(!liveCatalogLoaded)liveCatalogMode=false;showToast('دریافت محصولات زنده ممکن نشد؛ اتصال API یا مهاجرت‌های پایگاه داده را بررسی کن.')}}
+ }catch(error){if(requestId===liveRequestId){
+  if(!liveCatalogLoaded){
+   liveCatalogMode=false;selectedCategory='همه';selectedCategoryId='';
+   const categoryGrid=document.querySelector('.category-grid'),names=[...new Set(cards.map(card=>card.dataset.category).filter(Boolean))];
+   if(categoryGrid){categoryGrid.innerHTML='<button class="category-card active" data-category="همه"><span>▦</span><strong>همه کالاها</strong><small>مشاهده همه محصولات</small></button>'+names.map(name=>'<button class="category-card" data-category="'+escapeText(name)+'"><span>◇</span><strong>'+escapeText(name)+'</strong><small>مشاهده محصولات</small></button>').join('');wireCategoryButtons()}
+   const brandSelect=document.getElementById('filterBrand');if(brandSelect)brandSelect.innerHTML='<option value="">همه برندها</option>';
+  }
+  showToast('دریافت محصولات زنده ممکن نشد؛ اتصال API یا مهاجرت‌های پایگاه داده را بررسی کن.')
+}}
 }
 async function activateLiveCatalog(){
  const apiBase=localStorage.getItem('store_api_base_url')||'';
