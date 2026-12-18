@@ -14,7 +14,7 @@ const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
 let selectedCategory = 'همه';
 let cart = {};
-let toastTimer;
+let toastTimer, suggestionRequestId=0;
 
 function showToast(message) {
   toast.textContent = message;
@@ -71,7 +71,7 @@ function editDistance(a,b) {
 }
 function matchesSearch(card,term) {
   if(!term)return true;
-  const haystack=normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model].join(' '));
+  const haystack=normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model,card.dataset.country].join(' '));
   if(haystack.includes(term))return true;
   return term.split(/\s+/).some(word=>{
     if(word.length<3)return false;
@@ -82,10 +82,21 @@ function updateSearchSuggestions(term) {
   const list=document.getElementById('searchSuggestions');
   if(!list)return;
   const normalized=normalizeSearch(term);
-  const suggestions=cards.map(card=>({name:card.dataset.name,haystack:normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model].join(' '))}))
+  const local=cards.map(card=>({name:card.dataset.name,haystack:normalizeSearch([card.dataset.name,card.dataset.category,card.dataset.sku,card.dataset.brand,card.dataset.model,card.dataset.country].join(' '))}))
     .filter(item=>!normalized||item.haystack.includes(normalized)||item.name.toLocaleLowerCase('fa').includes(term.toLocaleLowerCase('fa')))
     .slice(0,7);
-  list.replaceChildren(...suggestions.map(item=>{const option=document.createElement('option');option.value=item.name;return option}));
+  const paint=items=>list.replaceChildren(...items.slice(0,10).map(item=>{const option=document.createElement('option');option.value=item.name;return option}));
+  paint(local);
+  const apiBase=localStorage.getItem('store_api_base_url')||'';
+  if(normalized.length<2||!/^https?:\\/\\//i.test(apiBase))return;
+  const requestId=++suggestionRequestId;
+  fetch(apiBase.replace(/\\/+$/,'')+'/api/search/suggestions?q='+encodeURIComponent(term),{headers:{Accept:'application/json'}})
+    .then(response=>response.ok?response.json():null).then(data=>{
+      if(requestId!==suggestionRequestId||!data)return;
+      const remote=(data.products||[]).map(item=>({name:item.name})).filter(item=>item.name);
+      const merged=[...remote,...local].filter((item,index,all)=>all.findIndex(other=>other.name===item.name)===index);
+      paint(merged);
+    }).catch(()=>{});
 }
 function filterProducts() {
   const term=normalizeSearch(searchInput.value),brand=normalizeSearch(document.getElementById('filterBrand')?.value),model=normalizeSearch(document.getElementById('filterModel')?.value),country=normalizeSearch(document.getElementById('filterCountry')?.value);
