@@ -19,7 +19,7 @@
 <header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
 <main class="wrap">
 <div class="intro"><div><h1>مدیریت محصولات</h1><p>ثبت، ویرایش و بررسی موجودی کالاها</p></div><div class="demo">نسخه نمایشی: اطلاعات این صفحه فقط در همین مرورگر ذخیره می‌شود؛ هنوز به فروشگاه واقعی متصل نیست.</div></div>
-<nav class="admin-nav" aria-label="بخش‌های مدیریت"><button type="button" data-view="dashboard" class="active">نمای کلی</button><button type="button" data-view="products">محصولات</button><button type="button" data-view="orders">سفارش‌ها</button><button type="button" data-view="customers">مشتریان</button><button type="button" data-view="settings">پرداخت و ارسال</button></nav>
+<nav class="admin-nav" aria-label="بخش‌های مدیریت"><button type="button" data-view="dashboard" class="active">نمای کلی</button><button type="button" data-view="products">محصولات</button><button type="button" data-view="orders">سفارش‌ها</button><button type="button" data-view="customers">مشتریان</button><button type="button" data-view="settings">پرداخت و ارسال</button><button type="button" data-view="appearance">ظاهر فروشگاه</button></nav>
 <section class="admin-page" data-page="dashboard"><h2 class="page-heading">نمای کلی فروشگاه</h2><section class="stats"><div class="stat"><small>تعداد محصولات ثبت‌شده</small><b id="totalCount">۰</b></div><div class="stat"><small>موجودی کل</small><b id="stockCount">۰</b></div><div class="stat"><small>کالاهای ناموجود</small><b id="outCount">۰</b></div></section></section>
 <div class="layout admin-page" data-page="products">
 <section class="panel"><h2>فهرست محصولات</h2><div class="two" style="margin-bottom:12px"><label class="field"><span>جست‌وجوی محصول</span><input id="productSearch" type="search" placeholder="نام محصول را بنویس..."></label><label class="field"><span>فیلتر دسته‌بندی</span><select id="categoryFilter"><option value="">همه دسته‌بندی‌ها</option></select></label></div><div class="table-wrap"><table><thead><tr><th>نام محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>عملیات</th></tr></thead><tbody id="productRows"></tbody></table><div class="empty" id="empty">هنوز محصولی ثبت نکرده‌ای.</div></div><p class="hint">برای ویرایش هر کالا، دکمه «ویرایش» را بزن. حذف کالا فقط از همین فهرست آزمایشی انجام می‌شود.</p></section>
@@ -90,6 +90,8 @@
 <div class="demo" style="margin-top:12px" id="settingsPreview">تنظیمات پرداخت و ارسال هنوز ذخیره نشده است.</div>
 </section>
 
+
+<section class="panel admin-page" data-page="appearance" style="margin-top:16px"><h2>مدیریت ظاهر فروشگاه</h2><p class="hint">این تنظیمات در همین مرورگر ذخیره می‌شود؛ اتصال دائمی به پایگاه داده در مرحله اتصال نهایی انجام می‌شود.</p><h3 style="font-size:13px;margin:18px 0 8px">رنگ و قالب</h3><div class="two"><label class="field"><span>رنگ دلخواه</span><input id="appearanceColor" type="color" value="#246447"></label><label class="field"><span>قالب آماده</span><select id="appearancePreset"><option value="green">سبز فروشگاهی</option><option value="blue">آبی مدرن</option><option value="amber">کهربایی</option></select></label></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="font-size:13px">مدیریت بنرهای صفحه اصلی</h3><label class="field"><span>عنوان بنر اول</span><input id="bannerTitle1" maxlength="70" value="انتخاب‌های تازه، خریدی هوشمندانه"></label><label class="field"><span>متن بنر اول</span><input id="bannerText1" maxlength="140" value="محصولات متنوع را یک‌جا پیدا و مقایسه کن."></label><label class="field"><span>عنوان بنر دوم</span><input id="bannerTitle2" maxlength="70" value="برای هر نیاز، یک انتخاب بهتر"></label><label class="field"><span>عنوان بنر سوم</span><input id="bannerTitle3" maxlength="70" value="فرصت‌های جذاب امروز را ببین"></label><label class="field"><span><input id="bannerEnabled" type="checkbox" checked style="width:auto;height:auto;margin-left:7px"> نمایش اسلایدر تبلیغاتی</span></label><div class="actions"><button class="primary" type="button" id="saveAppearance">ذخیره تنظیمات ظاهری</button><button class="secondary" type="button" id="resetAppearance">بازگردانی پیش‌فرض</button></div><div class="notice" id="appearanceNotice" role="status"></div><div class="demo" style="margin-top:12px">ترتیب بخش‌های صفحه اصلی فعلاً طبق چیدمان طراحی‌شده است؛ کنترل ترتیب دلخواه در مرحله بعد تکمیل می‌شود.</div></section>
 </main>
 <script>
 const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1', ORDER_KEY='store_demo_orders_v1';
@@ -266,10 +268,15 @@ loadStoreSettings();$('shippingAmount').disabled=$('shippingMode').value!=='fixe
 function showAdminPage(name){
  document.querySelectorAll('[data-page]').forEach(page=>{page.hidden=page.dataset.page!==name});
  document.querySelectorAll('[data-view]').forEach(button=>{const active=button.dataset.view===name;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false')});
- const titles={dashboard:'نمای کلی فروشگاه',products:'مدیریت محصولات',orders:'مدیریت سفارش‌ها',customers:'مدیریت مشتریان',settings:'تنظیمات پرداخت و ارسال'};
+ const titles={dashboard:'نمای کلی فروشگاه',products:'مدیریت محصولات',orders:'مدیریت سفارش‌ها',customers:'مدیریت مشتریان',settings:'تنظیمات پرداخت و ارسال',appearance:'مدیریت ظاهر فروشگاه'};
  document.querySelector('.intro h1').textContent=titles[name]||titles.dashboard;
 }
 document.querySelector('.admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)showAdminPage(b.dataset.view)});
 showAdminPage('dashboard');
-
+const APPEARANCE_KEY='store_demo_appearance_v1';
+function loadAppearance(){try{const s=JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'{}');if(s.color)$('appearanceColor').value=s.color;if(s.title1)$('bannerTitle1').value=s.title1;if(s.text1)$('bannerText1').value=s.text1;if(s.title2)$('bannerTitle2').value=s.title2;if(s.title3)$('bannerTitle3').value=s.title3;if(typeof s.enabled==='boolean')$('bannerEnabled').checked=s.enabled;if(s.preset)$('appearancePreset').value=s.preset}catch{}}
+$('appearancePreset').addEventListener('change',()=>{$('appearanceColor').value={green:'#246447',blue:'#285b87',amber:'#9a6823'}[$('appearancePreset').value]||'#246447'});
+$('saveAppearance').addEventListener('click',()=>{const s={color:$('appearanceColor').value,preset:$('appearancePreset').value,title1:$('bannerTitle1').value.trim(),text1:$('bannerText1').value.trim(),title2:$('bannerTitle2').value.trim(),title3:$('bannerTitle3').value.trim(),enabled:$('bannerEnabled').checked};localStorage.setItem(APPEARANCE_KEY,JSON.stringify(s));$('appearanceNotice').textContent='تنظیمات ظاهری در این مرورگر ذخیره شد.'});
+$('resetAppearance').addEventListener('click',()=>{if(!confirm('تنظیمات ظاهری آزمایشی به حالت پیش‌فرض برگردد؟'))return;localStorage.removeItem(APPEARANCE_KEY);loadAppearance();$('appearanceNotice').textContent='تنظیمات به حالت پیش‌فرض برگشت.'});
+loadAppearance();
 </script></body></html>
