@@ -139,3 +139,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added partial/full receiving API. It locks the purchase order, purchase lines, and products; checks remaining quantities and stock integer limits; updates product stock, received quantities, purchase status, and stock movement history in one transaction.
 - Added audit events for supplier and purchase-order operations. API and documentation changes require the additive feature migration.
 - CI syntax validation for this new router is pending. No UI, production database, deployment, SMS, or gateway changes were made.
+
+
+## Coupon campaign administration (2026-12-18)
+- Added protected coupon list/create/edit/soft-deactivate APIs.
+- Validates coupon codes, percent/fixed discounts, minimum basket, maximum discount, global/per-customer limits, date formats, and active state. Database constraints remain the final guard.
+- Coupon creation and changes are written to the admin audit log.
+- This is campaign administration only. Server-side coupon quotation/redemption during checkout is intentionally pending the transactional customer order flow, so no discount can yet be applied to a real order.
+- CI syntax validation for the operations router is pending.
