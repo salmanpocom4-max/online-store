@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { pool } = require('./pool');
 const createCatalogExtraRouter = require('./catalog-extra');
+const createOperationsRouter = require('./operations-extra');
 
 const app = express();
 app.disable('x-powered-by');
@@ -788,6 +789,7 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
 });
 
 app.use(createCatalogExtraRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
+app.use(createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
