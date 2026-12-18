@@ -290,7 +290,12 @@ function validateProduct(body, partial = false) {
 app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
   const error = validateProduct(req.body);
   if (error) return res.status(400).json({ error });
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
   try {
     await client.query('BEGIN');
     const b = req.body;
@@ -326,7 +331,12 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
   const allowed = ['category_id', 'sku', 'name', 'slug', 'description', 'price_toman', 'stock_quantity', 'image_url', 'is_active'];
   const keys = allowed.filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
   if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
   try {
     await client.query('BEGIN');
     const current = await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
@@ -428,7 +438,12 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
   if (typeof nextStatus !== 'string' || !orderStatuses.includes(nextStatus)) {
     return res.status(400).json({ error: 'وضعیت جدید سفارش معتبر نیست.' });
   }
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
   try {
     await client.query('BEGIN');
     const current = await client.query('SELECT id, status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
@@ -505,7 +520,12 @@ app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'm
   if (!['verified', 'rejected'].includes(decision)) {
     return res.status(400).json({ error: 'تصمیم بررسی باید تأیید یا رد باشد.' });
   }
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
   try {
     await client.query('BEGIN');
     const payment = await client.query(
@@ -715,7 +735,12 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
   if ((type === 'purchase' || type === 'return') && change < 0) {
     return res.status(400).json({ error: 'ورود کالا باید با تعداد مثبت ثبت شود.' });
   }
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (_error) {
+    return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' });
+  }
   try {
     await client.query('BEGIN');
     const product = await client.query(
