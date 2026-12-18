@@ -81,3 +81,16 @@ The new additive migration `database/migrations/20261219_growth_features.sql` ad
 - `GET /api/currency-rates`: reads the latest stored IRR exchange-rate snapshots. No external FX feed is configured.
 
 All these endpoints require `database/migrations/20261219_growth_features.sql` and the earlier feature migration. Do not treat stored rates as live until a verified provider and update process are configured.
+
+
+## Product variants
+
+- Apply the additive migration `database/migrations/20261219_product_variants.sql` after the base schema and existing feature migrations.
+- `GET /api/products/:productId/variants` returns active purchasable variants for an active product.
+- `GET /api/admin/products/:productId/variants` lists all variants for an existing product.
+- `POST /api/admin/products/:productId/variants` creates a variant using `option_values` (for example `{"رنگ":"مشکی","سایز":"۴۲"}`), its own `price_toman`, `stock_quantity`, optional `sku`, and optional HTTPS `image_url`.
+- `PATCH /api/admin/variants/:variantId` edits variant options, price, stock, image, SKU, or active state. Stock changes are recorded in the separate variant stock ledger.
+- `DELETE /api/admin/variants/:variantId` soft-deactivates a variant; it does not erase the variant or its history.
+- Exact option combinations are unique per product. A zero-stock variant remains visible to the storefront API so the customer UI can label it unavailable, but it must not be purchasable.
+- The migration adds nullable variant references and immutable label/SKU snapshots to order items for future checkout integration. Customer checkout/order creation does not yet exist, so no real order can currently reserve or decrement variant stock.
+- Existing simple products continue using their current product-level price and stock. Variant API and migration are source code only until reviewed migrations are applied to a staging database.
