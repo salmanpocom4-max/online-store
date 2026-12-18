@@ -85,3 +85,10 @@ These are roadmap requirements, not completed features. No visual changes, provi
 - Implemented dynamic sitemap and robots endpoints; `PUBLIC_SITE_URL` is required for canonical sitemap URLs.
 - Added schema foundation for wholesale groups/pricing, notification preferences/templates/queue, and exchange-rate snapshots.
 - Customer review submission, wholesale approval/price resolution, support conversations, actual SMS/email delivery, Rubika, live FX feeds, and frontend SEO metadata remain unimplemented and are not represented as complete.
+
+
+## Additional backend progress (2026-12-19)
+- Added admin APIs for wholesale customer groups, membership approval/rejection/suspension, and wholesale price-list creation with minimum and pack quantities.
+- Added an admin support inbox with ticket history, replies, internal notes, assignment, priority, and status updates.
+- Added SMS/email template administration and read access to stored exchange-rate snapshots.
+- Still pending: customer-side authenticated membership/ticket/review workflows, server-side wholesale price calculation at checkout, actual notification delivery worker/providers, verified live FX feed, and Rubika integration.
