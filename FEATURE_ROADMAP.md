@@ -92,3 +92,7 @@ These are roadmap requirements, not completed features. No visual changes, provi
 - Added an admin support inbox with ticket history, replies, internal notes, assignment, priority, and status updates.
 - Added SMS/email template administration and read access to stored exchange-rate snapshots.
 - Still pending: customer-side authenticated membership/ticket/review workflows, server-side wholesale price calculation at checkout, actual notification delivery worker/providers, verified live FX feed, and Rubika integration.
+
+
+## Smart search and discovery requirements (2026-12-19)
+The target storefront search experience includes product-name and technical-code lookup, brand/model/category search, typo-tolerant matching, autocomplete suggestions, related products, price/availability/brand/country filters, and sorting by price, popularity, and newest. Backend foundation now exists for catalog search and suggestions; related products have a separate rule-based API. Search UI, filter controls, and cross-page integration remain pending and must follow an approved storefront design.
