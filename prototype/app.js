@@ -15,7 +15,15 @@ const money = value => new Intl.NumberFormat('fa-IR').format(value);
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0;
 const variantCache = Object.create(null);
-let cart = {};
+const CART_STORAGE_KEY = 'online_store_cart_v1';
+function loadSavedCart(){
+ try {
+  const saved=JSON.parse(localStorage.getItem(CART_STORAGE_KEY)||'{}');
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))return {};
+  return Object.fromEntries(Object.entries(saved).filter(([key,item])=>key&&item&&typeof item==='object'&&Number.isSafeInteger(item.quantity)&&item.quantity>0&&Number.isSafeInteger(item.price)&&item.price>=0&&typeof item.displayName==='string').map(([key,item])=>[key,{...item,stock:Number.isSafeInteger(item.stock)?item.stock:null,productId:Number.isSafeInteger(item.productId)?item.productId:null,variantId:Number.isSafeInteger(item.variantId)?item.variantId:null}]));
+ } catch(_error){return {}}
+}
+let cart = loadSavedCart();
 let toastTimer, suggestionRequestId=0;
 
 function showToast(message) {
@@ -148,6 +156,8 @@ sortSelect.addEventListener('change', () => {
 cards.forEach(card=>{attachVariantPicker(card);const button=card.querySelector('.add-button');if(button)button.addEventListener('click',()=>addCardToCart(card,button))});
 ['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('input',filterProducts));
 function updateCart() {
+  for(const [key,item] of Object.entries(cart))if(!item||!Number.isSafeInteger(item.quantity)||item.quantity<=0)delete cart[key];
+  try{localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(cart));}catch(_error){showToast('ذخیره سبد خرید در این مرورگر ممکن نشد.');}
   const entries = Object.entries(cart).filter(([, item]) => item.quantity > 0);
   const totalQuantity = entries.reduce((sum, [, item]) => sum + item.quantity, 0);
   const totalPrice = entries.reduce((sum, [, item]) => sum + item.quantity * item.price, 0);
