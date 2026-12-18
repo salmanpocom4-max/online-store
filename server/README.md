@@ -8,7 +8,7 @@ Backend API built with Node.js 20+, Express, and PostgreSQL.
 3. Create a private `.env` from `.env.example`.
 4. Create an empty PostgreSQL database.
 5. Review and apply `../database/schema.sql` to that database.
-6. Review and apply additive migrations in `../database/migrations/` in filename order. The expansion migration adds supporting tables for brands/attributes, suppliers/purchasing, coupons, returns, reviews, support, shipments, banners, audit history, and wishlists. It does not replace the initial schema.
+6. Review and apply additive migrations in `../database/migrations/` in filename order. This includes catalog/operations/growth, product variants, search, and the final customer identity migration. The final customer migration depends on the earlier product-variant and expansion migrations.
 7. Set `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), and the appropriate `CORS_ORIGIN` in the private server environment.
 8. Run `npm start`.
 
@@ -106,3 +106,26 @@ All these endpoints require `database/migrations/20261219_growth_features.sql` a
 - Popularity sorting uses quantities in paid/preparing/shipped/delivered orders; until real customer checkout data exists, it may be sparse.
 - `GET /api/search/suggestions?q=...` returns matching product, category, and brand suggestions for autocomplete.
 - UI autocomplete, filter controls, country/model fields in the product form, and cross-page search experience remain pending and require a reviewed design before changing the storefront or selected admin appearance.
+
+## Customer account, checkout and service APIs
+
+Customer identity and checkout are implemented in `src/customer-commerce.js` and mounted by the main API:
+- `POST /api/customer/otp/request` — requests a six-digit SMS code (5-minute expiry; at most 3 requests per phone per 15 minutes).
+- `POST /api/customer/otp/verify` — verifies the one-time code and returns a 30-day customer JWT.
+- `GET /api/customer/me` and `GET/POST /api/customer/addresses` — customer profile and saved delivery addresses.
+- `POST /api/customer/orders` — creates an order from server-side prices, locks stock rows, reserves product/variant stock transactionally, snapshots purchased lines, and requires an `Idempotency-Key` header. Only card transfer and cash on delivery are accepted; online gateway payment is deliberately not enabled.
+- `GET /api/customer/orders` — customer order history.
+- `POST /api/customer/support/tickets`, `GET /api/customer/support/tickets`, and `GET /api/customer/support/tickets/:id/messages` — customer support requests and conversation history.
+- `POST /api/customer/reviews` — review submission only for a product line in a delivered order; reviews are pending moderation.
+- `POST /api/customer/returns` — request return of quantities from a delivered order; approval, inspection, refund and restocking remain separate admin operations.
+- `POST /api/customer/wholesale-memberships` — request membership in an active wholesale/partner group; approval is still required.
+
+Configure the following only in the private server environment:
+- `CUSTOMER_OTP_PEPPER`: a random secret of at least 32 characters, separate from the JWT secret.
+- `SMS_PROVIDER_URL`: HTTPS endpoint for the selected SMS provider.
+- `SMS_PROVIDER_TOKEN`: private bearer token. The generic adapter sends JSON `{ "to": "+989...", "message": "..." }`; adapt the provider contract before enabling if the provider expects another format.
+- `JWT_SECRET`: at least 32 characters, used to sign customer and admin tokens.
+
+If SMS settings are absent, OTP requests fail closed with HTTP 503; no test code or SMS bypass is exposed. The final additive migration `20261219_z_customer_identity.sql` creates OTP challenges, order idempotency records, stock reservations, a cancellation-release trigger, and a uniqueness guard for verified-purchase reviews. When an order is cancelled, reserved stock is restored transactionally by the database trigger; when fulfillment begins, the reservation is marked consumed.
+
+This is source implementation only. The migration has not been applied, no SMS provider credentials are configured, and no live order/payment has been accepted. The customer-facing storefront UI still needs to be connected to these endpoints and tested in staging.
