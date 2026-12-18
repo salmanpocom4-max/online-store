@@ -73,7 +73,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='trg_order_stock_reservation_status') THEN
     CREATE TRIGGER trg_order_stock_reservation_status
@@ -81,7 +81,7 @@ BEGIN
     FOR EACH ROW EXECUTE FUNCTION release_cancelled_order_stock();
   END IF;
 END;
-$;
+$$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_product_reviews_one_per_order_item
   ON product_reviews(order_item_id) WHERE order_item_id IS NOT NULL;
