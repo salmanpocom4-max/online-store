@@ -27,6 +27,9 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review.
 - `GET /api/admin/customers` — authenticated customer list with search, order totals, and saved addresses.
 - `PATCH /api/admin/customers/:id` — update a customer's display name without changing their phone number or order history.
+- `GET /api/admin/inventory` — searchable inventory list; supports `low_stock=true` for products with five or fewer units.
+- `GET /api/admin/inventory/:productId/history` — recent stock movement history for a product.
+- `POST /api/admin/inventory/:productId/movements` — record incoming stock, returns, or a signed adjustment in one transaction; prevents negative stock.
 
 Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire after two hours. Product writes are restricted to owner, manager, and catalog roles. Admin passwords are stored as bcrypt hashes. SQL statements are parameterized.
 
