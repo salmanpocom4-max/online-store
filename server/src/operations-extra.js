@@ -122,5 +122,71 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت دریافت کالا ناموفق بود.'});}finally{client.release();}
   });
 
+
+  function validateCoupon(b, partial = false) {
+    if (!partial && (typeof b.code !== 'string' || !b.code.trim() || !['percent','fixed'].includes(b.discount_type) || !Number.isSafeInteger(b.discount_value))) return 'کد و نوع و مقدار تخفیف الزامی است.';
+    if (b.code !== undefined && (typeof b.code !== 'string' || !/^[A-Za-z0-9_-]{3,64}$/.test(b.code.trim()))) return 'کد تخفیف باید ۳ تا ۶۴ حرف یا عدد انگلیسی باشد.';
+    if (b.discount_type !== undefined && !['percent','fixed'].includes(b.discount_type)) return 'نوع تخفیف معتبر نیست.';
+    if (b.discount_value !== undefined && (!Number.isSafeInteger(b.discount_value) || b.discount_value < 1 || b.discount_value > 9007199254740991)) return 'مقدار تخفیف معتبر نیست.';
+    if ((b.discount_type === 'percent' || (!partial && b.discount_type === 'percent')) && b.discount_value > 100) return 'تخفیف درصدی نمی‌تواند بیشتر از ۱۰۰ درصد باشد.';
+    for (const key of ['minimum_order_toman','maximum_discount_toman']) if (b[key] !== undefined && b[key] !== null && (!Number.isSafeInteger(b[key]) || b[key] < 0)) return 'مبلغ حداقل خرید یا سقف تخفیف معتبر نیست.';
+    for (const key of ['usage_limit','per_customer_limit']) if (b[key] !== undefined && b[key] !== null && (!Number.isSafeInteger(b[key]) || b[key] < 1 || b[key] > 2147483647)) return 'محدودیت استفاده باید عدد صحیح مثبت باشد.';
+    for (const key of ['starts_at','expires_at']) if (b[key] !== undefined && b[key] !== null && (typeof b[key] !== 'string' || Number.isNaN(Date.parse(b[key])))) return 'تاریخ شروع یا پایان معتبر نیست.';
+    if (b.starts_at && b.expires_at && Date.parse(b.expires_at) <= Date.parse(b.starts_at)) return 'تاریخ پایان باید بعد از تاریخ شروع باشد.';
+    if (b.is_active !== undefined && typeof b.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
+    return null;
+  }
+
+  router.get('/api/admin/coupons', requireAdmin, allowRoles('owner','manager','catalog'), async (_req,res) => {
+    try {
+      const result=await pool.query('SELECT c.id,c.code,c.discount_type,c.discount_value,c.minimum_order_toman,c.maximum_discount_toman,c.usage_limit,c.per_customer_limit,c.starts_at,c.expires_at,c.is_active,c.created_at,COUNT(cr.id)::integer AS redemption_count FROM coupons c LEFT JOIN coupon_redemptions cr ON cr.coupon_id=c.id GROUP BY c.id ORDER BY c.created_at DESC LIMIT 200');
+      res.json({items:result.rows});
+    } catch(_error) { res.status(500).json({error:'دریافت کدهای تخفیف ناموفق بود.'}); }
+  });
+
+  router.post('/api/admin/coupons', requireAdmin, allowRoles('owner','manager','catalog'), async (req,res) => {
+    const b=req.body||{},error=validateCoupon(b);
+    if(error)return res.status(400).json({error});
+    try {
+      const result=await pool.query('INSERT INTO coupons (code,discount_type,discount_value,minimum_order_toman,maximum_discount_toman,usage_limit,per_customer_limit,starts_at,expires_at,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,code,discount_type,discount_value,minimum_order_toman,maximum_discount_toman,usage_limit,per_customer_limit,starts_at,expires_at,is_active',[b.code.trim().toUpperCase(),b.discount_type,b.discount_value,b.minimum_order_toman||0,b.maximum_discount_toman??null,b.usage_limit??null,b.per_customer_limit??null,b.starts_at||null,b.expires_at||null,req.admin.sub]);
+      await audit(req,'coupon.create','coupon',result.rows[0].id,result.rows[0]);
+      res.status(201).json({item:result.rows[0]});
+    } catch(error) {
+      if(error.code==='23505')return res.status(409).json({error:'این کد تخفیف قبلاً ثبت شده است.'});
+      res.status(500).json({error:'ثبت کد تخفیف ناموفق بود.'});
+    }
+  });
+
+  router.patch('/api/admin/coupons/:id', requireAdmin, allowRoles('owner','manager','catalog'), async (req,res) => {
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه کد تخفیف معتبر نیست.'});
+    const b=req.body||{},error=validateCoupon(b,true);
+    if(error)return res.status(400).json({error});
+    const keys=['code','discount_type','discount_value','minimum_order_toman','maximum_discount_toman','usage_limit','per_customer_limit','starts_at','expires_at','is_active'].filter(k=>Object.prototype.hasOwnProperty.call(b,k));
+    if(!keys.length)return res.status(400).json({error:'موردی برای ویرایش ارسال نشده است.'});
+    try {
+      const values=keys.map(k=>k==='code'?b[k].trim().toUpperCase():b[k]);
+      const sets=keys.map((k,i)=>k+'=
++(i+1));values.push(req.params.id);
+      const result=await pool.query('UPDATE coupons SET '+sets.join(',')+' WHERE id=
++values.length+' RETURNING id,code,discount_type,discount_value,minimum_order_toman,maximum_discount_toman,usage_limit,per_customer_limit,starts_at,expires_at,is_active',values);
+      if(!result.rowCount)return res.status(404).json({error:'کد تخفیف پیدا نشد.'});
+      await audit(req,'coupon.update','coupon',req.params.id,result.rows[0]);
+      res.json({item:result.rows[0]});
+    } catch(error) {
+      if(error.code==='23505')return res.status(409).json({error:'این کد تخفیف قبلاً ثبت شده است.'});
+      res.status(500).json({error:'ویرایش کد تخفیف ناموفق بود.'});
+    }
+  });
+
+  router.delete('/api/admin/coupons/:id', requireAdmin, allowRoles('owner','manager','catalog'), async (req,res) => {
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه کد تخفیف معتبر نیست.'});
+    try {
+      const result=await pool.query('UPDATE coupons SET is_active=FALSE WHERE id=$1 AND is_active=TRUE RETURNING id',[req.params.id]);
+      if(!result.rowCount)return res.status(404).json({error:'کد تخفیف فعال پیدا نشد.'});
+      await audit(req,'coupon.deactivate','coupon',req.params.id,{is_active:false});
+      res.json({ok:true,message:'کد تخفیف غیرفعال شد؛ سوابق استفاده حفظ شدند.'});
+    } catch(_error) { res.status(500).json({error:'غیرفعال‌سازی کد تخفیف ناموفق بود.'}); }
+  });
+
   return router;
 };
