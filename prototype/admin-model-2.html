@@ -14,6 +14,28 @@
 .admin-page[hidden]{display:none!important}
 .page-heading{font-size:18px;margin:0 0 14px}
 @media(max-width:520px){.admin-nav{display:grid;grid-template-columns:1fr 1fr}.admin-nav button{width:100%}}
+
+/* Responsive overflow safeguards */
+.wrap,.intro,.stats,.layout,.panel,.field,.two,.actions,.admin-nav,.table-wrap{min-width:0;max-width:100%}
+.layout{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field input,.field select{min-width:0;max-width:100%}
+.admin-nav a,.admin-nav button{max-width:100%;white-space:normal;text-align:center}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:720px){
+ .top{padding:12px 14px;flex-wrap:wrap}
+ .top strong,.top a{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .wrap{padding-inline:12px}
+ .panel{padding:13px}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .two{grid-template-columns:minmax(0,1fr)}
+ .admin-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .admin-nav>*{width:100%;min-width:0;padding:9px 6px!important;font-size:11px!important}
+ .actions>*{min-width:0;max-width:100%;white-space:normal}
+ table{min-width:450px}
+}
+@media(max-width:360px){.admin-nav{grid-template-columns:minmax(0,1fr)}}
+
 </style></head>
 <body>
 <header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
