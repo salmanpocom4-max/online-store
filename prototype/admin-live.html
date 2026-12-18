@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f8f5"><title>پنل متصل به سرور | فروشگاه</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}
+*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 15px;background:var(--green);color:white;font-weight:600}.top{background:#183f2d;color:white;padding:15px max(16px,calc((100% - 1050px)/2));font-weight:700}.wrap{max-width:1050px;margin:25px auto;padding:0 15px}.notice{background:#fff5df;border:1px solid #f1dfb8;color:#805b16;border-radius:12px;padding:12px;font-size:12px;line-height:1.9;margin-bottom:16px}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:14px}.panel h2{font-size:16px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:block;font-size:12px;color:#58665c}.field input{display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;color:#243329}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.secondary{background:#eaf1ec;color:#24583e}.danger{background:#a53e36}.muted{color:var(--muted);font-size:12px}.status{font-size:12px;padding:8px 10px;border-radius:9px;background:#eef3ef;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav button{background:#eaf1ec;color:#24583e}.nav button.active{background:#246447;color:white}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}.hidden{display:none!important}@media(max-width:620px){.grid{grid-template-columns:1fr}.wrap{margin:15px auto}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<header class="top">پنل مدیریت فروشگاه · اتصال به سرور</header>
+<main class="wrap">
+<div class="notice">این صفحه برای اتصال به API واقعی آماده شده، اما تا وقتی سرور و پایگاه داده راه‌اندازی نشوند، ورود و دریافت اطلاعات کار نمی‌کند. نشانی سرور را بعداً در همین صفحه وارد می‌کنیم. رمز و اطلاعات محرمانه را در GitHub یا این صفحه به‌صورت عمومی ذخیره نکن.</div>
+<section class="panel" id="connectionPanel">
+<h2>۱. تنظیم اتصال</h2>
+<label class="field">نشانی API سرور
+<input id="apiUrl" type="url" placeholder="https://api.example.com" autocomplete="url">
+</label>
+<div class="actions"><button id="healthButton" class="secondary">بررسی اتصال سرور</button></div>
+<div class="status" id="connectionStatus">هنوز اتصالی بررسی نشده است.</div>
+</section>
+<section class="panel" id="loginPanel">
+<h2>۲. ورود مدیر</h2>
+<div class="grid">
+<label class="field">شماره موبایل<input id="phone" inputmode="tel" autocomplete="username" placeholder="09xxxxxxxxx"></label>
+<label class="field">رمز عبور<input id="password" type="password" autocomplete="current-password" placeholder="رمز حساب مدیر"></label>
+</div>
+<div class="actions"><button id="loginButton">ورود به پنل</button><button id="logoutButton" class="secondary">خروج</button></div>
+<div class="status" id="loginStatus">برای ورود، ابتدا سرور باید راه‌اندازی شده باشد.</div>
+</section>
+<section class="panel hidden" id="workspace">
+<h2>۳. اطلاعات فروشگاه</h2>
+<div class="nav" id="dataNav">
+<button data-kind="products" class="active">محصولات</button><button data-kind="orders">سفارش‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button>
+</div>
+<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div>
+<div class="status" id="dataStatus">پس از ورود، یکی از بخش‌ها را انتخاب و اطلاعات را دریافت کن.</div>
+<div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
+</section>
+<p class="muted">نسخه آزمایشی اتصال: هیچ سفارش یا پرداختی از این صفحه انجام نمی‌شود. اطلاعات ورود فقط تا پایان نشست همین زبانه در حافظه موقت مرورگر نگهداری می‌شود.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let token='',kind='products';
+const labels={products:'محصولات',orders:'سفارش‌ها',customers:'مشتریان',inventory:'انبار'};
+const routes={products:'/api/admin/products',orders:'/api/admin/orders',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
+const columns={
+ products:[['name','نام محصول'],['sku','کد کالا'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
+ orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['total_toman','مبلغ (تومان)'],['status','وضعیت'],['created_at','تاریخ ثبت']],
+ customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
+ inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']]
+};
+function base(){return $('apiUrl').value.trim().replace(/\/+$/,'')}
+async function request(path,options={}){
+ const headers={'Accept':'application/json',...(options.headers||{})};
+ if(options.body)headers['Content-Type']='application/json';
+ if(token)headers.Authorization='Bearer '+token;
+ const response=await fetch(base()+path,{...options,headers});
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok)throw new Error(data.error||('خطای سرور: '+response.status));
+ return data;
+}
+function showStatus(id,msg){$(id).textContent=msg}
+$('healthButton').addEventListener('click',async()=>{
+ if(!base()){showStatus('connectionStatus','ابتدا نشانی API را وارد کن.');return}
+ showStatus('connectionStatus','در حال بررسی...');
+ try{const d=await request('/api/health');showStatus('connectionStatus',d.ok?'سرور و پایگاه داده متصل هستند.':'سرور پاسخ داد، اما پایگاه داده در دسترس نیست.')}
+ catch(e){showStatus('connectionStatus','اتصال برقرار نشد: '+e.message+'\nاگر سرور هنوز منتشر نشده باشد، این پیام طبیعی است.')}
+});
+$('loginButton').addEventListener('click',async()=>{
+ if(!base()){showStatus('loginStatus','ابتدا نشانی API سرور را وارد کن.');return}
+ const phone=$('phone').value.trim(),password=$('password').value;
+ if(!phone||!password){showStatus('loginStatus','شماره موبایل و رمز عبور را وارد کن.');return}
+ showStatus('loginStatus','در حال بررسی اطلاعات ورود...');
+ try{
+  const d=await request('/api/admin/login',{method:'POST',body:JSON.stringify({phone,password})});
+  token=d.token; $('password').value='';$('workspace').classList.remove('hidden');
+  showStatus('loginStatus','ورود موفق بود. خوش آمدید '+(d.admin?.full_name||'مدیر')+'؛ نقش: '+(d.admin?.role||'—'));
+ }catch(e){token='';showStatus('loginStatus','ورود انجام نشد: '+e.message)}
+});
+$('logoutButton').addEventListener('click',()=>{token='';$('workspace').classList.add('hidden');$('password').value='';showStatus('loginStatus','از پنل خارج شدی.');$('tableHead').innerHTML='';$('tableBody').innerHTML=''});
+$('dataNav').addEventListener('click',e=>{
+ const b=e.target.closest('[data-kind]');if(!b)return;
+ kind=b.dataset.kind;
+ document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
+ showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
+});
+$('refreshButton').addEventListener('click',async()=>{
+ if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ showStatus('dataStatus','در حال دریافت '+labels[kind]+'...');
+ try{
+  const d=await request(routes[kind]);
+  const items=Array.isArray(d.items)?d.items:[];
+  $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'</tr>';
+  $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{
+   let v=item[c[0]];
+   if(v===null||v===undefined)v='—';
+   if(Array.isArray(v))v=v.length+' نشانی';
+   if(typeof v==='object')v=JSON.stringify(v);
+   if(typeof v==='boolean')v=v?'بله':'خیر';
+   return '<td>'+escapeHtml(String(v))+'</td>';
+  }).join('')+'</tr>').join('');
+  showStatus('dataStatus',items.length+' مورد از '+labels[kind]+' دریافت شد.');
+ }catch(e){showStatus('dataStatus','دریافت اطلاعات ناموفق بود: '+e.message)}
+});
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>
+</body></html>
