@@ -355,3 +355,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added `product-detail-admin.js` syntax validation to the GitHub Actions workflow.
 - This is committed to the feature branch only. It is not deployed. The additive product-detail migration still needs to be applied to a staging database before the connected workflow can be runtime-tested. Product image upload is not implemented; this form currently accepts HTTPS image URLs. Customer review submission/moderation and a real customer cart/checkout remain separate unfinished work.
 - No production data, existing images, WordPress/WooCommerce installation, or database was changed.
+
+
+## Product reviews connected to customer purchase flow (2026-12-19)
+- The public product detail endpoint now reads customer reviews from the existing `product_reviews` table and displays only manager-approved reviews; the average score and count use the same approved set.
+- Added a «دیدگاه‌ها» section to the main connected admin panel, using the existing review list and moderation APIs. Managers can approve or reject pending reviews from the same panel.
+- Customer review submission already exists in the customer API and is restricted to items in delivered orders; new reviews remain pending until moderation.
+- No review records were moved, deleted, or rewritten. The separate `product_detail_reviews` table from the earlier additive migration is not used by the public review display.
