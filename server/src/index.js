@@ -339,6 +339,58 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
   }
 });
 
+
+app.get('/api/admin/customers', requireAdmin, allowRoles('owner', 'manager', 'orders', 'support'), async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.full_name, c.phone, c.created_at,
+              COUNT(DISTINCT o.id)::integer AS order_count,
+              COALESCE(SUM(o.total_toman) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS total_purchase_toman,
+              COALESCE(
+                json_agg(json_build_object(
+                  'id', a.id, 'title', a.title, 'recipient_name', a.recipient_name,
+                  'recipient_phone', a.recipient_phone, 'province', a.province,
+                  'city', a.city, 'postal_code', a.postal_code,
+                  'address', a.address, 'is_default', a.is_default
+                ) ORDER BY a.is_default DESC, a.id DESC) FILTER (WHERE a.id IS NOT NULL),
+                '[]'::json
+              ) AS addresses
+       FROM customers c
+       LEFT JOIN orders o ON o.customer_id = c.id
+       LEFT JOIN customer_addresses a ON a.customer_id = c.id
+       WHERE ($1 = '' OR c.phone ILIKE '%' || $1 || '%' OR COALESCE(c.full_name, '') ILIKE '%' || $1 || '%')
+       GROUP BY c.id
+       ORDER BY c.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [search, limit, offset]
+    );
+    res.json({ items: result.rows, limit, offset });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت فهرست مشتریان ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/customers/:id', requireAdmin, allowRoles('owner', 'manager', 'support'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه مشتری معتبر نیست.' });
+  const fullName = req.body && req.body.full_name;
+  if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 160) {
+    return res.status(400).json({ error: 'نام مشتری باید بین ۱ تا ۱۶۰ نویسه باشد.' });
+  }
+  try {
+    const result = await pool.query(
+      'UPDATE customers SET full_name=$1, updated_at=NOW() WHERE id=$2 RETURNING id, full_name, phone, updated_at',
+      [fullName.trim(), req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'مشتری پیدا نشد.' });
+    res.json({ item: result.rows[0] });
+  } catch (_error) {
+    res.status(500).json({ error: 'ویرایش اطلاعات مشتری ناموفق بود.' });
+  }
+});
+
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
 const port = Number(process.env.PORT) || 3000;
