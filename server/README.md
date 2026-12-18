@@ -139,3 +139,14 @@ The additive migration `20261220_shipping_quotes.sql` adds a shipping-quote stat
 
 ## Progressive Web App (PWA)
 The storefront includes a web app manifest, SVG app icon, and a service worker for an offline static shell. The service worker caches only the storefront HTML/CSS/JavaScript/manifest/icon and deliberately bypasses all API requests, so customer accounts, orders, payments, and other private data are never cached for offline use. PWA installation requires HTTPS and a hosting origin that permits service workers. This does not replace a native Android/iOS application.
+
+
+## Notification delivery worker
+The queue worker is available with `npm run worker:notifications`. It claims queued messages with PostgreSQL row locks (`SKIP LOCKED`), sends them through configured HTTPS JSON endpoints, records provider message IDs, and retries failures with capped exponential backoff. It only sends messages already placed in `notification_outbox`; order confirmation SMS is queued only when an active `order.created` SMS template exists and transactional SMS preference is enabled.
+
+Configure privately:
+- `SMS_DELIVERY_URL` and `SMS_DELIVERY_TOKEN` for SMS outbox delivery.
+- `EMAIL_DELIVERY_URL` and `EMAIL_DELIVERY_TOKEN` for email outbox delivery.
+- `NOTIFICATION_POLL_MS` optionally controls idle polling (minimum 1 second).
+
+The generic worker posts JSON `{ "to": "...", "subject": "...", "message": "..." }` with bearer authorization. Adapt the provider adapter to the exact selected vendor contract before enabling it. This worker is not running on any server yet, and no provider credentials are configured.
