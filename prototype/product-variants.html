@@ -6,6 +6,25 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}.top{background:#183f2d;color:white;padding:13px max(16px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;gap:12px}.top a{color:white;text-decoration:none;font-size:12px}.wrap{max-width:1080px;margin:26px auto;padding:0 16px}.intro{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px}.intro h1{font-size:22px;margin:0 0 5px}.intro p,.hint{font-size:11px;color:var(--muted);line-height:1.9;margin:0}.demo{background:#fff5df;color:#805b16;border:1px solid #f1dfb8;padding:10px 13px;border-radius:10px;font-size:11px;line-height:1.9}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:14px}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px}.panel h2{font-size:15px;margin:0 0 13px}.field{display:block;margin:11px 0}.field span{display:block;font-size:11px;margin-bottom:6px;color:#59675d}.field input,.field select{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:white;font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btn{border:0;border-radius:9px;padding:10px 14px;font-size:12px}.primary{background:var(--green);color:white}.secondary{background:#edf4ee;color:var(--green)}.danger{background:#fff0ef;color:#a33d38}.notice{font-size:11px;color:var(--green);min-height:20px;margin-top:9px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:right;padding:10px 7px;border-bottom:1px solid var(--line);font-size:11px}th{color:var(--muted)}.empty{text-align:center;padding:20px;color:var(--muted);font-size:12px}.status{background:#edf5ee;color:#286344;border-radius:20px;padding:4px 8px;font-size:10px}@media(max-width:720px){.layout{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}.wrap{margin:18px auto}}
+
+/* Responsive overflow safeguards */
+.top,.wrap,.intro,.layout,.panel,.field,.two,.actions,.table-wrap{min-width:0;max-width:100%}
+.layout{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field input,.field select{min-width:0;max-width:100%}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:720px){
+ .top{padding:12px 14px;flex-wrap:wrap}
+ .top strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .top a{max-width:100%;white-space:normal}
+ .wrap{padding-inline:12px}
+ .panel{padding:13px}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .two{grid-template-columns:minmax(0,1fr)}
+ .actions>*{min-width:0;max-width:100%;white-space:normal}
+ table{min-width:520px}
+}
+
 </style></head>
 <body>
 <header class="top"><strong>فروشگاه من | مدیریت تنوع محصولات</strong><a href="admin-model-2.html">بازگشت به پنل مدیریت ←</a></header>
