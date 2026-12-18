@@ -60,6 +60,29 @@
 <div class="table-wrap"><table><thead><tr><th>نام مشتری</th><th>شماره موبایل</th><th>شهر و استان</th><th>کد پستی</th><th>نشانی</th><th>عملیات</th></tr></thead><tbody id="customerRows"></tbody></table><div class="empty" id="customerEmpty">هنوز مشتری‌ای ثبت نشده است.</div></div>
 </section>
 
+
+<section class="panel" style="margin-top:16px">
+<h2>تنظیمات پرداخت و هزینه ارسال</h2>
+<p class="hint">این تنظیمات فعلاً نمایشی هستند و پرداخت واقعی انجام نمی‌دهند. اطلاعات بانکی محرمانه یا رمز در این صفحه وارد نکن.</p>
+<h3 style="font-size:13px;margin:18px 0 8px">روش‌های پرداخت قابل نمایش به مشتری</h3>
+<div class="two">
+<label class="field"><span><input id="payOnline" type="checkbox" style="width:auto;height:auto;margin-left:7px"> پرداخت آنلاین از درگاه</span></label>
+<label class="field"><span><input id="payTransfer" type="checkbox" style="width:auto;height:auto;margin-left:7px"> کارت‌به‌کارت</span></label>
+</div>
+<label class="field"><span>توضیح پرداخت کارت‌به‌کارت (اختیاری)</span><input id="transferDescription" maxlength="180" placeholder="پس از ثبت سفارش، اطلاعات پرداخت به مشتری اعلام می‌شود."></label>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h3 style="font-size:13px;margin:0 0 8px">هزینه ارسال</h3>
+<label class="field"><span>روش محاسبه هزینه ارسال</span><select id="shippingMode"><option value="manual">تعیین هزینه توسط مدیر برای هر سفارش</option><option value="fixed">هزینه ثابت برای همه سفارش‌ها</option><option value="free">ارسال رایگان</option></select></label>
+<div class="two">
+<label class="field"><span>هزینه ثابت ارسال (تومان)</span><input id="shippingAmount" type="number" min="0" placeholder="مثلاً 75000"></label>
+<label class="field"><span>حداقل مبلغ برای ارسال رایگان (تومان، اختیاری)</span><input id="freeShippingThreshold" type="number" min="0" placeholder="خالی = غیرفعال"></label>
+</div>
+<label class="field"><span>توضیح ارسال برای مشتری (اختیاری)</span><input id="shippingDescription" maxlength="180" placeholder="هزینه ارسال پس از بررسی نشانی مشخص می‌شود."></label>
+<div class="actions"><button class="primary" type="button" id="saveStoreSettings">ذخیره تنظیمات آزمایشی</button><button class="secondary" type="button" id="resetStoreSettings">بازگردانی پیش‌فرض</button></div>
+<div class="notice" id="settingsNotice" role="status"></div>
+<div class="demo" style="margin-top:12px" id="settingsPreview">تنظیمات پرداخت و ارسال هنوز ذخیره نشده است.</div>
+</section>
+
 </main>
 <script>
 const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1', ORDER_KEY='store_demo_orders_v1';
@@ -198,5 +221,38 @@ $('customerRows').addEventListener('click',e=>{
  $('customerNotice').textContent='مشتری از فهرست آزمایشی حذف شد.';
 });
 renderCustomers();
+
+
+const STORE_SETTINGS_KEY='store_demo_checkout_settings_v1';
+const defaultStoreSettings={payOnline:true,payTransfer:true,transferDescription:'',shippingMode:'manual',shippingAmount:0,freeShippingThreshold:'',shippingDescription:'هزینه ارسال پس از بررسی نشانی مشخص می‌شود.'};
+function readStoreSettings(){try{return {...defaultStoreSettings,...JSON.parse(localStorage.getItem(STORE_SETTINGS_KEY)||'{}')}}catch{return {...defaultStoreSettings}}}
+function updateSettingsPreview(s){
+ const methods=[s.payOnline?'پرداخت آنلاین':'',s.payTransfer?'کارت‌به‌کارت':''].filter(Boolean);
+ const shipping=s.shippingMode==='manual'?'هزینه ارسال را مدیر تعیین می‌کند':s.shippingMode==='free'?'ارسال رایگان':'هزینه ثابت '+money(Number(s.shippingAmount||0))+' تومان';
+ const threshold=s.freeShippingThreshold!==''?'؛ ارسال رایگان از '+money(Number(s.freeShippingThreshold))+' تومان':'';
+ $('settingsPreview').textContent='روش‌های پرداخت: '+(methods.join(' و ')||'هیچ روشی فعال نیست')+' | '+shipping+threshold;
+}
+function loadStoreSettings(){
+ const s=readStoreSettings();
+ $('payOnline').checked=s.payOnline;$('payTransfer').checked=s.payTransfer;
+ $('transferDescription').value=s.transferDescription;
+ $('shippingMode').value=s.shippingMode;$('shippingAmount').value=s.shippingAmount||'';
+ $('freeShippingThreshold').value=s.freeShippingThreshold;
+ $('shippingDescription').value=s.shippingDescription;
+ updateSettingsPreview(s);
+}
+$('saveStoreSettings').addEventListener('click',()=>{
+ const s={payOnline:$('payOnline').checked,payTransfer:$('payTransfer').checked,transferDescription:$('transferDescription').value.trim(),shippingMode:$('shippingMode').value,shippingAmount:Number($('shippingAmount').value||0),freeShippingThreshold:$('freeShippingThreshold').value.trim(),shippingDescription:$('shippingDescription').value.trim()};
+ if(!s.payOnline&&!s.payTransfer){$('settingsNotice').textContent='حداقل یک روش پرداخت را فعال نگه دار.';return}
+ if(!Number.isFinite(s.shippingAmount)||s.shippingAmount<0|| (s.freeShippingThreshold!==''&&(!Number.isFinite(Number(s.freeShippingThreshold))||Number(s.freeShippingThreshold)<0))){$('settingsNotice').textContent='مبلغ‌های ارسال باید صفر یا بیشتر باشند.';return}
+ if(s.shippingMode==='fixed'&&s.shippingAmount<=0){$('settingsNotice').textContent='برای هزینه ثابت، مبلغی بیشتر از صفر وارد کن.';return}
+ localStorage.setItem(STORE_SETTINGS_KEY,JSON.stringify(s));updateSettingsPreview(s);$('settingsNotice').textContent='تنظیمات آزمایشی ذخیره شد.';
+});
+$('resetStoreSettings').addEventListener('click',()=>{
+ if(!confirm('تنظیمات پرداخت و ارسال به حالت پیش‌فرض برگردد؟'))return;
+ localStorage.removeItem(STORE_SETTINGS_KEY);loadStoreSettings();$('settingsNotice').textContent='تنظیمات به حالت پیش‌فرض برگشت.';
+});
+$('shippingMode').addEventListener('change',()=>{$('shippingAmount').disabled=$('shippingMode').value!=='fixed'});
+loadStoreSettings();$('shippingAmount').disabled=$('shippingMode').value!=='fixed';
 
 </script></body></html>
