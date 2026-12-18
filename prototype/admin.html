@@ -31,6 +31,7 @@
 const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1';
 const defaultCategories=['دیجیتال','خانه و آشپزخانه','پوشاک و اکسسوری','ابزار','زیبایی و سلامت','سایر'];
 let products=JSON.parse(localStorage.getItem(KEY)||'[]'), categories=JSON.parse(localStorage.getItem(CATEGORY_KEY)||'null')||defaultCategories, editing=null;
+categories=[...new Set([...categories,...products.map(p=>p.category).filter(Boolean)])];
 const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(n);
 function persist(){localStorage.setItem(KEY,JSON.stringify(products));render()}
 function saveCategories(){localStorage.setItem(CATEGORY_KEY,JSON.stringify(categories));renderCategories()}
@@ -107,7 +108,7 @@ $('importButton').addEventListener('click',async()=>{
    }
   }
   if(!imported.length)throw new Error('محصول معتبری پیدا نشد. نام ستون‌ها و قیمت و موجودی را بررسی کن.');
-  products=products.concat(imported);persist();
+  products=products.concat(imported);categories=[...new Set([...categories,...imported.map(p=>p.category)])];saveCategories();persist();
   $('importNotice').textContent=money(imported.length)+' محصول به فهرست آزمایشی اضافه شد.';
   $('excelFile').value='';
  }catch(err){$('importNotice').textContent=err.message||'خواندن فایل ناموفق بود.'}
