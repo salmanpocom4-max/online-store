@@ -217,8 +217,9 @@ async function fetchLiveCatalog(){
   const response=await fetch(apiBase.replace(/\/+$/,'')+'/api/products?'+params.toString(),{headers:{Accept:'application/json'}});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();if(requestId!==liveRequestId)return;
+  const items=[...(data.items||[])];if(sort==='name')items.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fa'));
   const grid=document.getElementById('productGrid');
-  grid.innerHTML=(data.items||[]).map(renderLiveProduct).join('');
+  grid.innerHTML=items.map(renderLiveProduct).join('');
   cards=[...grid.querySelectorAll('.product-card')];
   cards.forEach(card=>{
    attachVariantPicker(card);
