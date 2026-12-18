@@ -1,21 +1,30 @@
 # Online Store API
 
-Backend starter built with Node.js, Express, and PostgreSQL.
+Backend API built with Node.js 20+, Express, and PostgreSQL.
 
-## Local/server setup
-1. Use Node.js 20 or newer.
+## Setup
+1. Install Node.js 20 or newer.
 2. Run `npm install` in this directory.
-3. Create a private `.env` file using `.env.example` as a guide.
+3. Create a private `.env` from `.env.example`.
 4. Create an empty PostgreSQL database.
 5. Review and apply `../database/schema.sql` to that database.
-6. Run `npm start`.
+6. Set `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), and the appropriate `CORS_ORIGIN` in the private server environment.
+7. Run `npm start`.
+
+## Create the first owner
+Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN_PHONE`, and `ADMIN_PASSWORD` (at least 12 characters). Run `npm run create-owner` once. The script refuses to create an owner if any admin already exists. Remove the three `ADMIN_*` variables immediately after successful creation. Never put credentials in Git or send them in chat.
 
 ## Endpoints
 - `GET /api/health` — API and database health check.
 - `GET /api/categories` — active categories.
 - `GET /api/products` — active products; supports `q`, `category`, `limit`, and `offset`.
+- `POST /api/admin/login` — admin phone/password login; limited to five attempts per 15 minutes per IP.
+- `GET /api/admin/products` — authenticated product list.
+- `POST /api/admin/products` — create product.
+- `PATCH /api/admin/products/:id` — edit product and record stock adjustments.
+- `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
+
+Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire after two hours. Product writes are restricted to owner, manager, and catalog roles. Admin passwords are stored as bcrypt hashes. SQL statements are parameterized.
 
 ## Important
-This is an initial read-only API foundation. Admin/customer login, OTP, order creation, inventory transactions, payment verification, and the admin UI connection are not implemented yet. Do not expose a production database until authentication, authorization, HTTPS, backups, and rate limiting are completed.
-
-Secrets belong only in the server's environment, never in Git.
+This API code has not yet been deployed or tested against a live database. Do not expose a production database until HTTPS, backups, environment secrets, and deployment settings are configured. Customer OTP/SMS, order creation, payments, and the admin UI connection are not implemented yet.
