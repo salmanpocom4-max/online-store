@@ -17,11 +17,16 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 
 ## Endpoints
 - `GET /api/admin/categories` — authenticated category list with product counts.
+- `GET /api/admin/brands`, `POST /api/admin/brands`, `PATCH /api/admin/brands/:id`, `DELETE /api/admin/brands/:id` — manage brands; delete is soft deactivation.
+- `GET /api/admin/product-attributes`, `POST /api/admin/product-attributes` — manage the specification dictionary.
+- `PUT /api/admin/products/:id/attributes` — add or update product specification values transactionally; omitted existing values are preserved.
 - `POST /api/admin/categories` — create a category with an optional parent.
 - `PATCH /api/admin/categories/:id` — edit category fields and prevent parent cycles.
 - `DELETE /api/admin/categories/:id` — deactivate a category without deleting its data or products.
 - `GET /api/health` — API and database health check.
 - `GET /api/categories` — active categories.
+- `GET /api/brands` — active brands for the storefront.
+- `GET /api/products/:id/attributes` — public specifications for an active product.
 - `GET /api/products` — active products; supports `q`, `category`, `limit`, and `offset`.
 - `POST /api/admin/login` — admin phone/password login; limited to five attempts per 15 minutes per IP.
 - `GET /api/admin/products` — authenticated product list.
@@ -38,7 +43,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `GET /api/admin/inventory/:productId/history` — recent stock movement history for a product.
 - `POST /api/admin/inventory/:productId/movements` — record incoming stock, returns, or a signed adjustment in one transaction; prevents negative stock.
 
-Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire after two hours. Product writes are restricted to owner, manager, and catalog roles. Admin passwords are stored as bcrypt hashes. SQL statements are parameterized.
+Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire after two hours. Product and brand/specification writes are restricted to owner, manager, and catalog roles. Admin passwords are stored as bcrypt hashes. SQL statements are parameterized.
 
 ## Important
 This API code has not yet been deployed or tested against a live database. Do not expose a production database until HTTPS, backups, environment secrets, and deployment settings are configured. Customer OTP/SMS, customer-facing order creation, receipt upload/storage, and online payment gateway integration are not implemented yet. Manual card-transfer payment listing and review endpoints are present, but require a deployed API and database. A separate connection-ready admin page is available at `prototype/admin-live.html`; it can check API health, log in, and read products, categories, orders, payments, customers, and inventory after the API is deployed. The existing demo admin page remains separate and continues to use browser-local sample data.
