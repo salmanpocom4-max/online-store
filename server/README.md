@@ -8,7 +8,7 @@ Backend API built with Node.js 20+, Express, and PostgreSQL.
 3. Create a private `.env` from `.env.example`.
 4. Create an empty PostgreSQL database.
 5. Review and apply `../database/schema.sql` to that database.
-6. Review and apply additive migrations in `../database/migrations/` in filename order. This includes catalog/operations/growth, product variants, search, and the final customer identity migration. The final customer migration depends on the earlier product-variant and expansion migrations.
+6. Review and apply additive migrations in `../database/migrations/` in filename order. This includes catalog/operations/growth, product variants, search, customer identity, shipping quotes, product detail, and the checkout/returns/payment-attempt migration. The final migrations depend on earlier catalog and customer tables.
 7. Set `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), and the appropriate `CORS_ORIGIN` in the private server environment.
 8. Run `npm start`.
 
@@ -25,7 +25,8 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `GET /api/admin/purchase-orders`, `POST /api/admin/purchase-orders` — create/list supplier purchase orders.
 - `POST /api/admin/purchase-orders/:id/receive` — receive all or part of a purchase order; product stock and stock-movement history are updated in one transaction.
 - `GET /api/admin/coupons`, `POST /api/admin/coupons`, `PATCH /api/admin/coupons/:id`, `DELETE /api/admin/coupons/:id` — manage percentage/fixed coupon campaigns, dates, minimum basket, usage limits, and soft deactivation.
-- `GET /api/admin/returns` and `PATCH /api/admin/returns/:id/review` — list and review return requests. Approval is limited to delivered orders and checks that accepted return quantities do not exceed purchased quantities.
+- `GET /api/admin/returns`, `PATCH /api/admin/returns/:id/review`, and `PATCH /api/admin/returns/:id/receive` — list, review, and record physical receipt of return requests. Receipt records a per-item resolution and only restocks when the authorized manager explicitly confirms that the item is resalable.
+- `POST /api/admin/returns/:id/refund` — records a manually completed refund only after physical receipt, paid-order validation, a bounded refund amount, and a real transfer reference. It does not initiate a bank transfer.
 - `GET /api/admin/reviews` and `PATCH /api/admin/reviews/:id/moderate` — list and moderate product reviews.
 - `GET /api/admin/brands`, `POST /api/admin/brands`, `PATCH /api/admin/brands/:id`, `DELETE /api/admin/brands/:id` — manage brands; delete is soft deactivation.
 - `GET /api/admin/product-attributes`, `POST /api/admin/product-attributes` — manage the specification dictionary.
@@ -33,6 +34,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `POST /api/admin/categories` — create a category with an optional parent.
 - `PATCH /api/admin/categories/:id` — edit category fields and prevent parent cycles.
 - `DELETE /api/admin/categories/:id` — deactivate a category without deleting its data or products.
+- `POST /api/guest/orders` — guest checkout without account registration or OTP; requires name, Iranian mobile number, delivery address, allowed current payment method, cart lines, and an `Idempotency-Key`. Stock and prices are revalidated on the server.
 - `GET /api/health` — API and database health check.
 - `GET /api/categories` — active categories.
 - `GET /api/brands` — active brands for the storefront.
@@ -45,7 +47,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `POST /api/admin/products/import` — transactionally import a batch of 1–25 new products and create initial stock movements; duplicate SKU/slug or invalid references roll back the entire current batch. This endpoint does not update existing products.
 - `PATCH /api/admin/products/:id` — edit product and record stock adjustments.
 - `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
-- `GET /api/admin/orders` — authenticated order list; supports `status`, `q`, `limit`, and `offset`.
+- `GET /api/admin/orders` — authenticated order list; supports `status`, `q`, `limit`, and `offset`; includes whether checkout used a customer account or guest checkout.
 - `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review. Non-cancelled fulfillment transitions require customer acceptance of the shipping quote.
 - `PATCH /api/admin/orders/:id/shipping-quote` — set the shipping fee in toman and send the quote to the customer for acceptance.
 - `GET /api/admin/payments` — authenticated payment list; supports status and customer/order search.
@@ -150,3 +152,12 @@ Configure privately:
 - `NOTIFICATION_POLL_MS` optionally controls idle polling (minimum 1 second).
 
 The generic worker posts JSON `{ "to": "...", "subject": "...", "message": "..." }` with bearer authorization. Adapt the provider adapter to the exact selected vendor contract before enabling it. This worker is not running on any server yet, and no provider credentials are configured.
+
+
+## Guest checkout, returns and online payment preparation
+
+- Guest checkout creates or reuses the customer record by normalized Iranian mobile number, stores the delivery address, and creates the order through the same transactional price/stock reservation path as account checkout. No OTP or customer account login is required at checkout. The phone number can later be verified through the normal OTP flow to access order history.
+- Guest order creation is rate-limited per IP and protected by an idempotency key. Guest/account origin is stored on the order for admin reporting. Apply `database/migrations/20261222_checkout_returns_payments.sql` before using the new route or return lifecycle fields.
+- Return lifecycle: approve request → record physical receipt and resolution → optionally restock only after an explicit resalable-item confirmation → record a manually completed refund with a real transfer reference. The system never claims to transfer money automatically.
+- Online payment remains disabled. `database/migrations/20261222_checkout_returns_payments.sql` creates provider-neutral payment-attempt storage. See `PAYMENT_GATEWAY.md` for the backend adapter contract, currency handling, callback verification, and secret-management requirements. Zarinpal is only a possible provider; no merchant credentials or provider-specific behavior are assumed.
+- No migration has been applied to a live database, no gateway credentials have been configured, and no production deployment has occurred.
