@@ -208,3 +208,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added optional country-of-origin to admin product API payloads; the admin form has not yet been changed.
 - Not yet done: migration execution, PostgreSQL runtime/query-plan tests, autocomplete UI, filter controls, cross-page search UI, and customer-side end-to-end testing. Popularity uses recorded paid/shipped/delivered order quantities and will become meaningful after real orders exist.
 - No storefront/admin visual change, live database migration, external service connection, or deployment was performed.
+
+
+## Product variants and smart search preview (2026-12-19)
+- Created a separate product-variant management preview page linked from the selected admin model 2 panel. It supports up to three named option pairs per variant (for example color, size, model), a per-variant SKU, price, and stock quantity, duplicate-combination checks, editing, and soft deactivation.
+- Variant preview data is stored under a separate browser-local key and does not overwrite or migrate the existing demo product records.
+- Improved the demo storefront search with Persian character/digit normalization, typo-tolerant matching, and browser autocomplete suggestions. The preview searches product name/category and optional SKU/brand/model metadata when present.
+- The API already contains server-side variant CRUD and fuzzy suggestion routes; this change does not apply database migrations or connect the demo preview to the live API.
+- Work is committed on branch `feature/product-variants-smart-search`; it has not been merged into the default branch or deployed. No production database, WordPress/WooCommerce installation, or customer data was changed.
+- Remaining work: customer-facing variant selection/cart pricing, actual admin-to-API authentication and integration, search filters for brand/model/price/stock/country, and staging end-to-end tests. CI has not yet been confirmed for this branch.
