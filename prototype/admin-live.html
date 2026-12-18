@@ -60,7 +60,7 @@ const columns={
  orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['total_toman','مبلغ (تومان)'],['status','وضعیت'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']],
- payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['created_at','تاریخ ثبت']]
+ payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']]
 };
 function base(){return $('apiUrl').value.trim().replace(/\/+$/,'')}
 async function request(path,options={}){
@@ -122,7 +122,7 @@ $('refreshButton').addEventListener('click',async()=>{
   const items=Array.isArray(d.items)?d.items:[];
   if(kind==='payments'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
-   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.method==='card_transfer'&&item.status==='pending'?'<button data-pay-review="verified" data-pay-id="'+item.id+'">تأیید</button> <button class="danger" data-pay-review="rejected" data-pay-id="'+item.id+'">رد پرداخت</button>':'—')+'</td></tr>').join('');
+   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{let v=item[c[0]];if(c[0]==='receipt_image_url'){const url=typeof v==='string'&&/^https:\\/\\//i.test(v)?v:'';return '<td>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">مشاهده رسید</a>':'—')+'</td>'}if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.method==='card_transfer'&&item.status==='pending'?'<button data-pay-review="verified" data-pay-id="'+item.id+'">تأیید</button> <button class="danger" data-pay-review="rejected" data-pay-id="'+item.id+'">رد پرداخت</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' پرداخت دریافت شد. فقط پرداخت‌های کارت‌به‌کارتِ در انتظار بررسی قابل اقدام هستند.');
   }else if(kind==='categories'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
