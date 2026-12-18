@@ -26,11 +26,25 @@
 <div class="actions"><button class="secondary" type="button" id="importButton">افزودن محصولات فایل</button><button class="secondary" type="button" id="templateButton">دریافت فایل نمونه</button></div>
 <div class="notice" id="importNotice" role="status"></div>
 <p class="hint">ستون‌های فایل باید شامل «نام محصول»، «دسته‌بندی»، «قیمت» و «موجودی» باشند. ورود گروهی در این نسخه فقط روی همین مرورگر انجام می‌شود.</p></section>
-</div></main>
+</div>
+<section class="panel" style="margin-top:16px">
+<h2>مدیریت سفارش‌ها</h2>
+<p class="hint">این بخش برای تمرین مدیریت سفارش‌هاست. سفارش‌هایی که اینجا ثبت می‌کنی واقعی نیستند و فقط در همین مرورگر می‌مانند.</p>
+<div class="two">
+<label class="field"><span>نام مشتری</span><input id="orderCustomer" maxlength="80" placeholder="نام مشتری"></label>
+<label class="field"><span>شماره تماس</span><input id="orderPhone" inputmode="tel" maxlength="15" placeholder="09xxxxxxxxx"></label>
+<label class="field"><span>مبلغ سفارش (تومان)</span><input id="orderAmount" type="number" min="0" placeholder="مثلاً 850000"></label>
+<label class="field"><span>وضعیت اولیه</span><select id="orderStatus"><option value="pending_review">در انتظار تأیید مدیر</option><option value="approved">تأیید شده</option></select></label>
+</div>
+<div class="actions"><button class="primary" type="button" id="addOrderButton">ثبت سفارش آزمایشی</button></div>
+<div class="notice" id="orderNotice" role="status"></div>
+<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>شماره</th><th>مشتری</th><th>تماس</th><th>مبلغ</th><th>وضعیت</th><th>تغییر وضعیت</th></tr></thead><tbody id="orderRows"></tbody></table><div class="empty" id="orderEmpty">هنوز سفارشی ثبت نشده است.</div></div>
+</section>
+</main>
 <script>
-const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1';
+const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1', ORDER_KEY='store_demo_orders_v1';
 const defaultCategories=['دیجیتال','خانه و آشپزخانه','پوشاک و اکسسوری','ابزار','زیبایی و سلامت','سایر'];
-let products=JSON.parse(localStorage.getItem(KEY)||'[]'), categories=JSON.parse(localStorage.getItem(CATEGORY_KEY)||'null')||defaultCategories, editing=null;
+let products=JSON.parse(localStorage.getItem(KEY)||'[]'), categories=JSON.parse(localStorage.getItem(CATEGORY_KEY)||'null')||defaultCategories, orders=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]'), editing=null;
 categories=[...new Set([...categories,...products.map(p=>p.category).filter(Boolean)])];
 const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(n);
 function persist(){localStorage.setItem(KEY,JSON.stringify(products));render()}
@@ -114,4 +128,26 @@ $('importButton').addEventListener('click',async()=>{
  }catch(err){$('importNotice').textContent=err.message||'خواندن فایل ناموفق بود.'}
 });
 renderCategories();render();
+
+const orderLabels={pending_review:'در انتظار تأیید مدیر',approved:'تأیید شده',preparing:'در حال آماده‌سازی',shipped:'ارسال شده',cancelled:'لغو شده'};
+function renderOrders(){
+ $('orderEmpty').hidden=orders.length>0;
+ $('orderRows').innerHTML=orders.map(o=>'<tr><td>#'+money(o.id)+'</td><td>'+escapeHtml(o.customer)+'</td><td>'+escapeHtml(o.phone)+'</td><td>'+money(o.amount)+' تومان</td><td><span class="status">'+orderLabels[o.status]+'</span></td><td><select data-order-status="'+o.id+'" aria-label="وضعیت سفارش"><option value="pending_review" '+(o.status==='pending_review'?'selected':'')+'>در انتظار تأیید</option><option value="approved" '+(o.status==='approved'?'selected':'')+'>تأیید شده</option><option value="preparing" '+(o.status==='preparing'?'selected':'')+'>آماده‌سازی</option><option value="shipped" '+(o.status==='shipped'?'selected':'')+'>ارسال شده</option><option value="cancelled" '+(o.status==='cancelled'?'selected':'')+'>لغو شده</option></select></td></tr>').join('');
+}
+$('addOrderButton').addEventListener('click',()=>{
+ const customer=$('orderCustomer').value.trim(),phone=$('orderPhone').value.trim(),amount=Number($('orderAmount').value);
+ if(!customer||!phone||!/^09[0-9]{9}$/.test(phone)||!Number.isFinite(amount)||amount<=0){$('orderNotice').textContent='نام، شماره موبایل معتبر و مبلغ بیشتر از صفر را وارد کن.';return}
+ orders.unshift({id:Date.now(),customer,phone,amount,status:$('orderStatus').value});
+ localStorage.setItem(ORDER_KEY,JSON.stringify(orders));renderOrders();
+ $('orderCustomer').value='';$('orderPhone').value='';$('orderAmount').value='';
+ $('orderNotice').textContent='سفارش آزمایشی ثبت شد.';
+});
+$('orderRows').addEventListener('change',e=>{
+ const id=Number(e.target.dataset.orderStatus);if(!id)return;
+ const order=orders.find(o=>o.id===id);if(!order)return;
+ order.status=e.target.value;localStorage.setItem(ORDER_KEY,JSON.stringify(orders));renderOrders();
+ $('orderNotice').textContent='وضعیت سفارش به‌روزرسانی شد.';
+});
+
+renderOrders();
 </script></body></html>
