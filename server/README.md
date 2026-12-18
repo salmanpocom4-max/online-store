@@ -69,3 +69,15 @@ This API code has not yet been deployed or tested against a live database. Do no
 - Set `PUBLIC_SITE_URL` to the canonical public storefront origin before enabling sitemap discovery. It must be an HTTPS URL in staging/production.
 
 The new additive migration `database/migrations/20261219_growth_features.sql` adds wholesale customer groups and price lists, notification templates/preferences/outbox, and exchange-rate snapshots. It does not configure a messaging provider, send messages, retrieve exchange rates, or enable foreign-currency checkout. Apply migrations only to a reviewed staging database when deployment is explicitly approved.
+
+
+## Wholesale, support and notification administration APIs
+
+- `GET/POST /api/admin/customer-groups`: create/list retail, wholesale, and partner groups.
+- `GET /api/admin/wholesale-memberships` and `PATCH /api/admin/wholesale-memberships/:id/review`: review membership requests.
+- `GET/POST /api/admin/wholesale-price-lists`: create tiered price lists with per-product minimum and pack quantities. Price resolution at checkout is not yet enabled.
+- `GET /api/admin/support/tickets`, `GET /api/admin/support/tickets/:id/messages`, `POST /api/admin/support/tickets/:id/reply`, and `PATCH /api/admin/support/tickets/:id`: admin support inbox and replies. Customer ticket creation/authentication is still pending.
+- `GET/POST /api/admin/notification-templates`: manage SMS/email templates; no delivery worker or provider is configured.
+- `GET /api/currency-rates`: reads the latest stored IRR exchange-rate snapshots. No external FX feed is configured.
+
+All these endpoints require `database/migrations/20261219_growth_features.sql` and the earlier feature migration. Do not treat stored rates as live until a verified provider and update process are configured.
