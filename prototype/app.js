@@ -242,7 +242,7 @@ function ensureCustomerModal(){
    }else if(form.dataset.customerForm==='place-order'){
     placeCustomerOrder(form.elements.address_id.value,form.elements.payment_method.value);
    }else if(form.dataset.customerForm==='guest-checkout'){
-    await placeGuestOrder(Object.fromEntries(new FormData(form).entries()));
+    await placeGuestOrder(form);
    }else if(form.dataset.customerForm==='support-ticket'){
     await customerRequest('/api/customer/support/tickets',{method:'POST',body:JSON.stringify({subject:form.elements.subject.value,message:form.elements.message.value})});
     showToast('درخواست پشتیبانی ثبت شد.');showCustomerSupport();
@@ -382,10 +382,11 @@ function showGuestCheckoutForm(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='خرید بدون ثبت‌نام';customerModal.querySelector('.customer-modal-note').textContent='برای ارسال سفارش، اطلاعات تماس و نشانی را وارد کن؛ ساخت حساب و کد پیامکی لازم نیست.';customerModal.querySelector('.customer-modal-error').textContent='';
  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="guest-checkout"><label>نام و نام خانوادگی<input name="full_name" required maxlength="160" autocomplete="name"></label><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required maxlength="100"></label><label>شهر<input name="city" required maxlength="100"></label><label>کد پستی<input name="postal_code" maxlength="20" inputmode="numeric" autocomplete="postal-code"></label><label>نشانی کامل<textarea name="address" rows="3" required maxlength="2000" autocomplete="street-address"></textarea></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-close>انصراف</button></form>';
 }
-async function placeGuestOrder(formData){
+async function placeGuestOrder(form){
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId))throw new Error('برای ثبت سفارش، ویترین باید به کاتالوگ زنده متصل باشد.');
+ const formData=Object.fromEntries(new FormData(form).entries());
  const items=Object.values(cart).map(item=>({product_id:item.productId,quantity:item.quantity,...(item.variantId?{variant_id:item.variantId}:{})}));
- const key=window.crypto&&crypto.randomUUID?crypto.randomUUID():'guest-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+ const key=form.dataset.idempotencyKey||(window.crypto&&crypto.randomUUID?crypto.randomUUID():'guest-'+Date.now()+'-'+Math.random().toString(36).slice(2));form.dataset.idempotencyKey=key;
  const base=customerApiBase().replace(/\/+$/,'');
  const response=await fetch(base+'/api/guest/orders',{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({...formData,items})});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'ثبت سفارش ناموفق بود.');
