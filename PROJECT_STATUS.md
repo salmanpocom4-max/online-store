@@ -307,3 +307,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added wholesale/partner group discovery and customer membership application form.
 - Added a public endpoint that exposes only active wholesale/partner group names and approval requirements.
 - These screens call the customer API; runtime/browser validation remains pending. They require the final additive migration and a configured SMS provider for customer sign-in.
+
+
+## Shipping quote and customer approval workflow (2026-12-19)
+- Added manager endpoint and live admin orders control to set shipping fee in toman and optional customer-facing note.
+- New customer orders enter `awaiting_store_quote`; the admin sets the fee, which recalculates the final total transactionally and moves the quote to `pending_customer`.
+- Customer order history shows item total, shipping fee, final total and quote note; customer can accept or reject the quote. Customer can cancel an unpaid early-stage order; the stock-reservation trigger restores stock on cancellation.
+- Admin order status transitions and manual payment verification are guarded until the customer has accepted the shipping quote.
+- Added additive migration `20261220_shipping_quotes.sql`. It defaults existing orders to accepted without changing their totals, preserving backward compatibility. The migration has not been applied.
+- Runtime verification still requires staging PostgreSQL and browser testing. No production data or site deployment was changed.
