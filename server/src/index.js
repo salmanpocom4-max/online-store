@@ -13,6 +13,7 @@ const createGrowthRouter = require('./growth');
 const createGrowthAdminRouter = require('./growth-admin');
 const createVariantsRouter = require('./variants');
 const createProductDetailRouter = require('./product-detail');
+const createProductDetailAdminRouter = require('./product-detail-admin');
 const createSearchRouter = require('./search');
 const createCustomerCommerceRouter = require('./customer-commerce');
 const createShippingQuotesRouter = require('./shipping-quotes');
@@ -938,6 +939,7 @@ app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL })
 app.use(createGrowthAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createProductDetailRouter({ pool, validPositiveId }));
+app.use(createProductDetailAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createSearchRouter({ pool }));
 const customerOtpRequestLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
