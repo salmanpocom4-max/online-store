@@ -13,7 +13,7 @@ const overlay = document.getElementById('overlay');
 const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveFetchTimer = null, liveRequestId = 0;
+let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0;
 const variantCache = Object.create(null);
 let cart = {};
 let toastTimer, suggestionRequestId=0;
@@ -220,7 +220,7 @@ async function fetchLiveCatalog(){
   const items=[...(data.items||[])];if(sort==='name')items.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fa'));
   const grid=document.getElementById('productGrid');
   grid.innerHTML=items.map(renderLiveProduct).join('');
-  cards=[...grid.querySelectorAll('.product-card')];
+  cards=[...grid.querySelectorAll('.product-card')];liveCatalogLoaded=true;
   cards.forEach(card=>{
    attachVariantPicker(card);
    const add=card.querySelector('.add-button');if(add)add.addEventListener('click',()=>addCardToCart(card,add));
@@ -230,7 +230,7 @@ async function fetchLiveCatalog(){
   resultCount.textContent=money(data.total??cards.length)+' محصول';
   activeCategory.textContent=selectedCategory==='همه'?'همه کالاها':selectedCategory;
   emptyState.hidden=cards.length!==0;
- }catch(error){if(requestId===liveRequestId)showToast('دریافت محصولات زنده ممکن نشد؛ اتصال API را بررسی کن.')}
+ }catch(error){if(requestId===liveRequestId){if(!liveCatalogLoaded)liveCatalogMode=false;showToast('دریافت محصولات زنده ممکن نشد؛ اتصال API یا مهاجرت‌های پایگاه داده را بررسی کن.')}}
 }
 async function activateLiveCatalog(){
  const apiBase=localStorage.getItem('store_api_base_url')||'';
