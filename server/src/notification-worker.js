@@ -43,7 +43,7 @@ async function claimOne() {
 
 async function deliver(item) {
   const provider = providerFor(item.channel);
-  if (!provider || !provider.url || !provider.token || !/^https:\\/\\//i.test(provider.url)) {
+  if (!provider || !provider.url || !provider.token || !/^https:\/\//i.test(provider.url)) {
     throw new Error('Delivery provider is not configured for channel ' + item.channel);
   }
   const response = await fetch(provider.url, {
