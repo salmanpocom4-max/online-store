@@ -106,7 +106,7 @@ app.get('/api/categories', async (_req, res) => {
 function validateCategory(body, partial = false) {
   if (!partial && (typeof body.name !== 'string' || !body.name.trim() || typeof body.slug !== 'string' || !body.slug.trim())) return 'نام و شناسه نشانی دسته‌بندی الزامی است.';
   if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)) return 'نام دسته‌بندی معتبر نیست.';
-  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\\u0600-\\u06FF_-]{1,160}$/.test(body.slug))) return 'شناسه نشانی دسته‌بندی معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\u0600-\u06FF_-]{1,160}$/.test(body.slug))) return 'شناسه نشانی دسته‌بندی معتبر نیست.';
   if (body.parent_id !== undefined && body.parent_id !== null && !validPositiveId(body.parent_id)) return 'دسته‌بندی والد معتبر نیست.';
   if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات دسته‌بندی معتبر نیست.';
   if (body.sort_order !== undefined && (!Number.isInteger(body.sort_order) || body.sort_order < 0 || body.sort_order > 100000)) return 'ترتیب نمایش معتبر نیست.';
