@@ -24,6 +24,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `GET /api/admin/suppliers`, `POST /api/admin/suppliers`, `PATCH /api/admin/suppliers/:id` — manage suppliers.
 - `GET /api/admin/purchase-orders`, `POST /api/admin/purchase-orders` — create/list supplier purchase orders.
 - `POST /api/admin/purchase-orders/:id/receive` — receive all or part of a purchase order; product stock and stock-movement history are updated in one transaction.
+- `GET /api/admin/coupons`, `POST /api/admin/coupons`, `PATCH /api/admin/coupons/:id`, `DELETE /api/admin/coupons/:id` — manage percentage/fixed coupon campaigns, dates, minimum basket, usage limits, and soft deactivation.
 - `GET /api/admin/brands`, `POST /api/admin/brands`, `PATCH /api/admin/brands/:id`, `DELETE /api/admin/brands/:id` — manage brands; delete is soft deactivation.
 - `GET /api/admin/product-attributes`, `POST /api/admin/product-attributes` — manage the specification dictionary.
 - `PUT /api/admin/products/:id/attributes` — add or update product specification values transactionally; omitted existing values are preserved.
