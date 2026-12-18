@@ -29,7 +29,8 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
 - `GET /api/admin/orders` — authenticated order list; supports `status`, `q`, `limit`, and `offset`.
 - `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review.
-- `GET /api/admin/payments` — authenticated payment list; supports status and customer/order search.\n- `PATCH /api/admin/payments/:id/review` — manually verify or reject pending card-transfer payments; verification requires the amount to match the order total.\n- `GET /api/admin/customers` — authenticated customer list with search, order totals, and saved addresses.
+- `GET /api/admin/payments` — authenticated payment list; supports status and customer/order search.
+- `PATCH /api/admin/payments/:id/review` — manually verify or reject pending card-transfer payments; verification requires the amount to match the order total.\n- `GET /api/admin/customers` — authenticated customer list with search, order totals, and saved addresses.
 - `PATCH /api/admin/customers/:id` — update a customer's display name without changing their phone number or order history.
 - `GET /api/admin/inventory` — searchable inventory list; supports `low_stock=true` for products with five or fewer units.
 - `GET /api/admin/inventory/:productId/history` — recent stock movement history for a product.
