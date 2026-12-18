@@ -80,3 +80,10 @@ ON CONFLICT(setting_key) DO NOTHING;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_return_requests_refund_reference_unique
   ON return_requests(refund_reference) WHERE refund_reference IS NOT NULL;
+
+ALTER TABLE return_requests
+  ADD COLUMN IF NOT EXISTS resolution_reference VARCHAR(160);
+ALTER TABLE return_requests
+  ADD COLUMN IF NOT EXISTS closed_by BIGINT REFERENCES admins(id) ON DELETE SET NULL;
+ALTER TABLE return_requests
+  ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
