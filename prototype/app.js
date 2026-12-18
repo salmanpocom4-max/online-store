@@ -106,3 +106,4 @@ document.querySelectorAll('.favorite').forEach(button => button.addEventListener
 }));
 filterProducts();
 updateCart();
+(() => {const slides=[...document.querySelectorAll('.promo-slide')];if(slides.length){let active=0;const dots=document.getElementById('slideDots');const paint=()=>{slides.forEach((s,i)=>s.classList.toggle('active',i===active));if(dots)dots.textContent=slides.map((_,i)=>i===active?'●':'○').join(' ')};document.getElementById('slideNext')?.addEventListener('click',()=>{active=(active+1)%slides.length;paint()});document.getElementById('slidePrev')?.addEventListener('click',()=>{active=(active+slides.length-1)%slides.length;paint()});paint()}document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();document.getElementById('searchInput')?.focus()}})})();
