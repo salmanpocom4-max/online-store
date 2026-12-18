@@ -182,3 +182,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Mounted the new router and added it to CI syntax validation.
 - Customer membership application, customer support ticket creation, verified customer identity, checkout-time wholesale price resolution, notification delivery/retry worker, and live FX provider remain pending.
 - Requires the unexecuted additive growth migration. No UI, external service, production DB, or deployment was changed.
+
+
+## Category management enhancement (2026-12-19)
+- Added a dedicated category-management section to the selected model-2 admin preview. It supports creating an unlimited number of category names, renaming categories (including updating demo products assigned to the old name), and deleting categories only when no demo products are assigned.
+- The PostgreSQL schema already supports parent/child categories through `parent_id`; the admin category APIs already support create/list/edit/deactivate and validate parent selection to prevent cycles.
+- Improved the API category-deactivation route so deactivating a parent also deactivates its active descendants. This is soft deactivation only: product rows, category rows, and historical references are not physically deleted.
+- Re-fetched the changed sources and parsed the model-2 inline script and API JavaScript successfully. GitHub Actions validation run #95 was created and was still in progress at the last check; final CI result is not yet confirmed.
+- The preview admin category manager still stores demo data in browser localStorage and is not connected to the PostgreSQL API. No migration, live database, or deployment was performed.
