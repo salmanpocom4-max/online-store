@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 
 module.exports = function createCustomerCommerceRouter({ pool }) {
   const router = express.Router();
-  const otpPepper = process.env.CUSTOMER_OTP_PEPPER || process.env.JWT_SECRET || '';
+  const otpPepper = process.env.CUSTOMER_OTP_PEPPER || '';
 
   function normalizePhone(value) {
     if (typeof value !== 'string') return '';
