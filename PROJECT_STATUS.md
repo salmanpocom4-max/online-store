@@ -397,3 +397,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added `server/PAYMENT_GATEWAY.md` defining a provider-neutral adapter contract, toman/rial boundary conversion, server-to-server verification, callback rules, and private-secret handling. Zarinpal remains unselected; no provider adapter, online payment initiation, callback verification, or credentials are enabled.
 - Remaining prerequisites: apply all migrations in order to a disposable/staging PostgreSQL database; run CI and end-to-end tests; choose and implement the selected gateway adapter; configure SMS only if account OTP is wanted; deploy API/database with HTTPS, backups, and secrets only after explicit approval.
 - All changes remain on `feature/product-variants-smart-search`. No production deployment, live migration, real order, inventory mutation, or payment/refund transfer was performed.
+
+
+## Final guest checkout and return workflow refinements (2026-12-19)
+- Guest address creation now happens inside the same database transaction as order creation and stock reservation. If the order fails validation or stock locking, the guest address and order changes roll back together.
+- Guest checkout validates the cart before creating customer/request records, supports Persian and Arabic numerals in Iranian mobile numbers, validates product/variant IDs, and reuses the same idempotency key when the guest form is retried.
+- Admin orders identify guest versus account checkout.
+- Return workflow now supports: initial review; physical receipt; explicit resalable/restock decision; resolution as refund, replacement, or store credit; manual refund recording with paid-order validation and a unique transfer reference; and audited closure for manually completed replacement/store-credit cases. Closed returns remain included in the purchased-quantity protection so they cannot be requested again.
+- Manual refund, replacement, and store-credit controls record actions/references only. They do not send money, create a replacement shipment, or issue a spendable wallet balance automatically.
+- CI syntax checks passed for the earlier atomic guest-address implementation commit; newer Persian-digit/idempotency and return-closure refinements have their own runs queued/in progress. The latest full migration and syntax result must be checked before declaring this work validated.
