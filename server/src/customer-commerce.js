@@ -455,5 +455,16 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     } catch (_error) { res.status(503).json({ error: 'ثبت درخواست همکاری ناموفق بود.' }); }
   });
 
+
+  router.get('/api/customer-groups', async (_req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT id,name,group_type,requires_approval FROM customer_groups
+         WHERE is_active=TRUE AND group_type IN ('wholesale','partner') ORDER BY name`
+      );
+      res.json({ items: result.rows });
+    } catch (_error) { res.status(503).json({ error: 'گروه‌های همکاری فعلاً در دسترس نیستند.' }); }
+  });
+
   return router;
 };
