@@ -75,6 +75,8 @@ const columns={
  payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']]
 };
 function base(){return $('apiUrl').value.trim().replace(/\/+$/,'')}
+try{const savedApiBase=localStorage.getItem('store_api_base_url');if(savedApiBase)$('apiUrl').value=savedApiBase}catch{}
+$('apiUrl').addEventListener('change',()=>{try{localStorage.setItem('store_api_base_url',base())}catch{}});
 async function request(path,options={}){
  const headers={'Accept':'application/json',...(options.headers||{})};
  if(options.body)headers['Content-Type']='application/json';
