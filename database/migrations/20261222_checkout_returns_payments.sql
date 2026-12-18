@@ -77,3 +77,6 @@ ALTER TABLE payment_records
 INSERT INTO store_settings(setting_key,setting_value)
 VALUES ('payment_gateway_provider','"disabled"'::jsonb)
 ON CONFLICT(setting_key) DO NOTHING;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_return_requests_refund_reference_unique
+  ON return_requests(refund_reference) WHERE refund_reference IS NOT NULL;
