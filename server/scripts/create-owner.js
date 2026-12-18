@@ -12,7 +12,7 @@ async function main() {
     throw new Error('Set ADMIN_NAME, ADMIN_PHONE and ADMIN_PASSWORD in the private server environment first.');
   }
   if (name.length > 160) throw new Error('ADMIN_NAME must be at most 160 characters.');
-  if (!/^\\+?[0-9]{10,15}$/.test(phone)) throw new Error('ADMIN_PHONE format is invalid.');
+  if (!/^\+?[0-9]{10,15}$/.test(phone)) throw new Error('ADMIN_PHONE format is invalid.');
   if (password.length < 12 || password.length > 200) {
     throw new Error('ADMIN_PASSWORD must contain between 12 and 200 characters.');
   }
@@ -32,7 +32,7 @@ async function main() {
       [name, phone, hash]
     );
     await client.query('COMMIT');
-    process.stdout.write('Initial owner account created. Remove the ADMIN_* variables from the environment now.\\n');
+    process.stdout.write('Initial owner account created. Remove the ADMIN_* variables from the environment now.\n');
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -42,7 +42,7 @@ async function main() {
 }
 
 main().catch(error => {
-  process.stderr.write(error.message + '\\n');
+  process.stderr.write(error.message + '\n');
   process.exitCode = 1;
 }).finally(async () => {
   await pool.end();
