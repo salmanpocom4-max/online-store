@@ -529,7 +529,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
         const prior = await client.query(
           `SELECT COALESCE(SUM(ri.quantity),0)::integer AS quantity
            FROM return_request_items ri JOIN return_requests rr ON rr.id=ri.return_request_id
-           WHERE ri.order_item_id=$1 AND rr.status IN ('requested','approved','received','refunded')`,
+           WHERE ri.order_item_id=$1 AND rr.status IN ('requested','approved','received','refunded','closed')`,
           [item.order_item_id]
         );
         if (Number(prior.rows[0].quantity)+item.quantity > purchased.rows[0].quantity) {
