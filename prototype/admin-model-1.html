@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f8f5"><title>مدیریت محصولات | فروشگاه من</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}.top{background:#183f2d;color:white;padding:13px max(16px,calc((100% - 1080px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}.top strong{font-size:15px}.top a{color:#eaf3ec;text-decoration:none;font-size:12px}.wrap{max-width:1080px;margin:28px auto;padding:0 16px}.intro{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.intro h1{font-size:23px;margin:0 0 5px}.intro p{font-size:12px;color:var(--muted);margin:0}.demo{background:#fff5df;color:#805b16;border:1px solid #f1dfb8;padding:9px 12px;border-radius:10px;font-size:11px;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px}.stat small{display:block;color:var(--muted);font-size:11px}.stat b{display:block;font-size:22px;margin-top:6px}.layout{display:grid;grid-template-columns: minmax(0,1.3fr) minmax(270px,.7fr);gap:15px}.panel h2{font-size:16px;margin:0 0 14px}.field{display:block;margin:11px 0}.field span{display:block;font-size:11px;color:#59675d;margin-bottom:6px}.field input,.field select{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 11px;background:#fff;outline-color:#a8c9ae;font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.primary,.secondary,.danger{border:0;border-radius:9px;padding:10px 15px;font-size:12px}.primary{background:var(--green);color:white}.secondary{background:#edf4ee;color:var(--green)}.danger{background:#fff0ef;color:#a33d38}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:450px}th,td{text-align:right;padding:11px 8px;border-bottom:1px solid var(--line);font-size:11px}th{color:var(--muted);font-weight:600}td b{font-size:11px}.status{display:inline-block;background:#edf5ee;color:#286344;border-radius:20px;padding:4px 8px;font-size:10px}.empty{text-align:center;color:var(--muted);padding:25px;font-size:12px}.hint{font-size:10px;color:var(--muted);line-height:1.9;margin-top:12px}.notice{font-size:11px;color:var(--green);min-height:20px;margin-top:9px}@media(max-width:720px){.wrap{margin:18px auto}.intro{align-items:flex-start;flex-direction:column}.stats{gap:7px}.stat{padding:12px}.stat b{font-size:18px}.stat small{font-size:9px}.layout{grid-template-columns:1fr}.intro h1{font-size:20px}}
+
+.customer-placeholder{color:#777}
+.admin-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.admin-nav button{border:1px solid var(--line);background:#fff;color:#365344;border-radius:10px;padding:10px 14px;font-size:12px}
+.admin-nav button.active{background:var(--green);color:#fff;border-color:var(--green)}
+.admin-page[hidden]{display:none!important}
+.page-heading{font-size:18px;margin:0 0 14px}
+@media(max-width:520px){.admin-nav{display:grid;grid-template-columns:1fr 1fr}.admin-nav button{width:100%}}
+</style></head>
+<body>
+<header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
+<main class="wrap">
+<div class="intro"><div><h1>مدیریت محصولات</h1><p>ثبت، ویرایش و بررسی موجودی کالاها</p></div><div class="demo">نسخه نمایشی: اطلاعات این صفحه فقط در همین مرورگر ذخیره می‌شود؛ هنوز به فروشگاه واقعی متصل نیست.</div></div>
+
+<section class="admin-page" data-page="dashboard"><h2 class="page-heading">نمای کلی فروشگاه</h2><section class="stats"><div class="stat"><small>تعداد محصولات ثبت‌شده</small><b id="totalCount">۰</b></div><div class="stat"><small>موجودی کل</small><b id="stockCount">۰</b></div><div class="stat"><small>کالاهای ناموجود</small><b id="outCount">۰</b></div></section></section>
+<div class="layout admin-page" data-page="products">
+<section class="panel"><h2>فهرست محصولات</h2><div class="two" style="margin-bottom:12px"><label class="field"><span>جست‌وجوی محصول</span><input id="productSearch" type="search" placeholder="نام محصول را بنویس..."></label><label class="field"><span>فیلتر دسته‌بندی</span><select id="categoryFilter"><option value="">همه دسته‌بندی‌ها</option></select></label></div><div class="table-wrap"><table><thead><tr><th>نام محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>عملیات</th></tr></thead><tbody id="productRows"></tbody></table><div class="empty" id="empty">هنوز محصولی ثبت نکرده‌ای.</div></div><p class="hint">برای ویرایش هر کالا، دکمه «ویرایش» را بزن. حذف کالا فقط از همین فهرست آزمایشی انجام می‌شود.</p></section>
+<section class="panel"><h2 id="formTitle">افزودن محصول جدید</h2><form id="productForm">
+<label class="field"><span>نام محصول</span><input id="name" required maxlength="80" placeholder="مثلاً هدفون بی‌سیم"></label>
+<label class="field"><span>دسته‌بندی</span><select id="category"></select></label><div class="two"><label class="field"><span>ساخت دسته‌بندی جدید</span><input id="newCategory" maxlength="40" placeholder="مثلاً لوازم خودرو"></label><div class="field"><span> </span><button class="secondary" type="button" id="addCategoryButton">افزودن دسته‌بندی</button></div></div><div class="notice" id="categoryNotice" role="status"></div>
+<div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" required value="1"></label></div>
+<div class="actions"><button class="primary" type="submit" id="saveButton">ثبت محصول</button><button class="secondary" type="button" id="cancelButton" hidden>لغو ویرایش</button></div><div class="notice" id="notice" role="status"></div>
+</form>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h2>ورود گروهی از Excel</h2>
+<label class="field"><span>فایل Excel یا CSV را انتخاب کن</span><input id="excelFile" type="file" accept=".xlsx,.xls,.csv"></label>
+<div class="actions"><button class="secondary" type="button" id="importButton">افزودن محصولات فایل</button><button class="secondary" type="button" id="templateButton">دریافت فایل نمونه</button></div>
+<div class="notice" id="importNotice" role="status"></div>
+<p class="hint">ستون‌های فایل باید شامل «نام محصول»، «دسته‌بندی»، «قیمت» و «موجودی» باشند. ورود گروهی در این نسخه فقط روی همین مرورگر انجام می‌شود.</p></section>
+</div>
+<section class="panel admin-page" data-page="orders" style="margin-top:16px">
+<h2>مدیریت سفارش‌ها</h2>
+<p class="hint">این بخش برای تمرین مدیریت سفارش‌هاست. سفارش‌هایی که اینجا ثبت می‌کنی واقعی نیستند و فقط در همین مرورگر می‌مانند.</p>
+<div class="two">
+<label class="field"><span>نام مشتری</span><input id="orderCustomer" maxlength="80" placeholder="نام مشتری"></label>
+<label class="field"><span>شماره تماس</span><input id="orderPhone" inputmode="tel" maxlength="15" placeholder="09xxxxxxxxx"></label>
+<label class="field"><span>مبلغ سفارش (تومان)</span><input id="orderAmount" type="number" min="0" placeholder="مثلاً 850000"></label>
+<label class="field"><span>وضعیت اولیه</span><select id="orderStatus"><option value="pending_review">در انتظار تأیید مدیر</option><option value="approved">تأیید شده</option></select></label>
+</div>
+<div class="actions"><button class="primary" type="button" id="addOrderButton">ثبت سفارش آزمایشی</button></div>
+<div class="notice" id="orderNotice" role="status"></div>
+<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>شماره</th><th>مشتری</th><th>تماس</th><th>مبلغ</th><th>وضعیت</th><th>تغییر وضعیت</th></tr></thead><tbody id="orderRows"></tbody></table><div class="empty" id="orderEmpty">هنوز سفارشی ثبت نشده است.</div></div>
+</section>
+
+<section class="panel admin-page" data-page="customers" style="margin-top:16px">
+<h2>مدیریت مشتریان و نشانی‌های ارسال</h2>
+<p class="hint">در این قسمت می‌توانی اطلاعات تماس و نشانی مشتریان آزمایشی را ثبت کنی. اطلاعات فقط در همین مرورگر ذخیره می‌شوند.</p>
+<div class="two">
+<label class="field"><span>نام و نام خانوادگی</span><input id="customerName" maxlength="80" placeholder="نام مشتری"></label>
+<label class="field"><span>شماره موبایل</span><input id="customerPhone" inputmode="tel" maxlength="11" placeholder="09xxxxxxxxx"></label>
+<label class="field"><span>استان</span><input id="customerProvince" maxlength="50" placeholder="مثلاً خراسان رضوی"></label>
+<label class="field"><span>شهر</span><input id="customerCity" maxlength="50" placeholder="مثلاً تایباد"></label>
+<label class="field"><span>کد پستی</span><input id="customerPostal" inputmode="numeric" maxlength="10" placeholder="۱۰ رقم کد پستی"></label>
+<label class="field"><span>نشانی کامل</span><input id="customerAddress" maxlength="300" placeholder="خیابان، کوچه، پلاک و واحد"></label>
+</div>
+<div class="actions"><button class="primary" type="button" id="saveCustomerButton">ثبت مشتری و نشانی</button></div>
+<div class="notice" id="customerNotice" role="status"></div>
+<label class="field"><span>جست‌وجوی مشتری</span><input id="customerSearch" type="search" placeholder="نام یا شماره موبایل"></label>
+<div class="table-wrap"><table><thead><tr><th>نام مشتری</th><th>شماره موبایل</th><th>شهر و استان</th><th>کد پستی</th><th>نشانی</th><th>عملیات</th></tr></thead><tbody id="customerRows"></tbody></table><div class="empty" id="customerEmpty">هنوز مشتری‌ای ثبت نشده است.</div></div>
+</section>
+
+
+<section class="panel admin-page" data-page="settings" style="margin-top:16px">
+<h2>تنظیمات پرداخت و هزینه ارسال</h2>
+<p class="hint">این تنظیمات فعلاً نمایشی هستند و پرداخت واقعی انجام نمی‌دهند. اطلاعات بانکی محرمانه یا رمز در این صفحه وارد نکن.</p>
+<h3 style="font-size:13px;margin:18px 0 8px">روش‌های پرداخت قابل نمایش به مشتری</h3>
+<div class="two">
+<label class="field"><span><input id="payOnline" type="checkbox" style="width:auto;height:auto;margin-left:7px"> پرداخت آنلاین از درگاه</span></label>
+<label class="field"><span><input id="payTransfer" type="checkbox" style="width:auto;height:auto;margin-left:7px"> کارت‌به‌کارت</span></label>
+</div>
+<label class="field"><span>توضیح پرداخت کارت‌به‌کارت (اختیاری)</span><input id="transferDescription" maxlength="180" placeholder="پس از ثبت سفارش، اطلاعات پرداخت به مشتری اعلام می‌شود."></label>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h3 style="font-size:13px;margin:0 0 8px">هزینه ارسال</h3>
+<label class="field"><span>روش محاسبه هزینه ارسال</span><select id="shippingMode"><option value="manual">تعیین هزینه توسط مدیر برای هر سفارش</option><option value="fixed">هزینه ثابت برای همه سفارش‌ها</option><option value="free">ارسال رایگان</option></select></label>
+<div class="two">
+<label class="field"><span>هزینه ثابت ارسال (تومان)</span><input id="shippingAmount" type="number" min="0" placeholder="مثلاً 75000"></label>
+<label class="field"><span>حداقل مبلغ برای ارسال رایگان (تومان، اختیاری)</span><input id="freeShippingThreshold" type="number" min="0" placeholder="خالی = غیرفعال"></label>
+</div>
+<label class="field"><span>توضیح ارسال برای مشتری (اختیاری)</span><input id="shippingDescription" maxlength="180" placeholder="هزینه ارسال پس از بررسی نشانی مشخص می‌شود."></label>
+<div class="actions"><button class="primary" type="button" id="saveStoreSettings">ذخیره تنظیمات آزمایشی</button><button class="secondary" type="button" id="resetStoreSettings">بازگردانی پیش‌فرض</button></div>
+<div class="notice" id="settingsNotice" role="status"></div>
+<div class="demo" style="margin-top:12px" id="settingsPreview">تنظیمات پرداخت و ارسال هنوز ذخیره نشده است.</div>
+</section>
+
+</main>
+<script>
+const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1', ORDER_KEY='store_demo_orders_v1';
+const defaultCategories=['دیجیتال','خانه و آشپزخانه','پوشاک و اکسسوری','ابزار','زیبایی و سلامت','سایر'];
+let products=JSON.parse(localStorage.getItem(KEY)||'[]'), categories=JSON.parse(localStorage.getItem(CATEGORY_KEY)||'null')||defaultCategories, orders=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]'), editing=null;
+categories=[...new Set([...categories,...products.map(p=>p.category).filter(Boolean)])];
+const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(n);
+function persist(){localStorage.setItem(KEY,JSON.stringify(products));render()}
+function saveCategories(){localStorage.setItem(CATEGORY_KEY,JSON.stringify(categories));renderCategories()}
+function renderCategories(){
+ const current=$('category').value, filter=$('categoryFilter').value;
+ $('category').innerHTML=categories.map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join('');
+ $('categoryFilter').innerHTML='<option value="">همه دسته‌بندی‌ها</option>'+categories.map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join('');
+ if(categories.includes(current))$('category').value=current;
+ if(categories.includes(filter))$('categoryFilter').value=filter;
+}
+function render(){
+ $('totalCount').textContent=money(products.length);
+ $('stockCount').textContent=money(products.reduce((s,p)=>s+p.stock,0));
+ $('outCount').textContent=money(products.filter(p=>p.stock===0).length);
+ $('empty').hidden=products.length>0;
+ const term=$('productSearch').value.trim().toLocaleLowerCase('fa'), category=$('categoryFilter').value;
+ const visible=products.filter(p=>(!category||p.category===category)&&(!term||(p.name+' '+p.category).toLocaleLowerCase('fa').includes(term)));
+ $('productRows').innerHTML=visible.map(p=>'<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+escapeHtml(p.category)+'</td><td>'+money(p.price)+'</td><td><span class="status">'+money(p.stock)+'</span></td><td><button class="secondary" data-edit="'+p.id+'">ویرایش</button> <button class="danger" data-delete="'+p.id+'">حذف</button></td></tr>').join('');
+ $('empty').hidden=visible.length>0;$('empty').textContent=products.length?'محصولی با این جست‌وجو پیدا نشد.':'هنوز محصولی ثبت نکرده‌ای.';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('productSearch').addEventListener('input',render);$('categoryFilter').addEventListener('change',render);
+$('addCategoryButton').addEventListener('click',()=>{const name=$('newCategory').value.trim();if(!name){$('categoryNotice').textContent='نام دسته‌بندی را بنویس.';return}if(categories.some(x=>x.toLocaleLowerCase('fa')===name.toLocaleLowerCase('fa'))){$('categoryNotice').textContent='این دسته‌بندی از قبل وجود دارد.';return}categories.push(name);saveCategories();$('category').value=name;$('newCategory').value='';$('categoryNotice').textContent='دسته‌بندی جدید اضافه شد.'});
+$('productForm').addEventListener('submit',e=>{
+ e.preventDefault();const item={id:editing||Date.now(),name:$('name').value.trim(),category:$('category').value,price:Number($('price').value),stock:Number($('stock').value)};
+ if(!item.name||item.price<0||item.stock<0)return;
+ if(editing){products=products.map(p=>p.id===editing?item:p);$('notice').textContent='محصول ویرایش شد.'}
+ else{products.push(item);$('notice').textContent='محصول به فهرست آزمایشی اضافه شد.'}
+ editing=null;$('productForm').reset();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;persist();
+});
+$('productRows').addEventListener('click',e=>{
+ const edit=e.target.dataset.edit,del=e.target.dataset.delete;
+ if(edit){const p=products.find(x=>x.id===Number(edit));if(!p)return;editing=p.id;$('name').value=p.name;if(!$('category').querySelector('option[value="'+CSS.escape(p.category)+'"]'))$('category').add(new Option(p.category,p.category));$('category').value=p.category;$('price').value=p.price;$('stock').value=p.stock;$('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelButton').hidden=false;$('notice').textContent='';window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}
+ if(del){if(!confirm('این محصول نمونه از فهرست آزمایشی حذف شود؟'))return;products=products.filter(p=>p.id!==Number(del));persist();$('notice').textContent='محصول از فهرست آزمایشی حذف شد.'}
+});
+function resetForm(){editing=null;$('productForm').reset();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;$('notice').textContent=''}
+$('cancelButton').addEventListener('click',resetForm);
+function loadSheetLibrary(){
+ return new Promise((resolve,reject)=>{
+  if(window.XLSX){resolve();return}
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  script.onload=resolve;script.onerror=()=>reject(new Error('بارگذاری ابزار خواندن Excel انجام نشد. اینترنت را بررسی کن.'));
+  document.head.appendChild(script);
+ });
+}
+function normalizeHeader(v){
+ return String(v||'').trim().toLowerCase().replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\s_]+/g,'');
+}
+$('templateButton').addEventListener('click',()=>{
+ const csv='نام محصول,دسته‌بندی,قیمت,موجودی\nنمونه کالا,سایر,250000,5\n';
+ const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='نمونه-ورود-محصولات.csv';a.click();URL.revokeObjectURL(url);
+});
+$('importButton').addEventListener('click',async()=>{
+ const file=$('excelFile').files[0];
+ if(!file){$('importNotice').textContent='اول فایل را انتخاب کن.';return}
+ $('importNotice').textContent='در حال خواندن فایل...';
+ try{
+  await loadSheetLibrary();
+  const data=await file.arrayBuffer();
+  const book=XLSX.read(data,{type:'array'});
+  const rows=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{defval:''});
+  if(!rows.length)throw new Error('فایل خالی است یا سطر اطلاعات ندارد.');
+  const imported=[];
+  for(const row of rows){
+   const obj={};for(const [k,v] of Object.entries(row))obj[normalizeHeader(k)]=v;
+   const name=obj['ناممحصول']??obj['نام']??obj['محصول'];
+   const category=obj['دستهبندی']??obj['گروه']??'سایر';
+   const price=Number(String(obj['قیمت']??obj['قیمتتومان']??'').replace(/[،,٬\s]/g,''));
+   const stock=Number(String(obj['موجودی']??obj['تعداد']??0).replace(/[،,٬\s]/g,''));
+   if(String(name).trim()&&Number.isFinite(price)&&price>=0&&Number.isFinite(stock)&&stock>=0){
+    imported.push({id:Date.now()+imported.length,name:String(name).trim().slice(0,80),category:String(category).trim()||'سایر',price,stock});
+   }
+  }
+  if(!imported.length)throw new Error('محصول معتبری پیدا نشد. نام ستون‌ها و قیمت و موجودی را بررسی کن.');
+  products=products.concat(imported);categories=[...new Set([...categories,...imported.map(p=>p.category)])];saveCategories();persist();
+  $('importNotice').textContent=money(imported.length)+' محصول به فهرست آزمایشی اضافه شد.';
+  $('excelFile').value='';
+ }catch(err){$('importNotice').textContent=err.message||'خواندن فایل ناموفق بود.'}
+});
+renderCategories();render();
+
+const orderLabels={pending_review:'در انتظار تأیید مدیر',approved:'تأیید شده',preparing:'در حال آماده‌سازی',shipped:'ارسال شده',cancelled:'لغو شده'};
+function renderOrders(){
+ $('orderEmpty').hidden=orders.length>0;
+ $('orderRows').innerHTML=orders.map(o=>'<tr><td>#'+money(o.id)+'</td><td>'+escapeHtml(o.customer)+'</td><td>'+escapeHtml(o.phone)+'</td><td>'+money(o.amount)+' تومان</td><td><span class="status">'+orderLabels[o.status]+'</span></td><td><select data-order-status="'+o.id+'" aria-label="وضعیت سفارش"><option value="pending_review" '+(o.status==='pending_review'?'selected':'')+'>در انتظار تأیید</option><option value="approved" '+(o.status==='approved'?'selected':'')+'>تأیید شده</option><option value="preparing" '+(o.status==='preparing'?'selected':'')+'>آماده‌سازی</option><option value="shipped" '+(o.status==='shipped'?'selected':'')+'>ارسال شده</option><option value="cancelled" '+(o.status==='cancelled'?'selected':'')+'>لغو شده</option></select></td></tr>').join('');
+}
+$('addOrderButton').addEventListener('click',()=>{
+ const customer=$('orderCustomer').value.trim(),phone=$('orderPhone').value.trim(),amount=Number($('orderAmount').value);
+ if(!customer||!phone||!/^09[0-9]{9}$/.test(phone)||!Number.isFinite(amount)||amount<=0){$('orderNotice').textContent='نام، شماره موبایل معتبر و مبلغ بیشتر از صفر را وارد کن.';return}
+ orders.unshift({id:Date.now(),customer,phone,amount,status:$('orderStatus').value});
+ localStorage.setItem(ORDER_KEY,JSON.stringify(orders));renderOrders();
+ $('orderCustomer').value='';$('orderPhone').value='';$('orderAmount').value='';
+ $('orderNotice').textContent='سفارش آزمایشی ثبت شد.';
+});
+$('orderRows').addEventListener('change',e=>{
+ const id=Number(e.target.dataset.orderStatus);if(!id)return;
+ const order=orders.find(o=>o.id===id);if(!order)return;
+ order.status=e.target.value;localStorage.setItem(ORDER_KEY,JSON.stringify(orders));renderOrders();
+ $('orderNotice').textContent='وضعیت سفارش به‌روزرسانی شد.';
+});
+
+renderOrders();
+
+const CUSTOMER_KEY='store_demo_customers_v1';
+let customers=JSON.parse(localStorage.getItem(CUSTOMER_KEY)||'[]');
+function renderCustomers(){
+ const term=$('customerSearch').value.trim().toLocaleLowerCase('fa');
+ const visible=customers.filter(c=>(c.name+' '+c.phone+' '+c.city+' '+c.province).toLocaleLowerCase('fa').includes(term));
+ $('customerRows').innerHTML=visible.map(c=>'<tr><td><b>'+escapeHtml(c.name)+'</b></td><td>'+escapeHtml(c.phone)+'</td><td>'+escapeHtml(c.city)+'، '+escapeHtml(c.province)+'</td><td>'+escapeHtml(c.postal||'—')+'</td><td>'+escapeHtml(c.address)+'</td><td><button class="danger" data-customer-delete="'+c.id+'">حذف</button></td></tr>').join('');
+ $('customerEmpty').hidden=visible.length>0;
+ $('customerEmpty').textContent=customers.length?'مشتری‌ای با این جست‌وجو پیدا نشد.':'هنوز مشتری‌ای ثبت نشده است.';
+}
+$('saveCustomerButton').addEventListener('click',()=>{
+ const name=$('customerName').value.trim(),phone=$('customerPhone').value.trim(),province=$('customerProvince').value.trim(),city=$('customerCity').value.trim(),postal=$('customerPostal').value.trim(),address=$('customerAddress').value.trim();
+ if(!name||!/^09[0-9]{9}$/.test(phone)||!province||!city||!address){$('customerNotice').textContent='نام، شماره موبایل معتبر، استان، شهر و نشانی کامل را وارد کن.';return}
+ const existing=customers.find(c=>c.phone===phone);
+ if(existing){$('customerNotice').textContent='این شماره موبایل قبلاً ثبت شده است. برای جلوگیری از ثبت تکراری، مشتری جدید ساخته نشد.';return}
+ customers.unshift({id:Date.now(),name,phone,province,city,postal,address});
+ localStorage.setItem(CUSTOMER_KEY,JSON.stringify(customers));renderCustomers();
+ ['customerName','customerPhone','customerProvince','customerCity','customerPostal','customerAddress'].forEach(id=>$(id).value='');
+ $('customerNotice').textContent='مشتری و نشانی آزمایشی ثبت شد.';
+});
+$('customerSearch').addEventListener('input',renderCustomers);
+$('customerRows').addEventListener('click',e=>{
+ const id=Number(e.target.dataset.customerDelete);if(!id)return;
+ if(!confirm('این مشتری از فهرست آزمایشی همین مرورگر حذف شود؟'))return;
+ customers=customers.filter(c=>c.id!==id);localStorage.setItem(CUSTOMER_KEY,JSON.stringify(customers));renderCustomers();
+ $('customerNotice').textContent='مشتری از فهرست آزمایشی حذف شد.';
+});
+renderCustomers();
+
+
+const STORE_SETTINGS_KEY='store_demo_checkout_settings_v1';
+const defaultStoreSettings={payOnline:true,payTransfer:true,transferDescription:'',shippingMode:'manual',shippingAmount:0,freeShippingThreshold:'',shippingDescription:'هزینه ارسال پس از بررسی نشانی مشخص می‌شود.'};
+function readStoreSettings(){try{return {...defaultStoreSettings,...JSON.parse(localStorage.getItem(STORE_SETTINGS_KEY)||'{}')}}catch{return {...defaultStoreSettings}}}
+function updateSettingsPreview(s){
+ const methods=[s.payOnline?'پرداخت آنلاین':'',s.payTransfer?'کارت‌به‌کارت':''].filter(Boolean);
+ const shipping=s.shippingMode==='manual'?'هزینه ارسال را مدیر تعیین می‌کند':s.shippingMode==='free'?'ارسال رایگان':'هزینه ثابت '+money(Number(s.shippingAmount||0))+' تومان';
+ const threshold=s.freeShippingThreshold!==''?'؛ ارسال رایگان از '+money(Number(s.freeShippingThreshold))+' تومان':'';
+ $('settingsPreview').textContent='روش‌های پرداخت: '+(methods.join(' و ')||'هیچ روشی فعال نیست')+' | '+shipping+threshold;
+}
+function loadStoreSettings(){
+ const s=readStoreSettings();
+ $('payOnline').checked=s.payOnline;$('payTransfer').checked=s.payTransfer;
+ $('transferDescription').value=s.transferDescription;
+ $('shippingMode').value=s.shippingMode;$('shippingAmount').value=s.shippingAmount||'';
+ $('freeShippingThreshold').value=s.freeShippingThreshold;
+ $('shippingDescription').value=s.shippingDescription;
+ updateSettingsPreview(s);
+}
+$('saveStoreSettings').addEventListener('click',()=>{
+ const s={payOnline:$('payOnline').checked,payTransfer:$('payTransfer').checked,transferDescription:$('transferDescription').value.trim(),shippingMode:$('shippingMode').value,shippingAmount:Number($('shippingAmount').value||0),freeShippingThreshold:$('freeShippingThreshold').value.trim(),shippingDescription:$('shippingDescription').value.trim()};
+ if(!s.payOnline&&!s.payTransfer){$('settingsNotice').textContent='حداقل یک روش پرداخت را فعال نگه دار.';return}
+ if(!Number.isFinite(s.shippingAmount)||s.shippingAmount<0|| (s.freeShippingThreshold!==''&&(!Number.isFinite(Number(s.freeShippingThreshold))||Number(s.freeShippingThreshold)<0))){$('settingsNotice').textContent='مبلغ‌های ارسال باید صفر یا بیشتر باشند.';return}
+ if(s.shippingMode==='fixed'&&s.shippingAmount<=0){$('settingsNotice').textContent='برای هزینه ثابت، مبلغی بیشتر از صفر وارد کن.';return}
+ localStorage.setItem(STORE_SETTINGS_KEY,JSON.stringify(s));updateSettingsPreview(s);$('settingsNotice').textContent='تنظیمات آزمایشی ذخیره شد.';
+});
+$('resetStoreSettings').addEventListener('click',()=>{
+ if(!confirm('تنظیمات پرداخت و ارسال به حالت پیش‌فرض برگردد؟'))return;
+ localStorage.removeItem(STORE_SETTINGS_KEY);loadStoreSettings();$('settingsNotice').textContent='تنظیمات به حالت پیش‌فرض برگشت.';
+});
+$('shippingMode').addEventListener('change',()=>{$('shippingAmount').disabled=$('shippingMode').value!=='fixed'});
+loadStoreSettings();$('shippingAmount').disabled=$('shippingMode').value!=='fixed';
+
+
+
+</script></body></html>
