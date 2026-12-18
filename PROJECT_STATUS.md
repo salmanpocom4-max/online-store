@@ -147,3 +147,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Coupon creation and changes are written to the admin audit log.
 - This is campaign administration only. Server-side coupon quotation/redemption during checkout is intentionally pending the transactional customer order flow, so no discount can yet be applied to a real order.
 - CI syntax validation for the operations router is pending.
+
+
+## Returns and review moderation foundation (2026-12-18)
+- Added protected admin return-request listing and approve/reject review.
+- Return approval is transactional, restricted to delivered orders, validates that requested order items belong to the order, and checks prior approved/received/refunded return quantities to prevent over-returning.
+- Added protected product-review listing and approve/reject moderation, with moderator identity and timestamp.
+- Customer-facing return submission, physical receipt inspection, restocking/refund completion, and customer review submission still depend on customer authentication and the next workflow group; no automatic refund or inventory restock is performed at approval.
+- Coupon, return, review, supplier, and purchasing endpoints are syntax-validated. Live PostgreSQL integration testing remains pending.
