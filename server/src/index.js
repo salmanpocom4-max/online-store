@@ -309,8 +309,9 @@ app.get('/api/products', async (req, res) => {
              OR COALESCE(x.country_of_origin,'') ILIKE '%'||$8||'%'
              OR x.search_score>0.16
              OR EXISTS (SELECT 1 FROM product_attribute_values pav
+                        JOIN product_attributes pa ON pa.id=pav.attribute_id
                         WHERE pav.product_id=x.id AND
-                        (pav.value ILIKE '%'||$8||'%' OR pav.name ILIKE '%'||$8||'%'
+                        (pav.value ILIKE '%'||$8||'%' OR pa.name ILIKE '%'||$8||'%'
                          OR similarity(lower(pav.value),lower($8))>0.20))
              OR EXISTS (SELECT 1 FROM product_variants pv
                         WHERE pv.product_id=x.id AND pv.is_active=TRUE
@@ -350,7 +351,7 @@ app.get('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'cat
   try {
     const result = await pool.query(
       `SELECT id, category_id, brand_id, sku, name, slug, description, price_toman,
-              stock_quantity, is_active, image_url, created_at, updated_at
+              stock_quantity, is_active, image_url, country_of_origin, created_at, updated_at
        FROM products ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
       [limit, offset]
     );
@@ -372,6 +373,7 @@ function validateProduct(body, partial = false) {
   if (body.sku !== undefined && body.sku !== null && (typeof body.sku !== 'string' || body.sku.length > 80)) return 'کد کالا معتبر نیست.';
   if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات محصول معتبر نیست.';
   if (body.image_url !== undefined && body.image_url !== null && (typeof body.image_url !== 'string' || body.image_url.length > 2000 || !/^https:\/\//i.test(body.image_url))) return 'نشانی تصویر باید با https شروع شود.';
+  if (body.country_of_origin !== undefined && body.country_of_origin !== null && (typeof body.country_of_origin !== 'string' || body.country_of_origin.trim().length > 100)) return 'کشور سازنده معتبر نیست.';
   if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
   return null;
 }
@@ -389,10 +391,10 @@ app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'ca
     await client.query('BEGIN');
     const b = req.body;
     const inserted = await client.query(
-      `INSERT INTO products (category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, image_url, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       RETURNING id, category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
-      [b.category_id || null, b.brand_id || null, b.sku || null, b.name.trim(), b.slug, b.description || null, b.price_toman, b.stock_quantity, b.image_url || null, req.admin.sub]
+      `INSERT INTO products (category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, image_url, country_of_origin, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       RETURNING id, category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url, country_of_origin`,
+      [b.category_id || null, b.brand_id || null, b.sku || null, b.name.trim(), b.slug, b.description || null, b.price_toman, b.stock_quantity, b.image_url || null, b.country_of_origin || null, req.admin.sub]
     );
     if (b.stock_quantity > 0) {
       await client.query(
@@ -417,7 +419,7 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
   if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
   const error = validateProduct(req.body, true);
   if (error) return res.status(400).json({ error });
-  const allowed = ['category_id', 'brand_id', 'sku', 'name', 'slug', 'description', 'price_toman', 'stock_quantity', 'image_url', 'is_active'];
+  const allowed = ['category_id', 'brand_id', 'sku', 'name', 'slug', 'description', 'price_toman', 'stock_quantity', 'image_url', 'country_of_origin', 'is_active'];
   const keys = allowed.filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
   if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
   let client;
@@ -439,7 +441,7 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
     values.push(req.params.id);
     const updated = await client.query(
       `UPDATE products SET ${assignments.join(', ')} WHERE id = $${values.length}
-       RETURNING id, category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url`,
+       RETURNING id, category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url, country_of_origin`,
       values
     );
     if (keys.includes('stock_quantity') && req.body.stock_quantity !== current.rows[0].stock_quantity) {
