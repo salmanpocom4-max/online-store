@@ -50,13 +50,13 @@ module.exports = function createGrowthAdminRouter({ pool, requireAdmin, allowRol
     const status = ['pending', 'approved', 'rejected', 'suspended'].includes(req.query.status) ? req.query.status : null;
     try {
       const result = await pool.query(
-        \`SELECT m.id,m.customer_id,c.full_name,c.phone,m.group_id,g.name AS group_name,
+        `SELECT m.id,m.customer_id,c.full_name,c.phone,m.group_id,g.name AS group_name,
                 m.status,m.business_name,m.business_registration,m.created_at,m.approved_at
          FROM customer_group_memberships m
          JOIN customers c ON c.id=m.customer_id
          JOIN customer_groups g ON g.id=m.group_id
          WHERE ($1::text IS NULL OR m.status=$1)
-         ORDER BY m.created_at DESC LIMIT 200\`,
+         ORDER BY m.created_at DESC LIMIT 200`,
         [status]
       );
       res.json({ items: result.rows });
@@ -69,9 +69,9 @@ module.exports = function createGrowthAdminRouter({ pool, requireAdmin, allowRol
     if (!['approved', 'rejected', 'suspended'].includes(status)) return res.status(400).json({ error: 'وضعیت بررسی معتبر نیست.' });
     try {
       const result = await pool.query(
-        \`UPDATE customer_group_memberships
+        `UPDATE customer_group_memberships
          SET status=$1,approved_by=$2,approved_at=CASE WHEN $1='approved' THEN NOW() ELSE NULL END,updated_at=NOW()
-         WHERE id=$3 RETURNING id,customer_id,group_id,status,approved_at\`,
+         WHERE id=$3 RETURNING id,customer_id,group_id,status,approved_at`,
         [status, req.admin.sub, req.params.id]
       );
       if (!result.rowCount) return res.status(404).json({ error: 'درخواست همکاری پیدا نشد.' });
@@ -83,11 +83,11 @@ module.exports = function createGrowthAdminRouter({ pool, requireAdmin, allowRol
   router.get('/api/admin/wholesale-price-lists', requireAdmin, catalogManagers, async (_req, res) => {
     try {
       const result = await pool.query(
-        \`SELECT l.id,l.name,l.group_id,g.name AS group_name,l.is_active,l.starts_at,l.ends_at,l.created_at,
+        `SELECT l.id,l.name,l.group_id,g.name AS group_name,l.is_active,l.starts_at,l.ends_at,l.created_at,
                 COUNT(i.id)::integer AS product_count
          FROM wholesale_price_lists l JOIN customer_groups g ON g.id=l.group_id
          LEFT JOIN wholesale_price_list_items i ON i.price_list_id=l.id
-         GROUP BY l.id,g.name ORDER BY l.created_at DESC\`
+         GROUP BY l.id,g.name ORDER BY l.created_at DESC`
       );
       res.json({ items: result.rows });
     } catch (_error) { res.status(503).json({ error: 'فهرست قیمت عمده فعلاً در دسترس نیست.' }); }
@@ -145,13 +145,13 @@ module.exports = function createGrowthAdminRouter({ pool, requireAdmin, allowRol
     const status = ['open', 'waiting_customer', 'waiting_staff', 'resolved', 'closed'].includes(req.query.status) ? req.query.status : null;
     try {
       const result = await pool.query(
-        \`SELECT t.id,t.ticket_number,t.customer_id,c.full_name,c.phone,t.order_id,o.order_number,
+        `SELECT t.id,t.ticket_number,t.customer_id,c.full_name,c.phone,t.order_id,o.order_number,
                 t.subject,t.status,t.priority,t.assigned_admin_id,t.created_at,t.updated_at
          FROM support_tickets t JOIN customers c ON c.id=t.customer_id
          LEFT JOIN orders o ON o.id=t.order_id
          WHERE ($1::text IS NULL OR t.status=$1)
          ORDER BY CASE t.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
-                  t.updated_at DESC LIMIT 200\`,
+                  t.updated_at DESC LIMIT 200`,
         [status]
       );
       res.json({ items: result.rows });
@@ -162,8 +162,8 @@ module.exports = function createGrowthAdminRouter({ pool, requireAdmin, allowRol
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه گفتگو معتبر نیست.' });
     try {
       const result = await pool.query(
-        \`SELECT id,sender_customer_id,sender_admin_id,message,is_internal_note,created_at
-         FROM support_messages WHERE ticket_id=$1 ORDER BY created_at,id LIMIT 500\`,
+        `SELECT id,sender_customer_id,sender_admin_id,message,is_internal_note,created_at
+         FROM support_messages WHERE ticket_id=$1 ORDER BY created_at,id LIMIT 500`,
         [req.params.id]
       );
       res.json({ items: result.rows });
@@ -252,9 +252,9 @@ module.exports = function createGrowthAdminRouter({ pool, requireAdmin, allowRol
   router.get('/api/currency-rates', async (_req, res) => {
     try {
       const result = await pool.query(
-        \`SELECT DISTINCT ON (quote_currency) quote_currency,rate,source,observed_at
+        `SELECT DISTINCT ON (quote_currency) quote_currency,rate,source,observed_at
          FROM exchange_rate_snapshots WHERE base_currency='IRR'
-         ORDER BY quote_currency,observed_at DESC\`
+         ORDER BY quote_currency,observed_at DESC`
       );
       res.json({ base_currency: 'IRR', accounting_currency: 'TOMAN', rates: result.rows, note: 'نرخ‌ها فقط در صورت ثبت منبع معتبر و زمان مشاهده نمایش داده می‌شوند.' });
     } catch (_error) { res.status(503).json({ error: 'نرخ ارز فعلاً در دسترس نیست.' }); }
