@@ -58,3 +58,14 @@ Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire aft
 
 ## Important
 This API code has not yet been deployed or tested against a live database. Do not expose a production database until HTTPS, backups, environment secrets, and deployment settings are configured. Customer OTP/SMS, customer-facing order creation, receipt upload/storage, and online payment gateway integration are not implemented yet. Manual card-transfer payment listing and review endpoints are present, but require a deployed API and database. A separate connection-ready admin page is available at `prototype/admin-live.html`; it can check API health, log in, and read products, categories, orders, payments, customers, and inventory after the API is deployed. The existing demo admin page remains separate and continues to use browser-local sample data.
+
+
+## Growth endpoints and configuration
+
+- `GET /api/products/:id/related`: rule-based related products using shared category, brand, and product attributes.
+- `GET /api/products/:id/reviews`: approved review list plus average rating and count. Customer review submission still requires verified customer authentication.
+- `GET /sitemap.xml`: dynamic sitemap for active product/category slugs.
+- `GET /robots.txt`: basic crawler rules and sitemap reference.
+- Set `PUBLIC_SITE_URL` to the canonical public storefront origin before enabling sitemap discovery. It must be an HTTPS URL in staging/production.
+
+The new additive migration `database/migrations/20261219_growth_features.sql` adds wholesale customer groups and price lists, notification templates/preferences/outbox, and exchange-rate snapshots. It does not configure a messaging provider, send messages, retrieve exchange rates, or enable foreign-currency checkout. Apply migrations only to a reviewed staging database when deployment is explicitly approved.
