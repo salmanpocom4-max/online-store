@@ -1477,9 +1477,8 @@ app.put('/api/admin/products/:id/attributes', requireAdmin, allowRoles('owner','
       const valid=await client.query('SELECT id FROM product_attributes WHERE id=$1 AND is_active=TRUE',[item.attribute_id]);
       if(!valid.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ویژگی‌ها فعال یا معتبر نیست.'});}
     }
-    await client.query('DELETE FROM product_attribute_values WHERE product_id=$1',[req.params.id]);
     for(const item of req.body.attributes){
-      await client.query('INSERT INTO product_attribute_values (product_id,attribute_id,value) VALUES ($1,$2,$3)',[req.params.id,item.attribute_id,item.value.trim()]);
+      await client.query('INSERT INTO product_attribute_values (product_id,attribute_id,value) VALUES ($1,$2,$3) ON CONFLICT (product_id,attribute_id) DO UPDATE SET value=EXCLUDED.value',[req.params.id,item.attribute_id,item.value.trim()]);
     }
     const result=await client.query(
       'SELECT pav.attribute_id,pa.name,pa.unit,pav.value FROM product_attribute_values pav JOIN product_attributes pa ON pa.id=pav.attribute_id WHERE pav.product_id=$1 ORDER BY pa.sort_order,pa.name',
