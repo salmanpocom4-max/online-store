@@ -1,43 +1,108 @@
-const searchInput=document.getElementById('searchInput');
-const cards=[...document.querySelectorAll('.product')];
-const categories=[...document.querySelectorAll('.category')];
-const count=document.getElementById('resultCount');
-const empty=document.getElementById('emptyState');
-const cartCount=document.getElementById('cartCount');
-const toast=document.getElementById('toast');
-let selectedCategory='همه';
-let cart=0;
-function filterProducts(){
-  const term=searchInput.value.trim().toLocaleLowerCase('fa');
-  let visible=0;
-  cards.forEach(card=>{
-    const matchesCategory=selectedCategory==='همه'||card.dataset.category===selectedCategory;
-    const matchesSearch=(card.dataset.name+' '+card.dataset.category).toLocaleLowerCase('fa').includes(term);
-    const show=matchesCategory&&matchesSearch;
-    card.hidden=!show;
-    if(show) visible++;
-  });
-  count.textContent=new Intl.NumberFormat('fa-IR').format(visible)+' محصول';
-  empty.hidden=visible!==0;
+const searchInput = document.getElementById('searchInput');
+const cards = [...document.querySelectorAll('.product-card')];
+const categoryButtons = [...document.querySelectorAll('.category-card')];
+const sortSelect = document.getElementById('sortSelect');
+const resultCount = document.getElementById('resultCount');
+const activeCategory = document.getElementById('activeCategory');
+const emptyState = document.getElementById('emptyState');
+const cartCount = document.getElementById('cartCount');
+const cartDrawer = document.getElementById('cartDrawer');
+const cartItems = document.getElementById('cartItems');
+const cartTotal = document.getElementById('cartTotal');
+const overlay = document.getElementById('overlay');
+const toast = document.getElementById('toast');
+const money = value => new Intl.NumberFormat('fa-IR').format(value);
+let selectedCategory = 'همه';
+let cart = {};
+let toastTimer;
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
 }
-categories.forEach(button=>button.addEventListener('click',()=>{
-  categories.forEach(item=>item.classList.remove('active'));
+function filterProducts() {
+  const term = searchInput.value.trim().toLocaleLowerCase('fa');
+  let visible = 0;
+  cards.forEach(card => {
+    const categoryMatch = selectedCategory === 'همه' || card.dataset.category === selectedCategory;
+    const searchMatch = (card.dataset.name + ' ' + card.dataset.category).toLocaleLowerCase('fa').includes(term);
+    card.hidden = !(categoryMatch && searchMatch);
+    if (!card.hidden) visible++;
+  });
+  resultCount.textContent = money(visible) + ' محصول';
+  activeCategory.textContent = selectedCategory === 'همه' ? 'همه کالاها' : selectedCategory;
+  emptyState.hidden = visible !== 0;
+}
+categoryButtons.forEach(button => button.addEventListener('click', () => {
+  categoryButtons.forEach(item => item.classList.remove('active'));
   button.classList.add('active');
-  selectedCategory=button.dataset.category;
+  selectedCategory = button.dataset.category;
   filterProducts();
 }));
-searchInput.addEventListener('input',filterProducts);
-document.querySelectorAll('.add-button').forEach(button=>button.addEventListener('click',()=>{
-  cart++;
-  cartCount.textContent=new Intl.NumberFormat('fa-IR').format(cart);
-  toast.textContent='«'+button.dataset.product+'» به سبد آزمایشی اضافه شد.';
-  toast.classList.add('show');
-  window.clearTimeout(window.__toastTimer);
-  window.__toastTimer=window.setTimeout(()=>toast.classList.remove('show'),2200);
-}));
-document.getElementById('cartButton').addEventListener('click',()=>{
-  toast.textContent=cart?'تعداد کالاهای سبد آزمایشی: '+new Intl.NumberFormat('fa-IR').format(cart):'سبد خرید آزمایشی خالی است.';
-  toast.classList.add('show');
-  window.clearTimeout(window.__toastTimer);
-  window.__toastTimer=window.setTimeout(()=>toast.classList.remove('show'),2200);
+searchInput.addEventListener('input', filterProducts);
+sortSelect.addEventListener('change', () => {
+  const grid = document.getElementById('productGrid');
+  const sorted = [...cards].sort((a, b) => {
+    if (sortSelect.value === 'low') return Number(a.dataset.price) - Number(b.dataset.price);
+    if (sortSelect.value === 'high') return Number(b.dataset.price) - Number(a.dataset.price);
+    if (sortSelect.value === 'name') return a.dataset.name.localeCompare(b.dataset.name, 'fa');
+    return cards.indexOf(a) - cards.indexOf(b);
+  });
+  sorted.forEach(card => grid.appendChild(card));
 });
+document.querySelectorAll('.add-button').forEach(button => button.addEventListener('click', () => {
+  const name = button.dataset.product;
+  const card = button.closest('.product-card');
+  if (!cart[name]) cart[name] = {quantity: 0, price: Number(card.dataset.price)};
+  cart[name].quantity++;
+  updateCart();
+  showToast('«' + name + '» به سبد آزمایشی اضافه شد.');
+}));
+function updateCart() {
+  const entries = Object.entries(cart).filter(([, item]) => item.quantity > 0);
+  const totalQuantity = entries.reduce((sum, [, item]) => sum + item.quantity, 0);
+  const totalPrice = entries.reduce((sum, [, item]) => sum + item.quantity * item.price, 0);
+  cartCount.textContent = money(totalQuantity);
+  cartTotal.textContent = money(totalPrice) + ' تومان';
+  if (!entries.length) {
+    cartItems.innerHTML = '<div class="cart-empty"><span>▱</span><strong>سبد خرید خالی است</strong><small>از بین محصولات، کالایی انتخاب کن.</small></div>';
+    return;
+  }
+  cartItems.innerHTML = entries.map(([name, item]) =>
+    '<div class="cart-row"><div><strong>' + name + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + name + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + name + '" aria-label="کاهش تعداد">−</button></div></div>'
+  ).join('');
+}
+cartItems.addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const name = button.dataset.name;
+  if (!cart[name]) return;
+  cart[name].quantity += button.dataset.action === 'plus' ? 1 : -1;
+  if (cart[name].quantity <= 0) delete cart[name];
+  updateCart();
+});
+function openCart() {
+  cartDrawer.classList.add('open');
+  overlay.classList.add('open');
+  cartDrawer.setAttribute('aria-hidden', 'false');
+}
+function closeCart() {
+  cartDrawer.classList.remove('open');
+  overlay.classList.remove('open');
+  cartDrawer.setAttribute('aria-hidden', 'true');
+}
+document.getElementById('cartButton').addEventListener('click', openCart);
+document.getElementById('closeCart').addEventListener('click', closeCart);
+overlay.addEventListener('click', closeCart);
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closeCart(); });
+document.getElementById('checkoutButton').addEventListener('click', () => showToast('این پیش‌نمایش آزمایشی است؛ ثبت سفارش هنوز فعال نشده.'));
+document.getElementById('accountButton').addEventListener('click', () => showToast('ورود مشتری در مرحله بعدی برنامه‌نویسی می‌شود.'));
+document.querySelectorAll('.favorite').forEach(button => button.addEventListener('click', () => {
+  button.classList.toggle('liked');
+  button.textContent = button.classList.contains('liked') ? '♥' : '♡';
+  showToast(button.classList.contains('liked') ? 'به علاقه‌مندی‌ها اضافه شد.' : 'از علاقه‌مندی‌ها حذف شد.');
+}));
+filterProducts();
+updateCart();
