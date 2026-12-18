@@ -68,3 +68,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Re-fetched the API file after commit and confirmed the guard is present.
 - This is a source-level review only; it has not been exercised against a live PostgreSQL database or deployed service.
 - No UI, schema, customer records, or existing data were changed.
+
+## Duplicate payment protection (2026-12-18)
+- Reviewed the manual card-transfer verification transaction for duplicate full-order payments.
+- Added a transaction-level check that refuses to verify a second payment record when the same order already has a verified payment. The order row is locked during review, serializing concurrent verification attempts for different payment records belonging to that order.
+- Re-fetched the API source and confirmed the check is present.
+- GitHub Actions validation run #11 was created for the change and was observed queued; its final result has not yet been confirmed.
+- No UI, database schema, deployment, or customer data was changed.
