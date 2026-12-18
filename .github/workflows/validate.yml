@@ -27,6 +27,7 @@ jobs:
           node --check server/src/search.js
           node --check server/src/customer-commerce.js
           node --check server/src/shipping-quotes.js
+          node --check server/src/product-detail.js
           node --check server/src/notification-worker.js
           node --check server/src/pool.js
           node --check server/scripts/create-owner.js
@@ -34,6 +35,7 @@ jobs:
         run: |
           node --check prototype/app.js
           node --check prototype/service-worker.js
+          node --check prototype/product-detail.js
           node -e "JSON.parse(require('node:fs').readFileSync('prototype/manifest.webmanifest','utf8'))"
       - name: Check inline admin JavaScript
         run: |
