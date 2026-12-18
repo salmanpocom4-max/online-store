@@ -38,12 +38,14 @@ function selectedVariant(card){
  return id?getCardVariants(card).find(v=>String(v.id)===String(id))||null:null;
 }
 function effectivePrice(card){const v=selectedVariant(card);return v?Number(v.price):Number(card.dataset.price)||0}
-async function attachVariantPicker(card){
+async async function attachVariantPicker(card){
  if(card.querySelector('.variant-picker'))return;
  let variants=getCardVariants(card);
  const apiBase=localStorage.getItem('store_api_base_url')||'';
  if(card.dataset.productId&&/^https?:\/\//i.test(apiBase)&&!variantCache[card.dataset.productId]){
+  const addButton=card.querySelector('.add-button');if(addButton)addButton.disabled=true;
   try{const response=await fetch(apiBase.replace(/\/+$/,'')+'/api/products/'+encodeURIComponent(card.dataset.productId)+'/variants',{headers:{Accept:'application/json'}});if(response.ok){const data=await response.json();variantCache[card.dataset.productId]=(data.items||[]).map(v=>({id:v.id,options:v.option_values||{},price:Number(v.price_toman),stock:Number(v.stock_quantity),sku:v.sku||''}));variants=variantCache[card.dataset.productId]}}catch{}
+  if(addButton)addButton.disabled=false;
  }
  if(card.querySelector('.variant-picker'))return;
  if(!variants.length)return;
@@ -57,8 +59,8 @@ async function attachVariantPicker(card){
 function addCardToCart(card,button){
  const name=card.dataset.name||button.dataset.product||'محصول';
  const variant=selectedVariant(card),key=variant?'variant-'+variant.id:'product-'+name;
- const stock=variant?Number(variant.stock):null;
- if(variant&&stock<=0){showToast('این ترکیب فعلاً موجود نیست.');return}
+ const stock=variant?Number(variant.stock):(card.dataset.stock!==undefined?Number(card.dataset.stock):null);
+ if(stock!==null&&stock<=0){showToast('این کالا یا ترکیب فعلاً موجود نیست.');return}
  if(!cart[key])cart[key]={quantity:0,price:variant?Number(variant.price):Number(card.dataset.price),displayName:name+(variant?' — '+Object.entries(variant.options||{}).map(([k,v])=>k+': '+v).join('، '):''),stock,variantId:variant?.id||null};
  if(stock!==null&&cart[key].quantity>=stock){showToast('تعداد انتخابی از موجودی این تنوع بیشتر است.');return}
  cart[key].quantity++;updateCart();showToast('«'+cart[key].displayName+'» به سبد آزمایشی اضافه شد.');
@@ -196,7 +198,7 @@ updateCart();
 function renderLiveProduct(p){
  const name=escapeText(p.name||'محصول'),category=escapeText(p.category_name||'سایر'),price=Number(p.effective_price_toman??p.price_toman)||0;
  const image=typeof p.image_url==='string'&&/^https:\/\//i.test(p.image_url)?'<img src="'+escapeText(p.image_url)+'" alt="'+name+'" loading="lazy">':'<span class="product-art">▦</span>';
- const stock=p.has_stock===true?1:0;
+ const stock=Number(p.stock_quantity)||0;
  return '<article class="product-card" data-product-id="'+Number(p.id)+'" data-category="'+category+'" data-category-id="'+Number(p.category_id||0)+'" data-name="'+name+'" data-sku="'+escapeText(p.sku||'')+'" data-brand="'+escapeText(p.brand_name||'')+'" data-brand-id="'+Number(p.brand_id||0)+'" data-model="" data-country="'+escapeText(p.country_of_origin||'')+'" data-price="'+price+'" data-stock="'+stock+'"><div class="product-image">'+image+'<button class="favorite" aria-label="علاقه‌مندی" type="button">♡</button></div><div class="product-info"><small>'+category+(p.brand_name?' · '+escapeText(p.brand_name):'')+'</small><h3>'+name+'</h3><div class="rating">— <span>بدون امتیاز</span></div><div class="product-bottom"><strong>'+money(price)+' <small>تومان</small></strong><button class="add-button" data-product="'+name+'" type="button">افزودن +</button></div></div></article>';
 }
 async function fetchLiveCatalog(){
