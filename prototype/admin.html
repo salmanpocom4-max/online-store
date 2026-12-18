@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f8f5"><title>مدیریت محصولات | فروشگاه من</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}.top{background:#183f2d;color:white;padding:13px max(16px,calc((100% - 1080px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}.top strong{font-size:15px}.top a{color:#eaf3ec;text-decoration:none;font-size:12px}.wrap{max-width:1080px;margin:28px auto;padding:0 16px}.intro{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.intro h1{font-size:23px;margin:0 0 5px}.intro p{font-size:12px;color:var(--muted);margin:0}.demo{background:#fff5df;color:#805b16;border:1px solid #f1dfb8;padding:9px 12px;border-radius:10px;font-size:11px;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px}.stat small{display:block;color:var(--muted);font-size:11px}.stat b{display:block;font-size:22px;margin-top:6px}.layout{display:grid;grid-template-columns: minmax(0,1.3fr) minmax(270px,.7fr);gap:15px}.panel h2{font-size:16px;margin:0 0 14px}.field{display:block;margin:11px 0}.field span{display:block;font-size:11px;color:#59675d;margin-bottom:6px}.field input,.field select{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 11px;background:#fff;outline-color:#a8c9ae;font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.primary,.secondary,.danger{border:0;border-radius:9px;padding:10px 15px;font-size:12px}.primary{background:var(--green);color:white}.secondary{background:#edf4ee;color:var(--green)}.danger{background:#fff0ef;color:#a33d38}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:450px}th,td{text-align:right;padding:11px 8px;border-bottom:1px solid var(--line);font-size:11px}th{color:var(--muted);font-weight:600}td b{font-size:11px}.status{display:inline-block;background:#edf5ee;color:#286344;border-radius:20px;padding:4px 8px;font-size:10px}.empty{text-align:center;color:var(--muted);padding:25px;font-size:12px}.hint{font-size:10px;color:var(--muted);line-height:1.9;margin-top:12px}.notice{font-size:11px;color:var(--green);min-height:20px;margin-top:9px}@media(max-width:720px){.wrap{margin:18px auto}.intro{align-items:flex-start;flex-direction:column}.stats{gap:7px}.stat{padding:12px}.stat b{font-size:18px}.stat small{font-size:9px}.layout{grid-template-columns:1fr}.intro h1{font-size:20px}}
+</style></head>
+<body>
+<header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
+<main class="wrap">
+<div class="intro"><div><h1>مدیریت محصولات</h1><p>ثبت، ویرایش و بررسی موجودی کالاها</p></div><div class="demo">نسخه نمایشی: اطلاعات این صفحه فقط در همین مرورگر ذخیره می‌شود؛ هنوز به فروشگاه واقعی متصل نیست.</div></div>
+<section class="stats"><div class="stat"><small>تعداد محصولات ثبت‌شده</small><b id="totalCount">۰</b></div><div class="stat"><small>موجودی کل</small><b id="stockCount">۰</b></div><div class="stat"><small>کالاهای ناموجود</small><b id="outCount">۰</b></div></section>
+<div class="layout">
+<section class="panel"><h2>فهرست محصولات</h2><div class="table-wrap"><table><thead><tr><th>نام محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>عملیات</th></tr></thead><tbody id="productRows"></tbody></table><div class="empty" id="empty">هنوز محصولی ثبت نکرده‌ای.</div></div><p class="hint">برای ویرایش هر کالا، دکمه «ویرایش» را بزن. حذف کالا فقط از همین فهرست آزمایشی انجام می‌شود.</p></section>
+<section class="panel"><h2 id="formTitle">افزودن محصول جدید</h2><form id="productForm">
+<label class="field"><span>نام محصول</span><input id="name" required maxlength="80" placeholder="مثلاً هدفون بی‌سیم"></label>
+<label class="field"><span>دسته‌بندی</span><select id="category"><option>دیجیتال</option><option>خانه و آشپزخانه</option><option>پوشاک و اکسسوری</option><option>ابزار</option><option>زیبایی و سلامت</option><option>سایر</option></select></label>
+<div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" required value="1"></label></div>
+<div class="actions"><button class="primary" type="submit" id="saveButton">ثبت محصول</button><button class="secondary" type="button" id="cancelButton" hidden>لغو ویرایش</button></div><div class="notice" id="notice" role="status"></div>
+</form>
+<p class="hint">در مرحله بعد، ورود گروهی از فایل Excel و اتصال این پنل به پایگاه داده و حساب مدیر ساخته می‌شود.</p></section>
+</div></main>
+<script>
+const KEY='store_demo_products_v1';
+let products=JSON.parse(localStorage.getItem(KEY)||'[]'), editing=null;
+const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(n);
+function persist(){localStorage.setItem(KEY,JSON.stringify(products));render()}
+function render(){
+ $('totalCount').textContent=money(products.length);
+ $('stockCount').textContent=money(products.reduce((s,p)=>s+p.stock,0));
+ $('outCount').textContent=money(products.filter(p=>p.stock===0).length);
+ $('empty').hidden=products.length>0;
+ $('productRows').innerHTML=products.map(p=>'<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+escapeHtml(p.category)+'</td><td>'+money(p.price)+'</td><td><span class="status">'+money(p.stock)+'</span></td><td><button class="secondary" data-edit="'+p.id+'">ویرایش</button> <button class="danger" data-delete="'+p.id+'">حذف</button></td></tr>').join('');
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('productForm').addEventListener('submit',e=>{
+ e.preventDefault();const item={id:editing||Date.now(),name:$('name').value.trim(),category:$('category').value,price:Number($('price').value),stock:Number($('stock').value)};
+ if(!item.name||item.price<0||item.stock<0)return;
+ if(editing){products=products.map(p=>p.id===editing?item:p);$('notice').textContent='محصول ویرایش شد.'}
+ else{products.push(item);$('notice').textContent='محصول به فهرست آزمایشی اضافه شد.'}
+ editing=null;$('productForm').reset();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;persist();
+});
+$('productRows').addEventListener('click',e=>{
+ const edit=e.target.dataset.edit,del=e.target.dataset.delete;
+ if(edit){const p=products.find(x=>x.id===Number(edit));if(!p)return;editing=p.id;$('name').value=p.name;$('category').value=p.category;$('price').value=p.price;$('stock').value=p.stock;$('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelButton').hidden=false;$('notice').textContent='';window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}
+ if(del){if(!confirm('این محصول نمونه از فهرست آزمایشی حذف شود؟'))return;products=products.filter(p=>p.id!==Number(del));persist();$('notice').textContent='محصول از فهرست آزمایشی حذف شد.'}
+});
+function resetForm(){editing=null;$('productForm').reset();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;$('notice').textContent=''}
+$('cancelButton').addEventListener('click',resetForm);render();
+</script></body></html>
