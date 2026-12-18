@@ -254,6 +254,25 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
          RETURNING id,order_number,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,total_toman,created_at`,
         [orderNumber,req.customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null]
       );
+      const notificationTemplate = await client.query(
+        `SELECT nt.subject,nt.body FROM notification_templates nt
+         LEFT JOIN notification_preferences np ON np.customer_id=$1 AND np.channel='sms'
+         WHERE nt.event_key='order.created' AND nt.channel='sms' AND nt.is_active=TRUE
+           AND COALESCE(np.transactional_enabled,TRUE)=TRUE
+         LIMIT 1`,
+        [req.customer.id]
+      );
+      if (notificationTemplate.rowCount) {
+        const template = notificationTemplate.rows[0];
+        const message = String(template.body)
+          .replace(/\\{\\{order_number\\}\\}/g,order.rows[0].order_number)
+          .replace(/\\{\\{total_toman\\}\\}/g,String(subtotal));
+        await client.query(
+          `INSERT INTO notification_outbox(customer_id,channel,event_key,recipient,subject,body)
+           VALUES($1,'sms','order.created',$2,$3,$4)`,
+          [req.customer.id,req.customer.phone,template.subject||null,message]
+        );
+      }
       for (const line of lines) {
         const item = await client.query(
           `INSERT INTO order_items(order_id,product_id,product_name_snapshot,sku_snapshot,unit_price_toman,quantity,line_total_toman,variant_id,variant_label_snapshot,variant_sku_snapshot)
