@@ -23,6 +23,8 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `POST /api/admin/products` — create product.
 - `PATCH /api/admin/products/:id` — edit product and record stock adjustments.
 - `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
+- `GET /api/admin/orders` — authenticated order list; supports `status`, `q`, `limit`, and `offset`.
+- `PATCH /api/admin/orders/:id/status` — change an order status using the allowed workflow; records the approving admin when an order leaves review.
 
 Admin endpoints require `Authorization: Bearer <token>`. Login tokens expire after two hours. Product writes are restricted to owner, manager, and catalog roles. Admin passwords are stored as bcrypt hashes. SQL statements are parameterized.
 
