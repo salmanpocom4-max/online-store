@@ -102,6 +102,109 @@ app.get('/api/categories', async (_req, res) => {
   }
 });
 
+
+function validateCategory(body, partial = false) {
+  if (!partial && (typeof body.name !== 'string' || !body.name.trim() || typeof body.slug !== 'string' || !body.slug.trim())) return 'نام و شناسه نشانی دسته‌بندی الزامی است.';
+  if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)) return 'نام دسته‌بندی معتبر نیست.';
+  if (body.slug !== undefined && (typeof body.slug !== 'string' || !/^[a-zA-Z0-9\\u0600-\\u06FF_-]{1,160}$/.test(body.slug))) return 'شناسه نشانی دسته‌بندی معتبر نیست.';
+  if (body.parent_id !== undefined && body.parent_id !== null && !validPositiveId(body.parent_id)) return 'دسته‌بندی والد معتبر نیست.';
+  if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return 'توضیحات دسته‌بندی معتبر نیست.';
+  if (body.sort_order !== undefined && (!Number.isInteger(body.sort_order) || body.sort_order < 0 || body.sort_order > 100000)) return 'ترتیب نمایش معتبر نیست.';
+  if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return 'وضعیت فعال بودن معتبر نیست.';
+  return null;
+}
+
+app.get('/api/admin/categories', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.parent_id, c.name, c.slug, c.description, c.is_active, c.sort_order,
+              (SELECT COUNT(*)::integer FROM products p WHERE p.category_id=c.id) AS product_count
+       FROM categories c ORDER BY c.sort_order, c.name`
+    );
+    res.json({ items: result.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'دریافت دسته‌بندی‌ها ناموفق بود.' });
+  }
+});
+
+app.post('/api/admin/categories', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  const error = validateCategory(req.body);
+  if (error) return res.status(400).json({ error });
+  try {
+    if (req.body.parent_id) {
+      const parent = await pool.query('SELECT id FROM categories WHERE id=$1 AND is_active=TRUE', [req.body.parent_id]);
+      if (!parent.rowCount) return res.status(400).json({ error: 'دسته‌بندی والد فعال پیدا نشد.' });
+    }
+    const b = req.body;
+    const result = await pool.query(
+      `INSERT INTO categories (parent_id,name,slug,description,sort_order)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id,parent_id,name,slug,description,is_active,sort_order`,
+      [b.parent_id || null, b.name.trim(), b.slug.trim(), b.description || null, b.sort_order ?? 0]
+    );
+    res.status(201).json({ item: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: 'این شناسه نشانی قبلاً استفاده شده است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی والد معتبر نیست.' });
+    res.status(500).json({ error: 'ثبت دسته‌بندی ناموفق بود.' });
+  }
+});
+
+app.patch('/api/admin/categories/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
+  const error = validateCategory(req.body, true);
+  if (error) return res.status(400).json({ error });
+  const keys = ['parent_id','name','slug','description','sort_order','is_active'].filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
+  if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
+  try {
+    const id = req.params.id;
+    if (req.body.parent_id !== undefined && req.body.parent_id !== null) {
+      if (String(req.body.parent_id) === String(id)) return res.status(400).json({ error: 'یک دسته‌بندی نمی‌تواند والد خودش باشد.' });
+      const parent = await pool.query(
+        `WITH RECURSIVE descendants(id) AS (
+           SELECT id FROM categories WHERE parent_id=$1
+           UNION ALL
+           SELECT c.id FROM categories c JOIN descendants d ON c.parent_id=d.id
+         ) SELECT id FROM descendants WHERE id=$2 LIMIT 1`,
+        [id, req.body.parent_id]
+      );
+      if (parent.rowCount) return res.status(400).json({ error: 'انتخاب این والد باعث ایجاد چرخه در دسته‌بندی‌ها می‌شود.' });
+      const activeParent = await pool.query('SELECT id FROM categories WHERE id=$1 AND is_active=TRUE', [req.body.parent_id]);
+      if (!activeParent.rowCount) return res.status(400).json({ error: 'دسته‌بندی والد فعال پیدا نشد.' });
+    }
+    const values = keys.map(key => key === 'name' || key === 'slug' ? req.body[key].trim() : req.body[key]);
+    const assignments = keys.map((key, i) => `${key}=${i + 1}`);
+    assignments.push('updated_at=NOW()');
+    values.push(id);
+    const result = await pool.query(
+      `UPDATE categories SET ${assignments.join(', ')} WHERE id=${values.length}
+       RETURNING id,parent_id,name,slug,description,is_active,sort_order`,
+      values
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'دسته‌بندی پیدا نشد.' });
+    res.json({ item: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: 'این شناسه نشانی قبلاً استفاده شده است.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'دسته‌بندی والد معتبر نیست.' });
+    res.status(500).json({ error: 'ویرایش دسته‌بندی ناموفق بود.' });
+  }
+});
+
+app.delete('/api/admin/categories/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
+  try {
+    const result = await pool.query(
+      `UPDATE categories SET is_active=FALSE, updated_at=NOW()
+       WHERE id=$1 AND is_active=TRUE RETURNING id`,
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'دسته‌بندی فعال پیدا نشد.' });
+    res.json({ ok: true, message: 'دسته‌بندی غیرفعال شد؛ اطلاعات و محصولات آن حذف نشدند.' });
+  } catch (_error) {
+    res.status(500).json({ error: 'غیرفعال‌سازی دسته‌بندی ناموفق بود.' });
+  }
+});
+
 app.get('/api/products', async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
