@@ -378,6 +378,48 @@ function validateProduct(body, partial = false) {
   return null;
 }
 
+app.post('/api/admin/products/import', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  const items = req.body && req.body.items;
+  if (!Array.isArray(items) || items.length < 1 || items.length > 25) {
+    return res.status(400).json({ error: 'هر بسته ورود باید بین ۱ تا ۲۵ محصول داشته باشد.' });
+  }
+  for (let index = 0; index < items.length; index++) {
+    const error = validateProduct(items[index]);
+    if (error) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ' + error });
+  }
+  let client;
+  try { client = await pool.connect(); }
+  catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
+  try {
+    await client.query('BEGIN');
+    const insertedItems = [];
+    for (const b of items) {
+      const inserted = await client.query(
+        `INSERT INTO products (category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, image_url, country_of_origin, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         RETURNING id, category_id, brand_id, sku, name, slug, price_toman, stock_quantity, image_url, country_of_origin`,
+        [b.category_id || null, b.brand_id || null, b.sku || null, b.name.trim(), b.slug.trim(), b.description || null,
+          b.price_toman, b.stock_quantity, b.image_url || null, b.country_of_origin || null, req.admin.sub]
+      );
+      insertedItems.push(inserted.rows[0]);
+      if (b.stock_quantity > 0) {
+        await client.query(
+          `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
+           VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ورود گروهی محصولات')`,
+          [inserted.rows[0].id, req.admin.sub, b.stock_quantity]
+        );
+      }
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ items: insertedItems, imported_count: insertedItems.length });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return res.status(409).json({ error: 'در این بسته، کد کالا یا شناسه نشانی تکراری است؛ هیچ‌کدام از محصولات همین بسته ثبت نشدند.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'شناسه دسته‌بندی یا برند یکی از ردیف‌ها معتبر نیست؛ هیچ‌کدام از محصولات همین بسته ثبت نشدند.' });
+    res.status(500).json({ error: 'ورود گروهی این بسته ناموفق بود؛ هیچ‌کدام از محصولات همین بسته ثبت نشدند.' });
+  } finally { client.release(); }
+});
+
 app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
   const error = validateProduct(req.body);
   if (error) return res.status(400).json({ error });
