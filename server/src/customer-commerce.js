@@ -305,8 +305,15 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     const b=req.body||{},key=typeof req.get('idempotency-key')==='string'?req.get('idempotency-key').trim():'';
     const phone=normalizePhone(b.phone);
     const required=['full_name','province','city','address'];
-    if(!phone||required.some(k=>typeof b[k]!=='string'||!b[k].trim())||b.full_name.trim().length>160||b.province.trim().length>100||b.city.trim().length>100||b.address.trim().length>2000||(b.postal_code!==undefined&&b.postal_code!==null&&(typeof b.postal_code!=='string'||b.postal_code.length>20))||!/^[A-Za-z0-9._:-]{12,100}$/.test(key)||!['card_transfer','cash_on_delivery'].includes(b.payment_method)){
-      return res.status(400).json({error:'نام، موبایل، نشانی، روش پرداخت یا شناسه یکتای سفارش معتبر نیست.'});
+    if(!phone||required.some(k=>typeof b[k]!=='string'||!b[k].trim())||b.full_name.trim().length>160||b.province.trim().length>100||b.city.trim().length>100||b.address.trim().length>2000||(b.postal_code!==undefined&&b.postal_code!==null&&(typeof b.postal_code!=='string'||b.postal_code.length>20))||!/^[A-Za-z0-9._:-]{12,100}$/.test(key)||!['card_transfer','cash_on_delivery'].includes(b.payment_method)||!Array.isArray(b.items)||b.items.length<1||b.items.length>30){
+      return res.status(400).json({error:'نام، موبایل، نشانی، روش پرداخت، کلید یکتا یا اقلام سفارش معتبر نیست.'});
+    }
+    const guestSeen=new Set();
+    for(const item of b.items){
+      if(!item||! /^[1-9]\\d*$/.test(String(item.product_id))||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>50||(item.variant_id!==undefined&&item.variant_id!==null&&!/^[1-9]\\d*$/.test(String(item.variant_id)))||guestSeen.has(String(item.product_id)+':'+String(item.variant_id||''))){
+        return res.status(400).json({error:'یکی از اقلام سفارش مهمان نامعتبر یا تکراری است.'});
+      }
+      guestSeen.add(String(item.product_id)+':'+String(item.variant_id||''));
     }
     let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});}
     let customer,addressId;
