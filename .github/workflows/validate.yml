@@ -101,3 +101,6 @@ jobs:
         run: |
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.customer_otp_challenges'), to_regclass('public.order_stock_reservations'), to_regclass('public.product_variants'), to_regclass('public.notification_outbox'), to_regclass('public.exchange_rate_snapshots');"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT 1 FROM pg_trigger WHERE tgname='trg_order_stock_reservation_status' AND NOT tgisinternal;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.gateway_payment_attempts'), to_regclass('public.return_requests');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='orders' AND column_name='checkout_type';"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='return_request_items' AND column_name='received_quantity';"
