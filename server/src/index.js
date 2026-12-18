@@ -536,6 +536,16 @@ app.patch('/api/admin/payments/:id/review', requireAdmin, allowRoles('owner', 'm
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'مبلغ پرداخت با مبلغ نهایی سفارش یکسان نیست؛ ابتدا مغایرت را بررسی کنید.' });
     }
+    if (decision === 'verified') {
+      const alreadyVerified = await client.query(
+        'SELECT id FROM payment_records WHERE order_id=$1 AND status=\'verified\' LIMIT 1',
+        [p.order_id]
+      );
+      if (alreadyVerified.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'برای این سفارش قبلاً یک پرداخت تأیید شده است؛ از ثبت پرداخت تکراری خودداری شد.' });
+      }
+    }
     await client.query(
       `UPDATE payment_records
        SET status=$1, verified_by=$2, verified_at=NOW()
