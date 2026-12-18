@@ -28,6 +28,21 @@
 }
 @media(max-width:360px){.nav{grid-template-columns:minmax(0,1fr)}}
 
+
+/* Second-pass narrow viewport refinements */
+.top{max-width:100%;overflow-wrap:anywhere}
+.panel>*{min-width:0;max-width:100%}
+.field{min-width:0;overflow-wrap:anywhere}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box}
+.actions button{overflow-wrap:anywhere;line-height:1.6}
+.status,.muted{overflow-wrap:anywhere}
+@media(max-width:620px){
+ .nav button{line-height:1.6;overflow-wrap:anywhere}
+ .actions{align-items:stretch}
+ .actions button{flex:1 1 130px}
+ .panel h2{overflow-wrap:anywhere}
+}
+
 </style>
 </head>
 <body>
