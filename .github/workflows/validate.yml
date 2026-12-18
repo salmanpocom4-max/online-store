@@ -42,10 +42,59 @@ jobs:
           const vm = require('node:vm');
           const files = ['prototype/admin-live.html', 'prototype/admin-model-2.html'];
           for (const file of files) {
-          const html = fs.readFileSync(file, 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
-          if (!scripts.length) throw new Error('No inline script found in file');
-          scripts.forEach((match, index) => new vm.Script(match[1], { filename: file + ':inline-' + index }));
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+            if (!scripts.length) throw new Error('No inline script found in file');
+            scripts.forEach((match, index) => new vm.Script(match[1], { filename: file + ':inline-' + index }));
           }
           console.log('Inline admin JavaScript syntax is valid.');
           NODE
+
+  database-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: online_store_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d online_store_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply base schema to disposable test database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -f database/schema.sql
+      - name: Apply all additive migrations in filename order
+        env:
+          PGPASSWORD: postgres
+        run: |
+          shopt -s nullglob
+          migrations=(database/migrations/*.sql)
+          if [ ${#migrations[@]} -eq 0 ]; then
+            echo "No migration files found."
+            exit 1
+          fi
+          for migration in "${migrations[@]}"; do
+            echo "Applying ${migration}"
+            psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -f "${migration}"
+          done
+      - name: Verify customer, order, variant and shipping schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.customer_otp_challenges'), to_regclass('public.order_stock_reservations'), to_regclass('public.product_variants'), to_regclass('public.notification_outbox'), to_regclass('public.exchange_rate_snapshots');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT 1 FROM pg_trigger WHERE tgname='trg_order_stock_reservation_status' AND NOT tgisinternal;"
