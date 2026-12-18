@@ -185,7 +185,7 @@ document.getElementById('cartButton').addEventListener('click', openCart);
 document.getElementById('closeCart').addEventListener('click', closeCart);
 overlay.addEventListener('click', closeCart);
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeCart(); });
-const customerApiBase=()=>new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'').replace(/\\/+$/,'');
+const customerApiBase=()=>new URLSearchParams(location.search).get('preview')==='1'?'':(localStorage.getItem('store_api_base_url')||'').replace(/\/+$/,'');
 let customerToken=sessionStorage.getItem('store_customer_token')||'';
 let customerAfterLogin='';
 let customerModal;
