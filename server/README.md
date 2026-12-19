@@ -44,6 +44,7 @@ Set these variables only in the private server environment: `ADMIN_NAME`, `ADMIN
 - `POST /api/admin/login` — admin phone/password login; limited to five attempts per 15 minutes per IP.
 - `GET /api/admin/products` — authenticated product list.
 - `POST /api/admin/products` — create product.
+- `POST /api/admin/products/bulk-price` — transactionally update the base prices of up to 100 selected active products (fixed, amount, or percentage operations); every changed price is written to the admin audit log.
 - `POST /api/admin/products/import` — transactionally import a batch of 1–25 new products and create initial stock movements; duplicate SKU/slug or invalid references roll back the entire current batch. This endpoint does not update existing products.
 - `PATCH /api/admin/products/:id` — edit product and record stock adjustments.
 - `DELETE /api/admin/products/:id` — soft-disable product; it does not physically delete data.
