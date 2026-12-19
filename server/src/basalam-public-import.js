@@ -128,6 +128,17 @@ function findImageUrl(value, depth = 0) {
   return null;
 }
 
+function findImageUrls(value, depth = 0, output = []) {
+  if (depth > 5 || value == null || output.length >= 30) return output;
+  const direct = safeImage(value);
+  if (direct) { if (!output.includes(direct)) output.push(direct); return output; }
+  if (Array.isArray(value)) { for (const entry of value) findImageUrls(entry, depth + 1, output); return output; }
+  if (typeof value !== 'object') return output;
+  const fields = ['large','medium','original','original_url','url','src','image_url','imageUrl','thumbnail','thumbnail_url','thumbnailUrl','photo','photo_url','photos','images','image','cover','cover_image','picture','picture_url','main_image','mainImage','large_image','medium_image','small_image','full','file','media'];
+  for (const field of fields) { if (Object.prototype.hasOwnProperty.call(value, field)) findImageUrls(value[field], depth + 1, output); if (output.length >= 30) break; }
+  return output;
+}
+
 function mapProduct(detail, card) {
   const id = Number(detail?.id || card?.id);
   const name = String(detail?.title || card?.name || '').trim().slice(0, 240);
@@ -140,7 +151,9 @@ function mapProduct(detail, card) {
     card?.photos, card?.images, card?.image, card?.photo, card?.image_url, card?.photo_url,
     card?.thumbnail, card?.thumbnail_url, card?.picture
   ];
-  const image = imageCandidates.map(candidate => findImageUrl(candidate)).find(Boolean) || null;
+  const imageUrls = [...new Set(imageCandidates.flatMap(candidate => findImageUrls(candidate)))].slice(0, 30);
+  const image = imageUrls[0] || imageCandidates.map(candidate => findImageUrl(candidate)).find(Boolean) || null;
+  if (image && !imageUrls.includes(image)) imageUrls.unshift(image);
   const description = typeof detail?.description === 'string' ? detail.description.trim().slice(0, 1000) : '';
   const variants = (Array.isArray(detail?.variants) ? detail.variants : []).slice(0, 100).map((variant) => {
     const optionValues = {};
@@ -169,6 +182,7 @@ function mapProduct(detail, card) {
     stock_quantity: 0,
     description: description || null,
     image_url: image,
+    image_urls: imageUrls,
     source_product_id: id,
     variant_count: variants.length,
     variants
@@ -261,4 +275,4 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
   };
 }
 
-module.exports = { fetchBasalamBooth, parseBoothUrl, mapProduct, safeImage, findImageUrl, getJson };
+module.exports = { fetchBasalamBooth, parseBoothUrl, mapProduct, safeImage, findImageUrl, findImageUrls, getJson };

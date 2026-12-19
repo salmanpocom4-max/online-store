@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { mapProduct, findImageUrls } = require('../src/basalam-public-import');
+const first = 'https://images.example.com/one.jpg';
+const second = 'https://images.example.com/two.jpg';
+const third = 'https://images.example.com/three.jpg';
+assert.deepEqual(findImageUrls([{ url: first }, { large: second }, { image_url: 'http://insecure.example/bad.jpg' }, { src: third }, { url: first }]), [first, second, third]);
+const product = mapProduct({ id: 101, title: 'کالای آزمایشی', price: 250000, photos: [{ url: first }, { url: second }, { original_url: third }] }, null);
+assert.equal(product.image_url, first);
+assert.deepEqual(product.image_urls, [first, second, third]);
+const fallback = mapProduct({ id: 102, title: 'تک تصویر', price: 100000, image_url: second }, null);
+assert.equal(fallback.image_url, second);
+assert.deepEqual(fallback.image_urls, [second]);
+console.log('Basalam multiple-image extraction checks passed.');
