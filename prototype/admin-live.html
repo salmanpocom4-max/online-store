@@ -311,7 +311,8 @@
  <p class="muted">از محصول عکس بگیر یا چند کلمه درباره‌اش بنویس. هوش مصنوعی اطلاعات پیشنهادی را آماده می‌کند؛ قبل از اعمال، آن‌ها را می‌بینی و ویرایش می‌کنی.</p>
  <label class="field">عکس محصول (اختیاری؛ حداکثر ۵ مگابایت)<input id="productAiImage" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
  <label class="field" style="margin-top:10px">توضیح کوتاه یا اطلاعاتی که درباره محصول می‌دانی<textarea id="productAiPrompt" rows="3" maxlength="1200" placeholder="مثلاً چراغ جلو موتورسیکلت هوندا ۱۲۵، برند ...؛ اگر مدل دقیق را نمی‌دانی خالی بگذار." style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
- <div class="actions"><button type="button" id="generateProductAiButton">ساخت پیشنهاد با هوش مصنوعی</button><button type="button" id="applyProductAiButton" class="secondary" disabled>اعمال پیشنهادها به فرم محصول</button></div>
+ <div class="actions"><button type="button" id="generateProductAiButton" disabled>ساخت پیشنهاد با هوش مصنوعی</button><button type="button" id="applyProductAiButton" class="secondary" disabled>اعمال پیشنهادها به فرم محصول</button></div>
+ <div id="productAiServiceStatus" class="status" aria-live="polite">در حال بررسی وضعیت سرویس…</div>
  <div id="productAiPreview" class="status" aria-live="polite">پیشنهادها پس از بررسی اینجا نمایش داده می‌شوند. قیمت، موجودی و بهای خرید را خودت وارد می‌کنی.</div>
 </section>
 <h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
@@ -937,9 +938,22 @@ $('importProductsButton').addEventListener('click',async()=>{
  }catch(e){showStatus('productImportStatus','عملیات متوقف شد. '+completed+' محصول از بسته‌های قبلی تکمیل شده‌اند؛ بسته ناموفق ذخیره نشده است. علت: '+e.message)}
  finally{$('importProductsButton').disabled=false}
 });
+async function refreshProductAiStatus(){
+ const button=$('generateProductAiButton');
+ button.disabled=true;
+ try{
+  const status=await request('/api/admin/products/ai-status');
+  showStatus('productAiServiceStatus',status.message||'وضعیت سرویس دریافت شد.');
+  button.disabled=!status.enabled;
+ }catch(error){
+  showStatus('productAiServiceStatus','وضعیت سرویس قابل دریافت نیست؛ برای جلوگیری از درخواست ناخواسته، هوش مصنوعی خاموش می‌ماند.');
+  button.disabled=true;
+ }
+}
 async function loadProductMeta(){
  const [categoryData,brandData]=await Promise.all([request('/api/categories'),request('/api/brands')]);
  const categories=categoryData.items||[],brands=brandData.items||[];
+ await refreshProductAiStatus();
  $('productCategory').innerHTML='<option value="">بدون دسته‌بندی</option>'+categories.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join('');
  $('productBrand').innerHTML='<option value="">بدون برند</option>'+brands.map(b=>'<option value="'+b.id+'">'+escapeHtml(b.name)+'</option>').join('');
 }
