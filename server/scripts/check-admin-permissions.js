@@ -77,7 +77,7 @@ assert.match(index, /app\.use\(createInventoryCountsRouter/);
 assert.match(inventoryCounts, /allowRoles\('owner', 'manager'\)/);
 assert.match(inventoryCounts, /\/api\/admin\/inventory-counts/);
 assert.match(inventoryCounts, /counted_quantity/);
-assert.match(inventoryCounts, /status='draft'/);
+assert.match(inventoryCounts, /status !== 'draft'/);
 assert.match(inventoryCounts, /inventory\.count_finalize/);
 assert.match(inventoryCounts, /stock_movements/);
 assert.match(inventoryCounts, /variant_stock_movements/);
