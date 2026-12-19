@@ -394,6 +394,26 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     const subject = typeof b.subject === 'string' ? b.subject.trim() : '';
     const message = typeof b.message === 'string' ? b.message.trim() : '';
     if (!subject || subject.length > 200 || !message || message.length > 5000) return res.status(400).json({ error: 'موضوع یا متن پیام معتبر نیست.' });
+
+    // A customer may link a support ticket only to an order that belongs to
+    // their own account. Never trust an order ID supplied by the browser.
+    const orderId = b.order_id === undefined || b.order_id === null || b.order_id === ''
+      ? null : String(b.order_id);
+    if (orderId !== null && !/^[1-9]\\d*$/.test(orderId)) {
+      return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
+    }
+    if (orderId !== null) {
+      try {
+        const ownedOrder = await pool.query(
+          'SELECT id FROM orders WHERE id=$1 AND customer_id=$2',
+          [orderId, req.customer.id]
+        );
+        if (!ownedOrder.rowCount) return res.status(404).json({ error: 'سفارش موردنظر برای این حساب پیدا نشد.' });
+      } catch (_error) {
+        return res.status(503).json({ error: 'بررسی سفارش برای ثبت درخواست پشتیبانی ناموفق بود.' });
+      }
+    }
+
     try {
       const result = await pool.query(
         `WITH ticket AS (
@@ -404,7 +424,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
          INSERT INTO support_messages(ticket_id,sender_customer_id,message)
          SELECT id,$1,$4 FROM ticket
          RETURNING ticket_id`,
-        [req.customer.id,b.order_id || null,subject,message]
+        [req.customer.id,orderId,subject,message]
       );
       res.status(201).json({ ticket_id: result.rows[0].ticket_id, message: 'درخواست پشتیبانی ثبت شد.' });
     } catch (_error) { res.status(503).json({ error: 'ثبت درخواست پشتیبانی ناموفق بود.' }); }
