@@ -47,7 +47,7 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
         if (!product.rowCount) return res.status(404).json({ error: 'محصول پیدا نشد.' });
         const result = await pool.query(
           `SELECT id, product_id, sku, option_values, price_toman, stock_quantity, image_url,
-                  is_active, created_at, updated_at
+                  is_active, default_location_id, created_at, updated_at
            FROM product_variants WHERE product_id=$1 ORDER BY id`,
           [req.params.productId]
         );
