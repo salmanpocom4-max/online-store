@@ -783,6 +783,15 @@ $('saveProductButton').addEventListener('click',async()=>{
  if(!name||!slug||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','نام، شناسه نشانی، قیمت و موجودی معتبر را وارد کن.');return}
  const category=$('productCategory').value,brand=$('productBrand').value,image=$('productImage').value.trim();
  const body={name,slug,sku:$('productSku').value.trim()||null,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,country_of_origin:$('productCountry').value.trim()||null,price_toman:price,stock_quantity:stock,image_url:image||null,description:$('productDescription').value.trim()||null};
+ if(editingProductId){
+  const oldStock=Number(productItems.find(item=>String(item.id)===String(editingProductId))?.stock_quantity);
+  if(Number.isSafeInteger(oldStock)&&oldStock!==stock){
+   const reason=window.prompt('دلیل تغییر موجودی را بنویس (مثلاً شمارش انبار، اصلاح کسری یا ورود کالا):');
+   if(reason===null)return;
+   if(!reason.trim()||reason.trim().length>500){showStatus('dataStatus','برای تغییر موجودی، دلیل معتبر حداکثر ۵۰۰ نویسه‌ای لازم است.');return}
+   body.stock_change_note=reason.trim();
+  }
+ }
  let attributes={};try{attributes=JSON.parse($('productAttributes').value||'{}')}catch{showStatus('dataStatus','مشخصات باید به شکل JSON معتبر وارد شوند.');return}
  if(!attributes||typeof attributes!=='object'||Array.isArray(attributes)||Object.entries(attributes).some(([k,v])=>!k.trim()||typeof v!=='string'||!v.trim())){showStatus('dataStatus','مشخصات باید یک شیء از نام ویژگی و مقدار متنی باشد.');return}
  try{
@@ -878,6 +887,12 @@ $('saveVariantButton').addEventListener('click',async()=>{
  let option_values;try{option_values=readVariantOptions()}catch(err){showStatus('dataStatus',err.message);return}
  if(!productId||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','محصول، قیمت و موجودی معتبر را وارد کن.');return}
  const body={option_values,price_toman:price,stock_quantity:stock,sku:sku||null,image_url:image||null};
+ if(editingVariantId&&Number.isSafeInteger(window.__variantCurrentStock)&&window.__variantCurrentStock!==stock){
+  const reason=window.prompt('دلیل تغییر موجودی این تنوع را بنویس (حداکثر ۵۰۰ نویسه):');
+  if(reason===null)return;
+  if(!reason.trim()||reason.trim().length>500){showStatus('dataStatus','برای تغییر موجودی تنوع، دلیل معتبر لازم است.');return}
+  body.note=reason.trim();
+ }
  try{
   const path=editingVariantId?'/api/admin/variants/'+editingVariantId:'/api/admin/products/'+productId+'/variants';
   await request(path,{method:editingVariantId?'PATCH':'POST',body:JSON.stringify(body)});
@@ -988,7 +1003,7 @@ $('tableBody').addEventListener('click',async e=>{
   try{
    const data=await request('/api/admin/products/'+$('variantProduct').value+'/variants');
    const item=(data.items||[]).find(v=>String(v.id)===variantEdit.dataset.variantEdit);if(!item)return;
-   editingVariantId=item.id;$('variantSku').value=item.sku||'';fillVariantOptions(item.option_values||{});
+   editingVariantId=item.id;window.__variantCurrentStock=Number(item.stock_quantity);$('variantSku').value=item.sku||'';fillVariantOptions(item.option_values||{});
    $('variantPrice').value=item.price_toman;$('variantStock').value=item.stock_quantity;$('variantImage').value=item.image_url||'';$('variantCostPrice').value='';
    $('saveVariantButton').textContent='ذخیره تغییرات';$('cancelVariantButton').classList.remove('hidden');
    $('variantTools').scrollIntoView({behavior:'smooth',block:'start'});
