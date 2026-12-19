@@ -161,6 +161,8 @@ module.exports = function createWarehouseTransfersRouter({ pool, requireAdmin, a
       const transfer = await client.query('SELECT * FROM warehouse_transfers WHERE id=$1 FOR UPDATE', [req.params.id]);
       if (!transfer.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'انتقال پیدا نشد.' }); }
       const t = transfer.rows[0];
+      const activeLocations = await client.query('SELECT id FROM warehouse_locations WHERE id=ANY($1::bigint[]) AND is_active=TRUE', [[t.source_location_id,t.destination_location_id]]);
+      if (activeLocations.rowCount !== 2) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'انبار مبدأ یا مقصد غیرفعال شده است؛ انتقال انجام نشد.' }); }
       if (t.status !== 'draft') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'این انتقال قبلاً تعیین تکلیف شده است.' }); }
       const lines = await client.query('SELECT * FROM warehouse_transfer_items WHERE transfer_id=$1 ORDER BY product_id NULLS LAST,variant_id NULLS LAST FOR UPDATE', [req.params.id]);
       if (!lines.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'انتقال هیچ کالایی ندارد.' }); }
