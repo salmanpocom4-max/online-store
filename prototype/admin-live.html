@@ -282,6 +282,13 @@
 <p class="muted">ستون‌های قابل‌شناسایی: نام محصول، کد کالا، قیمت فروش به تومان، موجودی، توضیحات، تصویر HTTPS و شناسه نشانی. اگر شناسه نشانی خالی باشد، به‌صورت خودکار ساخته می‌شود.</p>
 <div class="actions"><button type="button" id="previewBulkImportButton">بررسی و پیش‌نمایش</button><button type="button" id="commitBulkImportButton" class="secondary" disabled>ثبت محصولات تأییدشده</button></div>
 <div id="bulkImportSelectionControls" class="actions" style="display:none;margin-top:10px"><button type="button" id="selectAllBulkImportButton" class="secondary">انتخاب همه محصولات آماده</button><button type="button" id="clearBulkImportSelectionButton" class="secondary">لغو انتخاب همه</button><span id="bulkImportSelectionCount" class="muted" aria-live="polite"></span></div>
+<div class="actions" style="margin-top:10px">
+ <button type="button" id="saveBulkImportDraftButton" class="secondary" disabled>ذخیره پیش‌نویس</button>
+ <button type="button" id="refreshBulkImportDraftsButton" class="secondary">دریافت پیش‌نویس‌های ذخیره‌شده</button>
+ <select id="bulkImportDraftSelect" aria-label="پیش‌نویس‌های ذخیره‌شده"><option value="">پیش‌نویسی انتخاب نشده است</option></select>
+ <button type="button" id="loadBulkImportDraftButton" class="secondary" disabled>بازکردن پیش‌نویس</button>
+ <button type="button" id="deleteBulkImportDraftButton" class="secondary" disabled>حذف پیش‌نویس</button>
+</div>
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
 <div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
