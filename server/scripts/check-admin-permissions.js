@@ -240,3 +240,13 @@ assert.ok(purchaseAdminUi.includes('purchase-line-variant'));
 assert.ok(purchaseAdminUi.includes('supplierPayablesPanel'));
 assert.ok(purchaseAdminUi.includes('data-pay-order'));
 console.log('Purchase access, receipt ledger and cost confidentiality assertions passed.');
+
+
+const notificationQueueSource = fs.readFileSync('server/src/notification-queue.js', 'utf8');
+assert.match(notificationQueueSource, /occurrenceId/);
+assert.match(notificationQueueSource, /Number\(occurrenceId\)/);
+assert.match(notificationQueueSource, /persisted positive event occurrence ID/);
+assert.match(notificationQueueSource, /\[orderId,eventKey,Number\(occurrenceId\),values\]/);
+assert.match(index, /RETURNING id.*historyEvent/);
+assert.match(index, /Number\(historyEvent\.rows\[0\]\.id\)/);
+console.log('Notification event-occurrence deduplication assertions passed.');
