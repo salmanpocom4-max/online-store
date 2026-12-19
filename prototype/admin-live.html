@@ -43,7 +43,7 @@
  .panel h2{overflow-wrap:anywhere}
 }
 
-</style>
+.catalog-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:12px 0;padding:12px;background:#f7faf7;border:1px solid var(--line);border-radius:10px}.catalog-toolbar label{font-size:12px;display:flex;flex-direction:column;gap:5px}.catalog-toolbar input,.catalog-toolbar select{max-width:180px;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}</style>
 </head>
 <body>
 <header class="top">پنل مدیریت فروشگاه · اتصال به سرور</header>
@@ -101,7 +101,7 @@
 </div>
 <div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-<h3 style="font-size:14px">ورود گروهی محصولات از Excel یا CSV</h3>
+<section class="panel" id="brandAttributeTools"><h3 style="font-size:14px">مدیریت برندها و ویژگی‌های اختصاصی</h3><div class="grid"><label class="field">نام برند<input id="catalogBrandName" maxlength="120"></label><label class="field">شناسه نشانی برند<input id="catalogBrandSlug" maxlength="160"></label><label class="field">توضیحات برند<input id="catalogBrandDescription" maxlength="500"></label><label class="field">لوگوی HTTPS<input id="catalogBrandLogo" type="url" maxlength="2000"></label></div><div class="actions"><button id="saveCatalogBrandButton">ثبت برند</button><button id="refreshCatalogBrandsButton" class="secondary">دریافت برندها</button></div><div id="catalogBrandList" class="status">فهرست برندها</div><hr><div class="grid"><label class="field">نام ویژگی اختصاصی<input id="catalogAttributeName" maxlength="120"></label><label class="field">واحد اندازه‌گیری<input id="catalogAttributeUnit" maxlength="30"></label></div><div class="actions"><button id="saveCatalogAttributeButton" class="secondary">ثبت ویژگی جدید</button><button id="refreshCatalogAttributesButton" class="secondary">دریافت ویژگی‌ها</button></div><div id="catalogAttributeList" class="status">فهرست ویژگی‌ها</div><p class="muted">غیرفعال‌سازی برند اطلاعات و محصولات را حذف نمی‌کند.</p></section><h3 style="font-size:14px">ورود گروهی محصولات از Excel یا CSV</h3>
 <label class="field">انتخاب فایل<input id="productImportFile" type="file" accept=".xlsx,.xls,.csv" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
 <div class="actions"><button id="importProductsButton" class="secondary">شروع ورود محصولات</button><button id="downloadProductTemplateButton" class="secondary">دریافت فایل نمونه</button></div>
 <div class="status" id="productImportStatus">برای ورود گروهی، فایل را طبق قالب نمونه آماده کن. ورود در بسته‌های کوچک انجام می‌شود.</div>
@@ -119,7 +119,7 @@
 <div class="actions"><button id="saveVariantButton">ثبت تنوع</button><button id="cancelVariantButton" class="secondary hidden">لغو ویرایش</button><button id="loadVariantProductsButton" class="secondary">به‌روزرسانی فهرست محصولات</button></div>
 </section>
 <div class="status" id="dataStatus">پس از ورود، یکی از بخش‌ها را انتخاب و اطلاعات را دریافت کن.</div>
-<div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
+<div class="catalog-toolbar" id="catalogTools"><label>عملیات قیمت گروهی<select id="bulkPriceOperation"><option value="set">ثبت قیمت ثابت</option><option value="increase">افزایش مبلغ</option><option value="decrease">کاهش مبلغ</option><option value="increase_percent">افزایش درصدی</option><option value="decrease_percent">کاهش درصدی</option></select></label><label>مقدار تومان / درصد<input id="bulkPriceAmount" type="number" min="0" value="0"></label><button id="applyBulkPriceButton" class="secondary">اعمال روی انتخاب‌ها</button><button id="exportProductsButton" class="secondary">خروجی Excel محصولات</button><span id="selectedProductsCount" class="muted">۰ محصول انتخاب شده</span></div><div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
 </section>
 <p class="muted">نسخه آزمایشی اتصال: هیچ سفارش یا پرداختی از این صفحه انجام نمی‌شود. اطلاعات ورود فقط تا پایان نشست همین زبانه در حافظه موقت مرورگر نگهداری می‌شود.</p>
 </main>
@@ -206,8 +206,8 @@ $('refreshButton').addEventListener('click',async()=>{
   const items=Array.isArray(d.items)?d.items:[];
   if(kind==='products'){
    productItems=items;
-   $('tableHead').innerHTML='<tr>'+columns.products.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
-   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.products.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';if(typeof v==='boolean')v=v?'بله':'خیر';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td><button class="secondary" data-product-edit="'+item.id+'">ویرایش</button> '+(item.is_active?'<button class="danger" data-product-disable="'+item.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
+   $('tableHead').innerHTML='<tr><th>انتخاب</th>'+columns.products.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr><td><input type="checkbox" class="catalog-product-select" data-product-id="'+item.id+'"></td>'+columns.products.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';if(typeof v==='boolean')v=v?'بله':'خیر';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td><button class="secondary" data-product-edit="'+item.id+'">ویرایش</button> '+(item.is_active?'<button class="danger" data-product-disable="'+item.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' محصول دریافت شد.');
   }else if(kind==='orders'){
    $('tableHead').innerHTML='<tr>'+columns.orders.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
@@ -482,6 +482,48 @@ $('tableBody').addEventListener('click',async e=>{
   catch(err){showStatus('dataStatus','غیرفعال‌سازی ناموفق بود: '+err.message)}
  }
 });
+
+async function refreshCatalogBrands(){
+ const d=await request('/api/admin/brands'),items=d.items||[];
+ $('catalogBrandList').innerHTML=items.map(b=>'<div>'+escapeHtml(b.name)+' · '+(b.is_active?'فعال':'غیرفعال')+' '+(b.is_active?'<button class="danger" data-brand-disable="'+b.id+'">غیرفعال‌سازی</button>':'')+'</div>').join('')||'برندی ثبت نشده است.';
+}
+async function refreshCatalogAttributes(){
+ const d=await request('/api/admin/product-attributes'),items=d.items||[];
+ $('catalogAttributeList').innerHTML=items.map(a=>'<div>'+escapeHtml(a.name)+(a.unit?' ('+escapeHtml(a.unit)+')':'')+'</div>').join('')||'ویژگی ثبت نشده است.';
+}
+$('saveCatalogBrandButton').addEventListener('click',async()=>{
+ const name=$('catalogBrandName').value.trim(),slug=$('catalogBrandSlug').value.trim(),logo=$('catalogBrandLogo').value.trim();
+ if(!name||!slug||(logo&&!/^https:\/\//i.test(logo))){showStatus('dataStatus','نام و شناسه برند لازم است؛ لوگو باید HTTPS باشد.');return}
+ try{await request('/api/admin/brands',{method:'POST',body:JSON.stringify({name,slug,description:$('catalogBrandDescription').value.trim()||null,logo_url:logo||null})});await refreshCatalogBrands();await loadProductMeta();showStatus('dataStatus','برند ثبت شد.')}
+ catch(e){showStatus('dataStatus','ثبت برند ناموفق بود: '+e.message)}
+});
+$('refreshCatalogBrandsButton').addEventListener('click',()=>refreshCatalogBrands().catch(e=>showStatus('dataStatus',e.message)));
+$('saveCatalogAttributeButton').addEventListener('click',async()=>{
+ const name=$('catalogAttributeName').value.trim(),unit=$('catalogAttributeUnit').value.trim();
+ if(!name){showStatus('dataStatus','نام ویژگی را وارد کن.');return}
+ try{await request('/api/admin/product-attributes',{method:'POST',body:JSON.stringify({name,unit:unit||null,is_filterable:true,sort_order:0})});await refreshCatalogAttributes();showStatus('dataStatus','ویژگی ثبت شد.')}
+ catch(e){showStatus('dataStatus','ثبت ویژگی ناموفق بود: '+e.message)}
+});
+$('refreshCatalogAttributesButton').addEventListener('click',()=>refreshCatalogAttributes().catch(e=>showStatus('dataStatus',e.message)));
+$('catalogBrandList').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-brand-disable]');if(!b)return;
+ if(!confirm('برند غیرفعال شود؟ اطلاعات محصولات حذف نمی‌شود.'))return;
+ try{await request('/api/admin/brands/'+b.dataset.brandDisable,{method:'DELETE'});await refreshCatalogBrands();await loadProductMeta()}
+ catch(err){showStatus('dataStatus',err.message)}
+});
+$('tableBody').addEventListener('change',e=>{if(e.target.matches('.catalog-product-select'))$('selectedProductsCount').textContent=document.querySelectorAll('.catalog-product-select:checked').length+' محصول انتخاب شده'});
+$('exportProductsButton').addEventListener('click',async()=>{
+ try{if(!productItems.length)throw new Error('ابتدا فهرست محصولات را دریافت کن.');await loadImportLibrary();const rows=productItems.map(p=>({شناسه:p.id,نام:p.name,کدکالا:p.sku||'',نشانی:p.slug,دسته:p.category_id||'',برند:p.brand_id||'',قیمت_تومان:p.price_toman,موجودی:p.stock_quantity,کشورسازنده:p.country_of_origin||'',تصویر:p.image_url||'',وضعیت:p.is_active?'فعال':'غیرفعال'}));const ws=window.XLSX.utils.json_to_sheet(rows),wb=window.XLSX.utils.book_new();window.XLSX.utils.book_append_sheet(wb,ws,'محصولات');window.XLSX.writeFile(wb,'products-export.xlsx');showStatus('dataStatus','خروجی Excel از '+rows.length+' محصول آماده شد.')}
+ catch(e){showStatus('dataStatus','خروجی Excel ناموفق بود: '+e.message)}
+});
+$('applyBulkPriceButton').addEventListener('click',async()=>{
+ const ids=Array.from(document.querySelectorAll('.catalog-product-select:checked')).map(x=>Number(x.dataset.productId)),amount=Number(importDigits($('bulkPriceAmount').value)),operation=$('bulkPriceOperation').value;
+ if(!ids.length||!Number.isSafeInteger(amount)||amount<0){showStatus('dataStatus','محصول انتخاب کن و مقدار معتبر وارد کن.');return}
+ if(!confirm('قیمت پایه '+ids.length+' محصول تغییر کند؟ قیمت تنوع‌ها جداگانه است.'))return;
+ try{const r=await request('/api/admin/products/bulk-price',{method:'POST',body:JSON.stringify({product_ids:ids,operation,amount})});showStatus('dataStatus',r.updated_count+' قیمت به‌روزرسانی شد.');$('refreshButton').click()}
+ catch(e){showStatus('dataStatus','تغییر قیمت ناموفق بود: '+e.message)}
+});
+
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
 </body></html>
