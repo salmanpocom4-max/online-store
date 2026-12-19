@@ -65,8 +65,8 @@ h2{font-size:16px;margin-top:0}
 <div class="section-card" id="warehouseAssignments">
  <div class="section-head"><span class="section-number">۲</span><h2>محل نگهداری در انبار</h2></div>
  <p class="muted">محل پیش‌فرض کالا یا هر تنوع را مشخص کن. این تنظیم فقط آدرس نگهداری را ثبت می‌کند و تعداد موجودی را تغییر نمی‌دهد.</p>
- <label class="field"><span>محل نگهداری خود محصول (برای کالای بدون تنوع)</span><select id="productWarehouseLocation"><option value="">بدون محل مشخص</option></select></label>
- <button class="btn" id="saveProductWarehouseLocation" type="button">ذخیره محل محصول</button>
+ <div id="productWarehouseAssignment"><label class="field"><span>محل نگهداری محصول (برای کالای بدون تنوع)</span><select id="productWarehouseLocation"><option value="">بدون محل مشخص</option></select></label>
+ <button class="btn" id="saveProductWarehouseLocation" type="button">ذخیره محل محصول</button></div>
  <div class="status" id="productWarehouseStatus"></div>
  <h3 style="font-size:14px;margin-top:18px">محل نگهداری تنوع‌ها</h3>
  <div id="variantWarehouseLocations" class="muted">در حال دریافت تنوع‌ها...</div>
@@ -152,7 +152,8 @@ async function loadWarehouseAssignments(product){
  const locations=locData.items||[];
  renderWarehouseAssignmentOptions(locations,window.currentProductLocationId);
  const box=$('variantWarehouseLocations');box.innerHTML='';
- if(!(varData.items||[]).length){box.textContent='این محصول تنوع ثبت‌شده ندارد.';return}
+ if(!(varData.items||[]).length){$('productWarehouseAssignment').classList.remove('hidden');box.textContent='این محصول تنوع ثبت‌شده ندارد.';return}
+ $('productWarehouseAssignment').classList.add('hidden');
  varData.items.forEach(v=>{
   const row=document.createElement('div');row.className='sub-card';
   const label=document.createElement('div');label.style.fontSize='13px';label.style.fontWeight='600';
