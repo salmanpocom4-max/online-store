@@ -281,7 +281,7 @@ $('saveExpenseButton').addEventListener('click',async()=>{const expense_date=$('
 $('loadExpensesButton').addEventListener('click',async()=>{const from=$('reportFrom').value,to=$('reportTo').value;if(!from||!to||to<from){showStatus('expensesSummary','بازه تاریخ معتبر نیست.');return}try{const d=await request('/api/admin/expenses?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));const items=d.items||[];$('expensesSummary').textContent=items.length?items.map(x=>x.expense_date+' · '+x.category+' · '+x.description+' · '+toman(x.amount_toman)).join('\n'):'هزینه‌ای ثبت نشده است.'}catch(e){showStatus('expensesSummary','دریافت هزینه‌ها ناموفق بود: '+e.message)}});
 $('loadProfitButton').addEventListener('click',loadProfitReport);
 $('loadReportsButton').addEventListener('click',loadReports);
-(function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today)})();
+(function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('expenseDate').value=iso(today)})();
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  if(kind==='variants'){await loadVariants();return}
