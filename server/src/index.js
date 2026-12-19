@@ -625,7 +625,10 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
   }
   try {
     await client.query('BEGIN');
-    const current = await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+    const current = await client.query(
+      'SELECT id,category_id,brand_id,sku,name,slug,description,price_toman,stock_quantity,is_active,image_url,country_of_origin FROM products WHERE id=$1 FOR UPDATE',
+      [req.params.id]
+    );
     if (!current.rowCount) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'محصول پیدا نشد.' });
@@ -638,6 +641,10 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
       `UPDATE products SET ${assignments.join(', ')} WHERE id = $${values.length}
        RETURNING id, category_id, brand_id, sku, name, slug, description, price_toman, stock_quantity, is_active, image_url, country_of_origin`,
       values
+    );
+    await client.query(
+      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+      [req.admin.sub,'product.update','product',String(req.params.id),JSON.stringify(current.rows[0]),JSON.stringify(updated.rows[0]),req.ip || null,req.get('user-agent') || null]
     );
     if (keys.includes('stock_quantity') && req.body.stock_quantity !== current.rows[0].stock_quantity) {
       const stockNote = typeof req.body.stock_change_note === 'string' ? req.body.stock_change_note.trim() : '';
