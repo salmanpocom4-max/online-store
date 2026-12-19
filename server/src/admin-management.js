@@ -173,7 +173,48 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       if (source === 'inventory') {
         const values = [];
         const where = [];
-        const param = () => '      if (to) { values.push(to); where.push('l.created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
+        const param = () => '$' + values.length;
+        if (from) { values.push(from); where.push('created_at >= ' + param() + '::date'); }
+        if (to) { values.push(to); where.push('created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
+        if (staff) { values.push('%' + staff + '%'); where.push('admin_name ILIKE ' + param()); }
+        if (action) { values.push(action); where.push('action=' + param()); }
+        const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+        const movementSource = `WITH movements AS (
+          SELECT sm.id, sm.movement_type AS action, 'product'::text AS entity_type,
+                 sm.product_id::text AS entity_id, sm.quantity_change, sm.note, sm.created_at,
+                 a.full_name AS admin_name, p.name AS item_name, p.sku AS item_sku,
+                 NULL::jsonb AS option_values
+          FROM stock_movements sm
+          JOIN products p ON p.id=sm.product_id
+          LEFT JOIN admins a ON a.id=sm.admin_id
+          UNION ALL
+          SELECT vm.id, vm.movement_type AS action, 'product_variant'::text AS entity_type,
+                 pv.id::text AS entity_id, vm.quantity_change, vm.note, vm.created_at,
+                 a.full_name AS admin_name, p.name AS item_name, pv.sku AS item_sku,
+                 pv.option_values
+          FROM variant_stock_movements vm
+          JOIN product_variants pv ON pv.id=vm.variant_id
+          JOIN products p ON p.id=pv.product_id
+          LEFT JOIN admins a ON a.id=vm.admin_id
+        ) `;
+        const count = await pool.query(movementSource + 'SELECT COUNT(*)::integer AS total FROM movements' + clause, values);
+        values.push(limit); const limitParam = param();
+        values.push(offset); const offsetParam = param();
+        const result = await pool.query(
+          movementSource +
+          'SELECT id,action,entity_type,entity_id,NULL::jsonb AS before_data,' +
+          `jsonb_build_object('item_name',item_name,'sku',item_sku,'option_values',option_values,'movement_type',action,'quantity_change',quantity_change,'note',note) AS after_data,` +
+          'NULL::text AS ip_address,created_at,admin_name FROM movements' + clause +
+          ' ORDER BY created_at DESC,id DESC LIMIT ' + limitParam + ' OFFSET ' + offsetParam,
+          values
+        );
+        return res.json({ items: result.rows, total: count.rows[0].total, limit, offset, source });
+      }
+      const values = [];
+      const where = [];
+      const param = () => '$' + values.length;
+      if (from) { values.push(from); where.push('l.created_at >= ' + param() + '::date'); }
+      if (to) { values.push(to); where.push('l.created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
       if (staff) { values.push('%' + staff + '%'); where.push('a.full_name ILIKE ' + param()); }
       if (action) { values.push(action); where.push('l.action=' + param()); }
       const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
@@ -189,7 +230,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
         ' ORDER BY l.created_at DESC,l.id DESC LIMIT ' + limitParam + ' OFFSET ' + offsetParam,
         values
       );
-      res.json({ items: result.rows, total: count.rows[0].total, limit, offset });
+      res.json({ items: result.rows, total: count.rows[0].total, limit, offset, source });
     } catch (_error) {
       res.status(500).json({ error: 'دریافت سوابق فعالیت مدیران ناموفق بود.' });
     }
