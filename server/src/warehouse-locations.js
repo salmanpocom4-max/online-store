@@ -82,7 +82,7 @@ module.exports = function createWarehouseLocationsRouter({ pool, requireAdmin, a
         if(state.has_children||state.has_products||state.has_variants||state.has_open_counts)
           return res.status(409).json({error:'این محل هنوز زیرمجموعه، کالا/تنوع یا برنامه شمارش باز دارد. ابتدا موارد وابسته را به محل دیگری منتقل یا برنامه را نهایی کن.'});
       }
-      const set=fields.map((key,i)=>key+'=
+      const set=fields.map((key,i)=>key+'=$'+(i+1)).join(',');
       values.push(req.params.id);
       const result=await pool.query('UPDATE warehouse_locations SET '+set+',updated_at=NOW() WHERE id=$'+values.length+' RETURNING id,parent_id,code,name,location_type,description,is_active',values);
       if(!result.rowCount) return res.status(404).json({error:'محل پیدا نشد.'});
