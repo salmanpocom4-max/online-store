@@ -19,6 +19,7 @@ jobs:
       - name: Check backend JavaScript
         run: |
           node --check server/src/index.js
+          node --check server/src/admin-management.js
           node --check server/src/catalog-extra.js
           node --check server/src/operations-extra.js
           node --check server/src/growth.js
