@@ -83,7 +83,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
   router.get('/api/admin/product-imports/drafts', ...access, async (req, res) => {
     try {
       const result = await pool.query(
-        'SELECT id,source,jsonb_array_length(items)::integer AS item_count,created_at,updated_at,expires_at FROM product_import_drafts WHERE admin_id=$1 AND expires_at>NOW() ORDER BY updated_at DESC LIMIT 50',
+        'SELECT id,source,source_metadata,jsonb_array_length(items)::integer AS item_count,created_at,updated_at,expires_at FROM product_import_drafts WHERE admin_id=$1 AND expires_at>NOW() ORDER BY updated_at DESC LIMIT 50',
         [req.admin.sub]
       );
       res.json({ items: result.rows });
@@ -96,6 +96,24 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     const source = cleanText(req.body?.source, 30);
     const rawItems = req.body?.items;
     const token = cleanText(req.body?.import_token, 200);
+    const rawSourceMetadata = req.body?.source_metadata;
+    let sourceMetadata = {};
+    if (source === 'basalam' && rawSourceMetadata !== undefined) {
+      if (!rawSourceMetadata || typeof rawSourceMetadata !== 'object' || Array.isArray(rawSourceMetadata)) {
+        return res.status(400).json({ error: 'اطلاعات ادامه دریافت باسلام معتبر نیست.' });
+      }
+      const boothUrl = cleanText(rawSourceMetadata.booth_url, 500);
+      const offset = Number(rawSourceMetadata.offset);
+      const nextOffset = rawSourceMetadata.next_offset == null ? null : Number(rawSourceMetadata.next_offset);
+      const boothProductCount = Number(rawSourceMetadata.booth_product_count);
+      if (!boothUrl || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000000 ||
+          (nextOffset !== null && (!Number.isSafeInteger(nextOffset) || nextOffset <= offset || nextOffset > 10000000)) ||
+          !Number.isSafeInteger(boothProductCount) || boothProductCount < offset || boothProductCount > 10000000 ||
+          (nextOffset !== null && nextOffset > boothProductCount)) {
+        return res.status(400).json({ error: 'اطلاعات صفحه غرفه باسلام معتبر نیست.' });
+      }
+      sourceMetadata = { booth_url: boothUrl, offset, next_offset: nextOffset, booth_product_count: boothProductCount };
+    }
     if (!SOURCES.has(source) || !Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > MAX_ITEMS) {
       return res.status(400).json({ error: 'اطلاعات پیش‌نویس ورود گروهی معتبر نیست.' });
     }
@@ -131,8 +149,8 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     }
     try {
       const result = await pool.query(
-        'INSERT INTO product_import_drafts (admin_id,source,items,draft_items,selected_rows) VALUES ($1,$2,$3::jsonb,$4::jsonb,$5::jsonb) RETURNING id,source,created_at,expires_at',
-        [req.admin.sub, source, JSON.stringify(items), JSON.stringify(edited.items), JSON.stringify(selectedRows)]
+        'INSERT INTO product_import_drafts (admin_id,source,items,draft_items,selected_rows,source_metadata) VALUES ($1,$2,$3::jsonb,$4::jsonb,$5::jsonb,$6::jsonb) RETURNING id,source,created_at,expires_at',
+        [req.admin.sub, source, JSON.stringify(items), JSON.stringify(edited.items), JSON.stringify(selectedRows), JSON.stringify(sourceMetadata)]
       );
       res.status(201).json({ ok: true, draft: result.rows[0], message: 'پیش‌نویس ورود گروهی ذخیره شد؛ تا ۱۴ روز قابل بازیابی است.' });
     } catch (_error) {
@@ -145,7 +163,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     if (!Number.isSafeInteger(draftId) || draftId < 1) return res.status(400).json({ error: 'شناسه پیش‌نویس معتبر نیست.' });
     try {
       const found = await pool.query(
-        'SELECT id,source,items,draft_items,selected_rows,created_at,updated_at,expires_at FROM product_import_drafts WHERE id=$1 AND admin_id=$2 AND expires_at>NOW()',
+        'SELECT id,source,items,draft_items,selected_rows,source_metadata,created_at,updated_at,expires_at FROM product_import_drafts WHERE id=$1 AND admin_id=$2 AND expires_at>NOW()',
         [draftId, req.admin.sub]
       );
       if (!found.rowCount) return res.status(404).json({ error: 'پیش‌نویس پیدا نشد یا مهلت آن تمام شده است.' });
@@ -180,7 +198,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
         ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
         duplicate_count: preview.filter(x => x.duplicate).length,
         review_required_count: preview.filter(x => !x.duplicate && x.possible_duplicate).length,
-        import_token: importToken, created_at: draft.created_at, expires_at: draft.expires_at
+        import_token: importToken, source_metadata: draft.source_metadata || {}, created_at: draft.created_at, expires_at: draft.expires_at
       });
     } catch (_error) {
       res.status(500).json({ error: 'بازیابی پیش‌نویس ورود گروهی ناموفق بود.' });
