@@ -65,10 +65,11 @@ function normalizeItem(item, index) {
         stock_quantity: 0, image_url: null });
     }
   }
-  const normalizedItem = { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: primaryImage, image_urls: imageUrls, variants };
+  const normalizedItem = { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: primaryImage, variants };
+  // Keep the legacy signed-preview shape unchanged when older clients omit image_urls.
+  if (Array.isArray(item.image_urls)) normalizedItem.image_urls = imageUrls;
   if (sourceProductId) Object.assign(normalizedItem, { source_product_id: sourceProductId, source_name: sourceName,
-    source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage,
-    source_image_urls: Array.isArray(item.source_image_urls) ? item.source_image_urls.slice(0, 30) : imageUrls });
+    source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage });
   return { item: normalizedItem };
 }
 
@@ -90,7 +91,7 @@ function applyEditedItems(items, rawEdits) {
     if (source.source_product_id) Object.assign(editedItem, { source_product_id: source.source_product_id,
       source_name: source.source_name || source.name, source_price_toman: source.source_price_toman ?? source.price_toman,
       source_description: source.source_description ?? source.description, source_image_url: source.source_image_url ?? source.image_url,
-      source_image_urls: source.source_image_urls ?? source.image_urls ?? [] });
+      ...(Array.isArray(source.image_urls) ? { image_urls: source.image_urls } : {}) });
     edits.set(edit.row, editedItem);
   }
   return { items: items.map((item, index) => edits.get(index + 1) || item) };
@@ -403,8 +404,9 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
           [req.admin.sub,String(result.rows[0].id),JSON.stringify({source,bulk_import:true,sku:item.sku,name:item.name}),
             req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
         );
-        for (let imageIndex = 0; imageIndex < (item.image_urls || []).length; imageIndex++) {
-          const imageUrl = item.image_urls[imageIndex];
+        const galleryUrls = item.image_urls || (item.image_url ? [item.image_url] : []);
+        for (let imageIndex = 0; imageIndex < galleryUrls.length; imageIndex++) {
+          const imageUrl = galleryUrls[imageIndex];
           await client.query(
             'INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
             [result.rows[0].id, imageUrl, item.name, imageIndex, imageIndex === 0, null, 'unverified', 'تصویر دریافت‌شده از غرفه باسلام؛ وضعیت مجوز نیازمند بررسی است.']
