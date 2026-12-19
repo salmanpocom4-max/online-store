@@ -1812,7 +1812,7 @@ $('bulkImportPreview').addEventListener('change',event=>{
 $('selectAllBulkImportButton').addEventListener('click',()=>{
  if(!bulkImportPreview)return;
  bulkImportSelectedRows=new Set(bulkImportPreview.items.filter(x=>!x.duplicate&&!x.possible_duplicate).map(x=>x.row));
- $('bulkImportPreview').querySelectorAll('.bulk-import-row-select').forEach(input=>{input.checked=true;});
+ $('bulkImportPreview').querySelectorAll('.bulk-import-row-select').forEach(input=>{input.checked=bulkImportSelectedRows.has(Number(input.dataset.row));});
  updateBulkImportSelectionUI();
 });
 $('clearBulkImportSelectionButton').addEventListener('click',()=>{
