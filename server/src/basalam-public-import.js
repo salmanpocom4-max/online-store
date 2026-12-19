@@ -120,6 +120,7 @@ function mapProduct(detail, card) {
     description: description || null,
     image_url: image,
     source_product_id: id,
+    variant_count: variants.length,
     variants
   };
 }
