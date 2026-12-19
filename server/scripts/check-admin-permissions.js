@@ -35,7 +35,7 @@ assert.match(variants, /\/api\/admin\/variants\/:variantId\/history/);
 assert.match(adminUi, /function applyRoleNavigation\(role\)/);
 assert.doesNotMatch(adminUi, /\$\('productTools'\)\.classList\.remove\('hidden'\)/);
 assert.match(adminUi, /currentAdmin\?\.role==='support'\)actions='فقط مشاهده'/);
-assert.match(adminUi, /warehouse:\['inventory','returns'\]/);
+assert.match(adminUi, /warehouse:\['inventory','counting','returns'\]/);
 assert.match(adminUi, /currentAdmin\?\.role==='warehouse'\)actions=item\.status==='approved'/);
 assert.match(operations, /\/api\/admin\/returns\/:id\/review',requireAdmin,allowRoles\('owner','manager','orders'\)/);
 assert.match(operations, /\/api\/admin\/returns\/:id\/refund',requireAdmin,allowRoles\('owner','manager','orders'\)/);
