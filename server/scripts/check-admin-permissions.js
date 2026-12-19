@@ -311,7 +311,7 @@ assert.match(productImports, /admin_audit_logs/);
 assert.equal((productImports.match(/const importedRows = \[\], skippedRows = \[\]/g) || []).length, 2);
 assert.equal((productImports.match(/report: \{ selected_count: itemsToImport\.length, imported: importedRows, skipped: skippedRows \}/g) || []).length, 2);
 assert.equal((productImports.match(/const selectedRows = req\.body\?\.selected_rows/g) || []).length, 2);
-assert.equal((productImports.match(/for \(const item of itemsToImport\)/g) || []).length, 2);
+assert.equal((productImports.match(/for \(const \{ item, row \} of selectedEntries\)/g) || []).length, 2);
 assert.match(productImports, /selectedRows\.map\(row => finalItems\[row - 1\]\)/);
 assert.match(productImports, /function applyEditedItems\(items, rawEdits\)/);
 assert.equal((productImports.match(/const edited = applyEditedItems\(items, req\.body\?\.edited_items\)/g) || []).length, 2);
