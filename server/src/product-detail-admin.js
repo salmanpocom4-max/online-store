@@ -349,7 +349,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
          SET is_active=TRUE,
              is_primary=NOT EXISTS (SELECT 1 FROM product_images AS active WHERE active.product_id=target.product_id AND active.is_active=TRUE AND active.is_primary=TRUE)
          WHERE target.id=$1 AND target.product_id=$2 AND target.is_active=FALSE
-         RETURNING id`,
+         RETURNING id,is_primary`,
         [req.params.imageId, req.params.id]
       );
       if (!restored.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'تصویر آرشیوشده پیدا نشد.' }); }
