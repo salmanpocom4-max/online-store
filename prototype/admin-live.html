@@ -268,11 +268,12 @@
 <section id="productTools" class="panel hidden">
 <section class="panel" id="bulkProductImport" style="background:#fbfdfb;border:1px solid var(--line);margin-bottom:18px">
 <h3 style="font-size:15px;margin-top:0">ورود گروهی محصولات از پلتفرم‌ها</h3>
-<p class="muted">منبع را انتخاب کن، فایل CSV خروجی یا اطلاعات کپی‌شده را وارد کن، پیش‌نمایش را بررسی کن و فقط موارد تأییدشده را ثبت کن. انتخاب نام پلتفرم فعلاً اتصال مستقیم به حساب آن پلتفرم ایجاد نمی‌کند؛ در این مرحله باید فایل خروجی یا اطلاعات مجاز همان منبع را وارد کنی. ورود گروهی فقط محصول جدید می‌سازد و محصولات تکراری را رد می‌کند؛ محصول قبلی را خودکار بازنویسی نمی‌کند.</p>
+<p class="muted">برای باسلام می‌توانی لینک عمومی غرفه را وارد کنی تا فهرست محصولات به‌صورت خودکار دریافت شود. برای سایر منابع فعلاً فایل CSV/TXT یا اطلاعات جدولی لازم است. پیش از ثبت، پیش‌نمایش را بررسی می‌کنی؛ محصولات تکراری رد می‌شوند و محصول قبلی خودکار بازنویسی نمی‌شود.</p>
 <div class="grid">
 <label class="field">منبع محصولات<select id="bulkImportSource">
 <option value="basalam">باسلام</option><option value="digikala">دیجی‌کالا</option><option value="telegram">تلگرام</option><option value="rubika">روبیکا</option><option value="snappshop">اسنپ‌شاپ</option>
 </select></label>
+<label class="field" id="basalamBoothImportFields">لینک غرفه عمومی باسلام<input id="basalamBoothUrl" type="url" maxlength="500" placeholder="https://basalam.com/motortaybad"><button type="button" id="fetchBasalamBoothButton" style="margin-top:8px">دریافت محصولات غرفه</button></label>
 <label class="field">انتخاب فایل CSV یا TXT<input id="bulkImportFile" type="file" accept=".csv,.txt,text/csv,text/plain"></label>
 </div>
 <label class="field">اطلاعات محصولات (CSV یا متن جدولی)
@@ -1767,7 +1768,26 @@ $('purchaseOrdersList').addEventListener('click',async e=>{
 
 
 const bulkImportSources = {basalam:'باسلام',digikala:'دیجی‌کالا',telegram:'تلگرام',rubika:'روبیکا',snappshop:'اسنپ‌شاپ'};
-let bulkImportRows=[],bulkImportPreview=null;
+let bulkImportRows=[],bulkImportPreview=null,bulkImportImportToken=null;
+$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null; $('commitBulkImportButton').disabled=true; });
+$('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
+$('fetchBasalamBoothButton').addEventListener('click',async()=>{
+ const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('commitBulkImportButton').disabled=true;
+ try{
+  showStatus('bulkImportStatus','در حال دریافت فهرست عمومی غرفه از باسلام؛ ممکن است کمی زمان ببرد...');
+  const result=await request('/api/admin/product-imports/basalam/preview',{method:'POST',body:JSON.stringify({booth_url:$('basalamBoothUrl').value.trim()})});
+  bulkImportRows=result.items;bulkImportImportToken=result.import_token;bulkImportPreview=result;
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  $('bulkImportPreview').innerHTML='<p><strong>'+safe(result.vendor?.name||'غرفه باسلام')+'</strong> — '+safe(result.vendor?.city||'')+'</p><table><thead><tr><th>ردیف</th><th>نام محصول</th><th>کد منبع</th><th>قیمت (تومان)</th><th>وضعیت</th></tr></thead><tbody>'+result.items.map(x=>'<tr><td>'+x.row+'</td><td>'+safe(x.name)+'</td><td>'+safe(x.sku||'—')+'</td><td>'+new Intl.NumberFormat('fa-IR').format(x.price_toman)+'</td><td>'+(x.duplicate?'تکراری؛ رد می‌شود':'آماده ثبت')+'</td></tr>').join('')+'</tbody></table>';
+  $('commitBulkImportButton').disabled=result.ready_count===0;
+  let note=' '+result.ready_count+' محصول آماده ثبت و '+result.duplicate_count+' مورد تکراری.';
+  if(result.truncated)note+=' تعداد محصولات غرفه بیشتر از سقف فعلی ۵۰۰ مورد است؛ این نوبت فقط ۵۰۰ مورد اول را بررسی کرد.';
+  if(result.detail_failures)note+=' جزئیات '+result.detail_failures+' محصول کامل دریافت نشد.';
+  if(result.variant_product_count)note+=' '+result.variant_product_count+' محصول دارای تنوع است؛ در این مرحله فقط محصول اصلی وارد می‌شود و تنوع‌ها هنوز ثبت نمی‌شوند.';
+  showStatus('bulkImportStatus','دریافت تمام شد: '+note);
+ }catch(error){bulkImportRows=[];bulkImportPreview=null;bulkImportImportToken=null;showStatus('bulkImportStatus','دریافت محصولات انجام نشد: '+error.message);}
+ finally{button.disabled=false;}
+});
 function parseBulkCsv(text){
  const delimiter=text.includes('\t')&&!text.includes(',')?'\t':',', rows=[];let row=[],cell='',quoted=false;
  for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell='';}else cell+=ch;}
@@ -1782,6 +1802,7 @@ function parseBulkCsv(text){
 }
 $('bulkImportFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showStatus('bulkImportStatus','حجم فایل نباید بیشتر از ۲ مگابایت باشد.');e.target.value='';return;}$('bulkImportText').value=await file.text();showStatus('bulkImportStatus','فایل خوانده شد؛ اکنون پیش‌نمایش را اجرا کن.');});
 $('previewBulkImportButton').addEventListener('click',async()=>{
+ bulkImportImportToken=null;
  try{bulkImportRows=parseBulkCsv($('bulkImportText').value);if(bulkImportRows.length>500)throw new Error('حداکثر ۵۰۰ محصول در هر نوبت مجاز است.');
  showStatus('bulkImportStatus','در حال بررسی '+bulkImportRows.length+' محصول از '+bulkImportSources[$('bulkImportSource').value]+'...');
  const result=await request('/api/admin/product-imports/preview',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
@@ -1794,8 +1815,8 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!bulkImportPreview||!bulkImportPreview.ready_count)return;
  if(!confirm('فقط محصولات جدید ثبت شوند و موارد تکراری رد شوند؟'))return;
  $('commitBulkImportButton').disabled=true;
- try{const result=await request('/api/admin/product-imports/commit',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
- showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
+ try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken})});
+ showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
  catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
 });
 

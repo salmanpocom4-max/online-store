@@ -1,4 +1,6 @@
 const express = require('express');
+const crypto = require('node:crypto');
+const { fetchBasalamBooth } = require('./basalam-public-import');
 
 const SOURCES = new Set(['basalam', 'digikala', 'telegram', 'rubika', 'snappshop']);
 const MAX_ITEMS = 500;
@@ -33,6 +35,113 @@ function normalizeItem(item, index) {
 function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
+
+
+  router.post('/api/admin/product-imports/basalam/preview', ...access, async (req, res) => {
+    const boothUrl = cleanText(req.body?.booth_url, 500);
+    if (!boothUrl) return res.status(400).json({ error: 'لینک غرفه باسلام را وارد کنید.' });
+    try {
+      const extracted = await fetchBasalamBooth(boothUrl);
+      const items = [];
+      for (let i = 0; i < extracted.items.length; i++) {
+        const normalized = normalizeItem(extracted.items[i], i);
+        if (!normalized.error) items.push(normalized.item);
+      }
+      if (!items.length) return res.status(422).json({ error: 'از این غرفه محصول قابل ورود پیدا نشد یا اطلاعات قیمت معتبر نبود.' });
+      const timestamp = Date.now();
+      const secret = process.env.JWT_SECRET;
+      if (!secret || secret.length < 32) return res.status(503).json({ error: 'تنظیمات امنیتی ورود گروهی کامل نیست.' });
+      const signature = crypto.createHmac('sha256', secret)
+        .update(String(timestamp) + '.' + JSON.stringify(items)).digest('hex');
+      const skus = items.filter(x => x.sku).map(x => x.sku);
+      const slugs = items.map(x => x.slug);
+      const existing = await pool.query(
+        'SELECT id,sku,slug FROM products WHERE (sku = ANY($1::text[]) AND sku IS NOT NULL) OR slug = ANY($2::text[])',
+        [skus, slugs]
+      );
+      const existingSkus = new Set(existing.rows.map(x => x.sku).filter(Boolean));
+      const existingSlugs = new Set(existing.rows.map(x => x.slug));
+      const seenSkus = new Set(), seenSlugs = new Set();
+      const preview = items.map((item, index) => {
+        const duplicate = (item.sku && (existingSkus.has(item.sku) || seenSkus.has(item.sku))) ||
+          existingSlugs.has(item.slug) || seenSlugs.has(item.slug);
+        if (item.sku) seenSkus.add(item.sku);
+        seenSlugs.add(item.slug);
+        return { row: index + 1, ...item, duplicate: Boolean(duplicate), action: duplicate ? 'skip' : 'create' };
+      });
+      res.json({
+        source: 'basalam', vendor: extracted.vendor, total: preview.length,
+        booth_product_count: extracted.booth_product_count, truncated: extracted.truncated,
+        variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,
+        ready_count: preview.filter(x => !x.duplicate).length,
+        duplicate_count: preview.filter(x => x.duplicate).length,
+        items: preview, import_token: timestamp + '.' + signature
+      });
+    } catch (error) {
+      res.status(error.status || 502).json({ error: error.message || 'دریافت محصولات غرفه باسلام ناموفق بود.' });
+    }
+  });
+
+  router.post('/api/admin/product-imports/basalam/commit', ...access, async (req, res) => {
+    const source = 'basalam';
+    const rawItems = req.body?.items;
+    const token = cleanText(req.body?.import_token, 200);
+    if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > MAX_ITEMS || !token) {
+      return res.status(400).json({ error: 'اطلاعات پیش‌نمایش باسلام معتبر نیست؛ دوباره لینک غرفه را بررسی کنید.' });
+    }
+    const parts = token.split('.');
+    const timestamp = Number(parts[0]);
+    const secret = process.env.JWT_SECRET;
+    if (parts.length !== 2 || !Number.isSafeInteger(timestamp) || Date.now() - timestamp > 30 * 60 * 1000 ||
+        timestamp > Date.now() + 60 * 1000 || !secret || secret.length < 32) {
+      return res.status(400).json({ error: 'اعتبار پیش‌نمایش تمام شده است؛ دوباره محصولات را دریافت کنید.' });
+    }
+    const items = [];
+    for (let i = 0; i < rawItems.length; i++) {
+      const normalized = normalizeItem(rawItems[i], i);
+      if (normalized.error) return res.status(400).json({ error: normalized.error });
+      items.push(normalized.item);
+    }
+    const expected = crypto.createHmac('sha256', secret)
+      .update(String(timestamp) + '.' + JSON.stringify(items)).digest();
+    let received;
+    try { received = Buffer.from(parts[1], 'hex'); } catch (_error) { received = Buffer.alloc(0); }
+    if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+      return res.status(400).json({ error: 'اطلاعات محصولات بعد از پیش‌نمایش تغییر کرده است؛ دوباره دریافت کنید.' });
+    }
+    const client = await pool.connect();
+    let inserted = 0, skipped = 0;
+    try {
+      await client.query('BEGIN');
+      for (const item of items) {
+        const duplicate = await client.query(
+          'SELECT id FROM products WHERE ($1::text IS NOT NULL AND sku=$1) OR slug=$2 LIMIT 1 FOR UPDATE',
+          [item.sku, item.slug]
+        );
+        if (duplicate.rowCount) { skipped++; continue; }
+        const result = await client.query(
+          `INSERT INTO products (name,sku,slug,description,price_toman,stock_quantity,image_url,created_by)
+           VALUES ($1,$2,$3,$4,$5,0,$6,$7) RETURNING id`,
+          [item.name,item.sku,item.slug,item.description,item.price_toman,item.image_url,req.admin.sub]
+        );
+        await client.query(
+          `INSERT INTO admin_audit_logs
+           (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent)
+           VALUES ($1,'product.create','product',$2,NULL,$3::jsonb,$4,$5)`,
+          [req.admin.sub,String(result.rows[0].id),JSON.stringify({source,bulk_import:true,sku:item.sku,name:item.name}),
+            req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
+        );
+        inserted++;
+      }
+      await client.query('COMMIT');
+      res.status(201).json({ ok:true, imported_count:inserted, skipped_count:skipped,
+        message: inserted + ' محصول ثبت شد و ' + skipped + ' مورد تکراری نادیده گرفته شد. موجودی همه محصولات جدید صفر است.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') return res.status(409).json({ error: 'به دلیل تداخل کد کالا یا شناسه نشانی، ثبت گروهی انجام نشد؛ هیچ تغییر نیمه‌کاره‌ای ذخیره نشد.' });
+      res.status(500).json({ error: 'ثبت گروهی محصولات ناموفق بود.' });
+    } finally { client.release(); }
+  });
 
   router.post('/api/admin/product-imports/preview', ...access, async (req, res) => {
     const source = cleanText(req.body?.source, 30);

@@ -295,3 +295,20 @@ assert.match(adminUi, /snappshop/);
 assert.match(adminUi, /previewBulkImportButton/);
 assert.match(adminUi, /commitBulkImportButton/);
 console.log('Multi-source product import access, preview, duplicate and transaction assertions passed.');
+
+
+const basalamPublicImport = fs.readFileSync('server/src/basalam-public-import.js', 'utf8');
+const productImportsSource = fs.readFileSync('server/src/product-imports.js', 'utf8');
+assert.match(basalamPublicImport, /core\.basalam\.com/);
+assert.match(basalamPublicImport, /services\.basalam\.com/);
+assert.match(basalamPublicImport, /filters\.vendorIdentifier/);
+assert.match(basalamPublicImport, /MAX_PRODUCTS = 500/);
+assert.match(basalamPublicImport, /redirect: 'error'/);
+assert.match(basalamPublicImport, /stock_quantity: 0/);
+assert.match(productImportsSource, /product-imports\/basalam\/preview/);
+assert.match(productImportsSource, /product-imports\/basalam\/commit/);
+assert.match(productImportsSource, /crypto\.timingSafeEqual/);
+assert.match(productImportsSource, /30 \* 60 \* 1000/);
+assert.match(adminUi, /basalamBoothUrl/);
+assert.match(adminUi, /fetchBasalamBoothButton/);
+console.log('Basalam public booth extraction, signed preview and zero-stock safeguards assertions passed.');
