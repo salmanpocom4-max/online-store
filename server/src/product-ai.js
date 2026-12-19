@@ -78,6 +78,40 @@ function parseGeminiResponse(payload) {
   return parseAssistantContent(content);
 }
 
+
+function getLocalAiEndpoint(value) {
+  try {
+    const url = new URL(cleanText(value, 500));
+    const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+    if (url.protocol !== 'http:' || !localHosts.has(url.hostname) ||
+        url.username || url.password || url.search || url.hash ||
+        url.pathname !== '/api/chat') return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function buildLocalRequest({ prompt, categories, brands, image, model }) {
+  const instruction = buildGeminiRequest({ prompt, categories, brands, image }).contents[0].parts[0].text;
+  return {
+    model,
+    stream: false,
+    format: 'json',
+    options: { temperature: 0.2, num_predict: 1800 },
+    messages: [{
+      role: 'user',
+      content: instruction,
+      ...(image ? { images: [image.data] } : {})
+    }]
+  };
+}
+
+function parseLocalResponse(payload) {
+  const content = payload && payload.message && payload.message.content;
+  return parseAssistantContent(content);
+}
+
 function getProductAiConfig(env = process.env) {
   const requestedProvider = cleanText(env.PRODUCT_AI_PROVIDER, 32).toLowerCase() || 'disabled';
   if (requestedProvider === 'gemini') {
@@ -85,7 +119,10 @@ function getProductAiConfig(env = process.env) {
     return { provider: 'gemini', enabled: configured, configured, mode: 'remote-free-tier-only' };
   }
   if (requestedProvider === 'local') {
-    return { provider: 'local', enabled: false, configured: false, mode: 'not-installed' };
+    const endpoint = getLocalAiEndpoint(env.LOCAL_AI_URL);
+    const model = cleanText(env.LOCAL_AI_MODEL, 120);
+    const configured = Boolean(endpoint && model);
+    return { provider: 'local', enabled: configured, configured, mode: configured ? 'local-ready' : 'not-installed', endpoint, model };
   }
   return {
     provider: requestedProvider === 'disabled' ? 'disabled' : 'disabled',
@@ -121,7 +158,9 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
     const message = config.mode === 'off'
       ? 'هوش مصنوعی فعلاً خاموش است؛ هیچ سرویس یا هزینه‌ای فعال نیست.'
       : config.mode === 'not-installed'
-        ? 'مسیر اجرای محلی برای آینده در نظر گرفته شده، اما هنوز نصب نشده است.'
+        ? 'برای اجرای محلی، نشانی امن مدل و نام مدل هنوز تنظیم نشده است.'
+        : config.mode === 'local-ready'
+          ? 'مدل محلی تنظیم شده است؛ برای استفاده باید سرویس روی همین سرور اجرا و مدل بینایی نصب شده باشد.'
         : config.mode === 'invalid-provider'
           ? 'تنظیم ارائه‌دهنده معتبر نیست؛ سرویس برای جلوگیری از هزینه متوقف است.'
           : config.configured
@@ -137,13 +176,13 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
     }),
     async (req, res) => {
       const config = getProductAiConfig();
-      if (config.provider !== 'gemini' || !config.enabled) {
+      if (!config.enabled || !['gemini', 'local'].includes(config.provider)) {
         const error = config.mode === 'not-installed'
-          ? 'هوش مصنوعی محلی هنوز نصب نشده است.'
+          ? 'تنظیمات اجرای محلی کامل نیست؛ هیچ سرویس پولی فعال نمی‌شود.'
           : 'هوش مصنوعی فعلاً غیرفعال است یا تنظیمات امن آن کامل نیست؛ هیچ سرویس پولی فعال نمی‌شود.';
         return res.status(503).json({ error });
       }
-      const apiKey = process.env.GEMINI_API_KEY;
+      const apiKey = config.provider === 'gemini' ? process.env.GEMINI_API_KEY : null;
 
       const prompt = cleanText(req.body.prompt, 1200);
       if (!prompt && !req.file) return res.status(400).json({ error: 'عکس یا توضیح محصول را ارسال کن.' });
@@ -159,18 +198,21 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
       categories = categories.filter(x => typeof x === 'string').map(x => cleanText(x, 120)).filter(Boolean).slice(0, 100);
       brands = brands.filter(x => typeof x === 'string').map(x => cleanText(x, 120)).filter(Boolean).slice(0, 100);
 
-      const body = buildGeminiRequest({
+      const requestInput = {
         prompt,
         categories,
         brands,
         image: req.file ? { mimeType: req.file.mimetype, data: req.file.buffer.toString('base64') } : null
-      });
+      };
+      const body = config.provider === 'local'
+        ? buildLocalRequest({ ...requestInput, model: config.model })
+        : buildGeminiRequest(requestInput);
       try {
-        const response = await fetch(GEMINI_ENDPOINT, {
+        const response = await fetch(config.provider === 'local' ? config.endpoint : GEMINI_ENDPOINT, {
           method: 'POST',
-          headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+          headers: { ...(apiKey ? { 'x-goog-api-key': apiKey } : {}), 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(45000)
+          signal: AbortSignal.timeout(config.provider === 'local' ? 120000 : 45000)
         });
         if (!response.ok) {
           if (response.status === 429) {
@@ -185,7 +227,7 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
           return res.status(502).json({ error: 'سرویس هوش مصنوعی پاسخ موفق نداد.' });
         }
         const payload = await response.json();
-        const suggestion = parseGeminiResponse(payload);
+        const suggestion = config.provider === 'local' ? parseLocalResponse(payload) : parseGeminiResponse(payload);
         if (!suggestion.name && !suggestion.description && !Object.keys(suggestion.attributes).length) {
           return res.status(502).json({ error: 'اطلاعات کافی برای ساخت پیشنهاد پیدا نشد؛ توضیح بیشتری وارد کن.' });
         }
@@ -206,3 +248,6 @@ module.exports.buildGeminiRequest = buildGeminiRequest;
 module.exports.parseGeminiResponse = parseGeminiResponse;
 module.exports.GEMINI_MODEL = GEMINI_MODEL;
 module.exports.getProductAiConfig = getProductAiConfig;
+module.exports.getLocalAiEndpoint = getLocalAiEndpoint;
+module.exports.buildLocalRequest = buildLocalRequest;
+module.exports.parseLocalResponse = parseLocalResponse;
