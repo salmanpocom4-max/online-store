@@ -62,7 +62,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     const showCosts=['owner','manager'].includes(req.admin.role);
     try{
       const result=await pool.query(
-        'SELECT po.id,po.purchase_number,po.status,CASE WHEN $1 THEN po.subtotal_toman ELSE NULL END AS subtotal_toman,CASE WHEN $1 THEN po.notes ELSE NULL END AS notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\'id\',poi.id,\'product_id\',poi.product_id,\'variant_id\',poi.variant_id,\'product_name\',COALESCE(p.name,vp.name),\'variant_sku\',pv.sku,\'option_values\',pv.option_values,\'quantity_ordered\',poi.quantity_ordered,\'quantity_received\',poi.quantity_received,\'unit_cost_toman\',CASE WHEN $1 THEN poi.unit_cost_toman ELSE NULL END)) FILTER (WHERE poi.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id LEFT JOIN product_variants pv ON pv.id=poi.variant_id LEFT JOIN products vp ON vp.id=pv.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100',
+        'SELECT po.id,po.purchase_number,po.status,CASE WHEN $1 THEN po.subtotal_toman ELSE NULL END AS subtotal_toman,CASE WHEN $1 THEN po.notes ELSE NULL END AS notes,CASE WHEN $1 THEN COALESCE((SELECT SUM(pp.amount_toman) FROM purchase_order_payments pp WHERE pp.purchase_order_id=po.id),0) ELSE NULL END AS paid_toman,CASE WHEN $1 THEN GREATEST(po.subtotal_toman-COALESCE((SELECT SUM(pp.amount_toman) FROM purchase_order_payments pp WHERE pp.purchase_order_id=po.id),0),0) ELSE NULL END AS remaining_toman,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\'id\',poi.id,\'product_id\',poi.product_id,\'variant_id\',poi.variant_id,\'product_name\',COALESCE(p.name,vp.name),\'variant_sku\',pv.sku,\'option_values\',pv.option_values,\'quantity_ordered\',poi.quantity_ordered,\'quantity_received\',poi.quantity_received,\'unit_cost_toman\',CASE WHEN $1 THEN poi.unit_cost_toman ELSE NULL END)) FILTER (WHERE poi.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id LEFT JOIN product_variants pv ON pv.id=poi.variant_id LEFT JOIN products vp ON vp.id=pv.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100',
         [showCosts]
       );
       res.json({items:result.rows});
@@ -176,6 +176,53 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       await client.query('COMMIT');
       res.json({ok:true,status:nextStatus,receipt_id:receipt.rows[0].id,message:nextStatus==='received'?'همه اقلام سفارش خرید دریافت شد.':'دریافت بخشی از اقلام ثبت شد.'});
     }catch(error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت دریافت کالا ناموفق بود.'});}finally{client.release();}
+  });
+
+  router.post('/api/admin/purchase-orders/:id/payments',requireAdmin,canManage,async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه سفارش خرید معتبر نیست.'});
+    const b=req.body||{};
+    if(!Number.isSafeInteger(b.amount_toman)||b.amount_toman<1||b.amount_toman>Number.MAX_SAFE_INTEGER)return res.status(400).json({error:'مبلغ پرداخت باید عدد صحیح و مثبت باشد.'});
+    const method=b.payment_method||'bank_transfer';
+    if(!['cash','bank_transfer','card','other'].includes(method))return res.status(400).json({error:'روش پرداخت معتبر نیست.'});
+    if((b.reference!==undefined&&b.reference!==null&&(typeof b.reference!=='string'||b.reference.length>120))||(b.note!==undefined&&b.note!==null&&(typeof b.note!=='string'||b.note.length>500)))return res.status(400).json({error:'شماره پیگیری یا توضیح پرداخت معتبر نیست.'});
+    let client;try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'اتصال به پایگاه داده موقتاً در دسترس نیست.'});}
+    try{
+      await client.query('BEGIN');
+      const order=await client.query("SELECT id,status,subtotal_toman FROM purchase_orders WHERE id=$1 FOR UPDATE",[req.params.id]);
+      if(!order.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'سفارش خرید پیدا نشد.'});}
+      if(['draft','cancelled'].includes(order.rows[0].status)){await client.query('ROLLBACK');return res.status(409).json({error:'برای سفارش پیش‌نویس یا لغوشده پرداخت ثبت نمی‌شود.'});}
+      const paid=await client.query('SELECT COALESCE(SUM(amount_toman),0)::numeric AS amount FROM purchase_order_payments WHERE purchase_order_id=$1',[req.params.id]);
+      const remaining=BigInt(order.rows[0].subtotal_toman)-BigInt(paid.rows[0].amount);
+      if(BigInt(b.amount_toman)>remaining){await client.query('ROLLBACK');return res.status(409).json({error:'مبلغ پرداخت از مانده بدهی تأمین‌کننده بیشتر است.'});}
+      const payment=await client.query(
+        'INSERT INTO purchase_order_payments(purchase_order_id,amount_toman,payment_method,reference,note,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,amount_toman,payment_method,reference,note,paid_at',
+        [req.params.id,b.amount_toman,method,b.reference||null,b.note||null,req.admin.sub]
+      );
+      await client.query('INSERT INTO admin_audit_logs(admin_id,action,entity_type,entity_id,after_data,ip_address,user_agent) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)',
+        [req.admin.sub,'purchase_order.payment','purchase_order',String(req.params.id),JSON.stringify({payment_id:payment.rows[0].id,amount_toman:b.amount_toman,payment_method:method}),req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]);
+      await client.query('COMMIT');
+      res.status(201).json({item:payment.rows[0],paid_toman:(BigInt(paid.rows[0].amount)+BigInt(b.amount_toman)).toString(),remaining_toman:(remaining-BigInt(b.amount_toman)).toString()});
+    }catch(error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت پرداخت تأمین‌کننده ناموفق بود.'});}finally{client.release();}
+  });
+
+  router.get('/api/admin/purchase-orders/:id/payments',requireAdmin,canManage,async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه سفارش خرید معتبر نیست.'});
+    try{
+      const result=await pool.query('SELECT id,amount_toman,payment_method,reference,note,paid_at FROM purchase_order_payments WHERE purchase_order_id=$1 ORDER BY paid_at DESC,id DESC',[req.params.id]);
+      const total=await pool.query('SELECT subtotal_toman FROM purchase_orders WHERE id=$1',[req.params.id]);
+      if(!total.rowCount)return res.status(404).json({error:'سفارش خرید پیدا نشد.'});
+      const paid=result.rows.reduce((sum,row)=>sum+BigInt(row.amount_toman),0n);
+      res.json({items:result.rows,subtotal_toman:String(total.rows[0].subtotal_toman),paid_toman:paid.toString(),remaining_toman:(BigInt(total.rows[0].subtotal_toman)-paid).toString()});
+    }catch(_error){res.status(500).json({error:'دریافت سوابق پرداخت ناموفق بود.'});}
+  });
+
+  router.get('/api/admin/supplier-payables',requireAdmin,canManage,async(_req,res)=>{
+    try{
+      const result=await pool.query(
+        "SELECT s.id AS supplier_id,s.name AS supplier_name,COUNT(po.id)::integer AS orders_count,COALESCE(SUM(po.subtotal_toman),0)::numeric AS ordered_toman,COALESCE(SUM(COALESCE(pay.paid_toman,0)),0)::numeric AS paid_toman,COALESCE(SUM(po.subtotal_toman-COALESCE(pay.paid_toman,0)),0)::numeric AS payable_toman FROM suppliers s JOIN purchase_orders po ON po.supplier_id=s.id AND po.status NOT IN ('draft','cancelled') LEFT JOIN LATERAL (SELECT SUM(amount_toman)::numeric AS paid_toman FROM purchase_order_payments WHERE purchase_order_id=po.id) pay ON TRUE GROUP BY s.id,s.name HAVING SUM(po.subtotal_toman-COALESCE(pay.paid_toman,0))>0 ORDER BY payable_toman DESC,s.name"
+      );
+      res.json({items:result.rows});
+    }catch(_error){res.status(500).json({error:'گزارش بدهی تأمین‌کنندگان ناموفق بود.'});}
   });
 
   router.get('/api/admin/purchase-orders/:id/receipts',requireAdmin,canManage,async(req,res)=>{
