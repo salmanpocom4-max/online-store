@@ -209,3 +209,9 @@ The last active owner cannot be demoted or deactivated; an owner cannot deactiva
 - فیلتر نوع فعالیت پنل شامل رویدادهای ارسال، مرجوعی، اصلاح موجودی، دریافت سفارش خرید و به‌روزرسانی گروهی محصول است.
 - snapshotهای این گزارش برای این رویدادها شامل بهای خرید، هزینه واحد یا سود نیستند. گزارش همچنان حسابرسی عملیات است، نه سنجش کامل بهره‌وری.
 - آزمون واقعی PostgreSQL و staging و نتیجه CI باید جداگانه بررسی شوند.
+
+## Audit trail for variant stock
+- Variant stock adjustments continue to create exactly one row in `variant_stock_movements` and one existing audit event; stock-only edits are classified as `variant.stock_adjustment`, while combined catalog/stock edits remain `variant.update`.
+- The audit snapshot includes the stock movement note and movement ID when stock changes. The audit insert and stock movement share the same database transaction.
+- Positive initial stock set during single or bulk variant creation is recorded as `variant.initial_stock` with a link to its movement row. A zero initial quantity does not create a movement or audit event.
+- The admin activity report filters these two events separately. This is an audit view, not a replacement for the detailed variant movement history endpoint.
