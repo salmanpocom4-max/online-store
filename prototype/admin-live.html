@@ -117,7 +117,7 @@
 <label class="field">از تاریخ<input id="activityFrom" type="date"></label>
 <label class="field">تا تاریخ<input id="activityTo" type="date"></label>
 <label class="field">نام کارمند<input id="activityStaff" type="search" maxlength="120" placeholder="جست‌وجوی نام"></label>
-<label class="field">نوع فعالیت<select id="activityAction"><option value="">همه فعالیت‌ها</option><option value="product.create">ثبت محصول</option><option value="product.update">ویرایش محصول</option><option value="product.deactivate">غیرفعال‌سازی محصول</option><option value="variant.update">ویرایش تنوع</option><option value="variant.stock_adjustment">اصلاح موجودی تنوع</option><option value="variant.initial_stock">ثبت موجودی اولیه تنوع</option><option value="variant.deactivate">غیرفعال‌سازی تنوع</option><option value="order.status_change">تغییر وضعیت سفارش</option><option value="order.shipping_quote">تعیین هزینه ارسال</option><option value="order.shipment_update">ثبت یا اصلاح رهگیری مرسوله</option><option value="return.review">بررسی مرجوعی</option><option value="return.receive">دریافت فیزیکی مرجوعی</option><option value="return.refund.record">ثبت بازپرداخت مرجوعی</option><option value="return.close">بستن مرجوعی</option><option value="inventory.adjustment">اصلاح دستی موجودی</option><option value="purchase_order.receive">دریافت سفارش خرید</option><option value="product.bulk_import_update">به‌روزرسانی گروهی محصول</option><option value="admin.create">ایجاد کارمند</option><option value="admin.update">ویرایش کارمند</option><option value="admin.password_change">تغییر رمز کارمند</option></select></label>
+<label class="field">نوع گزارش<select id="activitySource"><option value="audit">سوابق عملیات کارکنان</option><option value="inventory">گردش واقعی موجودی انبار</option></select></label><label class="field">نوع فعالیت<select id="activityAction"><option value="">همه فعالیت‌ها</option><option value="product.create">ثبت محصول</option><option value="product.update">ویرایش محصول</option><option value="product.deactivate">غیرفعال‌سازی محصول</option><option value="variant.update">ویرایش تنوع</option><option value="variant.stock_adjustment">اصلاح موجودی تنوع</option><option value="variant.initial_stock">ثبت موجودی اولیه تنوع</option><option value="variant.deactivate">غیرفعال‌سازی تنوع</option><option value="order.status_change">تغییر وضعیت سفارش</option><option value="order.shipping_quote">تعیین هزینه ارسال</option><option value="order.shipment_update">ثبت یا اصلاح رهگیری مرسوله</option><option value="return.review">بررسی مرجوعی</option><option value="return.receive">دریافت فیزیکی مرجوعی</option><option value="return.refund.record">ثبت بازپرداخت مرجوعی</option><option value="return.close">بستن مرجوعی</option><option value="inventory.adjustment">اصلاح دستی موجودی</option><option value="purchase_order.receive">دریافت سفارش خرید</option><option value="product.bulk_import_update">به‌روزرسانی گروهی محصول</option><option value="admin.create">ایجاد کارمند</option><option value="admin.update">ویرایش کارمند</option><option value="admin.password_change">تغییر رمز کارمند</option></select></label>
 </div>
 <div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">اعمال فیلتر و دریافت سوابق</button><button type="button" id="resetAdminActivityButton" class="secondary">پاک‌کردن فیلترها</button><button type="button" id="nextAdminActivityButton" class="secondary">سوابق بعدی</button></div>
 <div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
@@ -1152,11 +1152,17 @@ $('createAdminButton').addEventListener('click',async()=>{
 });
 $('reloadAdminsButton').addEventListener('click',loadAdminAccounts);
 let adminActivityOffset=0;
+const auditActivityOptions=$('activityAction').innerHTML;
+function configureActivityActions(){
+ if($('activitySource').value==='inventory')$('activityAction').innerHTML='<option value="">همه گردش‌ها</option><option value="initial">موجودی اولیه</option><option value="purchase">ورود از خرید</option><option value="adjustment">اصلاح دستی</option><option value="return">بازگشت مرجوعی</option>';
+ else $('activityAction').innerHTML=auditActivityOptions;
+}
+$('activitySource').addEventListener('change',()=>{configureActivityActions();loadAdminActivity(true)});
 async function loadAdminActivity(reset=true){
  if(reset)adminActivityOffset=0;
  showStatus('adminActivityStatus','در حال دریافت سوابق...');
  try{
-  const params=new URLSearchParams({limit:'50',offset:String(adminActivityOffset)});
+  const params=new URLSearchParams({limit:'50',offset:String(adminActivityOffset),source:$('activitySource').value});
   if($('activityFrom').value)params.set('from',$('activityFrom').value);
   if($('activityTo').value)params.set('to',$('activityTo').value);
   if($('activityStaff').value.trim())params.set('staff',$('activityStaff').value.trim());
@@ -1165,7 +1171,7 @@ async function loadAdminActivity(reset=true){
   if(reset)$('adminActivityList').innerHTML='';
   (data.items||[]).forEach(item=>{
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
-   const title=document.createElement('strong');title.textContent=({ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.stock_adjustment':'اصلاح موجودی تنوع','variant.initial_stock':'ثبت موجودی اولیه تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','order.status_change':'تغییر وضعیت سفارش','order.shipping_quote':'تعیین هزینه ارسال','order.shipment_update':'ثبت یا اصلاح رهگیری مرسوله','return.review':'بررسی مرجوعی','return.receive':'دریافت فیزیکی مرجوعی','return.refund.record':'ثبت بازپرداخت مرجوعی','return.close':'بستن مرجوعی','inventory.adjustment':'اصلاح دستی موجودی','purchase_order.receive':'دریافت سفارش خرید','product.bulk_import_update':'به‌روزرسانی گروهی محصول','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
+   const title=document.createElement('strong');title.textContent=($('activitySource').value==='inventory'?{'initial':'موجودی اولیه','purchase':'ورود از خرید','adjustment':'اصلاح موجودی','return':'بازگشت مرجوعی'}:{ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.stock_adjustment':'اصلاح موجودی تنوع','variant.initial_stock':'ثبت موجودی اولیه تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','order.status_change':'تغییر وضعیت سفارش','order.shipping_quote':'تعیین هزینه ارسال','order.shipment_update':'ثبت یا اصلاح رهگیری مرسوله','return.review':'بررسی مرجوعی','return.receive':'دریافت فیزیکی مرجوعی','return.refund.record':'ثبت بازپرداخت مرجوعی','return.close':'بستن مرجوعی','inventory.adjustment':'اصلاح دستی موجودی','purchase_order.receive':'دریافت سفارش خرید','product.bulk_import_update':'به‌روزرسانی گروهی محصول','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
    const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'کارمند نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
    const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
    card.append(title,meta,detail);$('adminActivityList').append(card);
@@ -1178,7 +1184,7 @@ async function loadAdminActivity(reset=true){
 }
 $('loadAdminActivityButton').addEventListener('click',()=>loadAdminActivity(true));
 $('nextAdminActivityButton').addEventListener('click',()=>loadAdminActivity(false));
-$('resetAdminActivityButton').addEventListener('click',()=>{['activityFrom','activityTo','activityStaff','activityAction'].forEach(id=>$(id).value='');loadAdminActivity(true)});
+$('resetAdminActivityButton').addEventListener('click',()=>{['activityFrom','activityTo','activityStaff'].forEach(id=>$(id).value='');$('activitySource').value='audit';configureActivityActions();$('activityAction').value='';loadAdminActivity(true)});
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
