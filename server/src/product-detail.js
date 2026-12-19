@@ -14,7 +14,7 @@ module.exports = function createProductDetailRouter({ pool, validPositiveId }) {
          WHERE p.id=$1 AND p.is_active=TRUE`, [req.params.id]);
       if (!productResult.rowCount) return res.status(404).json({ error: 'محصول پیدا نشد.' });
       const [images, attributes, compatibility, relations, reviews, rating] = await Promise.all([
-        pool.query('SELECT id,image_url,alt_text,sort_order,is_primary FROM product_images WHERE product_id=$1 ORDER BY is_primary DESC,sort_order,id',[req.params.id]),
+        pool.query('SELECT id,image_url,alt_text,sort_order,is_primary FROM product_images WHERE product_id=$1 AND is_active=TRUE ORDER BY is_primary DESC,sort_order,id',[req.params.id]),
         pool.query('SELECT pa.name,pa.unit,pav.value FROM product_attribute_values pav JOIN product_attributes pa ON pa.id=pav.attribute_id WHERE pav.product_id=$1 AND pa.is_active=TRUE ORDER BY pa.sort_order,pa.name',[req.params.id]),
         pool.query('SELECT motorcycle_make,motorcycle_model,model_year_from,model_year_to,notes FROM product_motorcycle_compatibility WHERE product_id=$1 ORDER BY motorcycle_make,motorcycle_model',[req.params.id]),
         pool.query(`SELECT r.relation_type,p.id,p.name,p.slug,p.price_toman,p.image_url
