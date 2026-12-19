@@ -1173,7 +1173,13 @@ async function loadAdminActivity(reset=true){
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
    const title=document.createElement('strong');title.textContent=($('activitySource').value==='inventory'?{'initial':'موجودی اولیه','purchase':'ورود از خرید','adjustment':'اصلاح موجودی','return':'بازگشت مرجوعی'}:{ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.stock_adjustment':'اصلاح موجودی تنوع','variant.initial_stock':'ثبت موجودی اولیه تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','order.status_change':'تغییر وضعیت سفارش','order.shipping_quote':'تعیین هزینه ارسال','order.shipment_update':'ثبت یا اصلاح رهگیری مرسوله','return.review':'بررسی مرجوعی','return.receive':'دریافت فیزیکی مرجوعی','return.refund.record':'ثبت بازپرداخت مرجوعی','return.close':'بستن مرجوعی','inventory.adjustment':'اصلاح دستی موجودی','purchase_order.receive':'دریافت سفارش خرید','product.bulk_import_update':'به‌روزرسانی گروهی محصول','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
    const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'کارمند نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
-   const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
+   const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';
+   if($('activitySource').value==='inventory'){
+    const movement=item.after_data||{};
+    const quantity=Number(movement.quantity_change||0);
+    const variant=movement.option_values&&Object.keys(movement.option_values).length?' · ویژگی‌ها: '+JSON.stringify(movement.option_values):'';
+    detail.textContent='کالا: '+(movement.item_name||'—')+' · کد: '+(movement.sku||'—')+variant+'\nمقدار تغییر: '+(quantity>0?'+':'')+quantity+' عدد\nدلیل: '+(movement.note||'ثبت نشده');
+   }else detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
    card.append(title,meta,detail);$('adminActivityList').append(card);
   });
   const count=(data.items||[]).length;
