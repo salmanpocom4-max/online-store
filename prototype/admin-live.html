@@ -233,13 +233,11 @@
  <h3 style="font-size:15px">ثبت سفارش خرید</h3>
  <div class="grid">
   <label class="field">تأمین‌کننده<select id="purchaseSupplierSelect"><option value="">انتخاب تأمین‌کننده</option></select></label>
-  <label class="field">محصول<select id="purchaseProductSelect"><option value="">انتخاب محصول</option></select></label>
-  <label class="field">تعداد سفارش<input id="purchaseQuantity" type="number" min="1" max="1000000" step="1"></label>
-  <label class="field">بهای خرید هر واحد (تومان، محرمانه)<input id="purchaseUnitCost" type="number" min="0" step="1"></label>
  </div>
+ <div id="purchaseOrderLines" style="display:grid;gap:10px;margin-top:12px"></div>
+ <div class="actions"><button type="button" class="secondary" id="addPurchaseOrderLineButton">افزودن قلم دیگر</button><button type="button" id="createPurchaseOrderButton">ثبت سفارش چندقلمی</button></div>
  <label class="field">توضیح سفارش<input id="purchaseOrderNote" maxlength="2000"></label>
- <div class="actions"><button type="button" id="createPurchaseOrderButton">ثبت سفارش خرید</button></div>
- <div id="purchaseOrderCreateStatus" class="status">در هر سفارش فعلاً یک محصول ثبت می‌شود؛ سفارش‌های چندقلمی از API پشتیبانی می‌شوند و فرم چندقلمی در مرحله بعد تکمیل خواهد شد.</div>
+ <div id="purchaseOrderCreateStatus" class="status">در هر سفارش می‌توان تا ۱۰۰ قلم محصول یا تنوع متفاوت ثبت کرد؛ بهای خرید محرمانه است.</div>
 </div>
 <div class="sub-card" style="margin-top:16px">
  <h3 style="font-size:15px">ثبت رسید و ورود کالا به انبار</h3>
@@ -251,6 +249,11 @@
  <div id="purchaseOrdersStatus" class="status">برای دریافت سفارش‌ها، فهرست را به‌روزرسانی کن.</div>
  <div id="purchaseOrdersList" style="display:grid;gap:10px;margin-top:10px"></div>
  <div class="actions"><button type="button" class="secondary" id="refreshPurchaseOrdersButton">به‌روزرسانی سفارش‌های خرید</button></div>
+</div>
+<div id="supplierPayablesPanel" class="sub-card" style="margin-top:16px">
+ <h3 style="font-size:15px">مانده بدهی تأمین‌کنندگان</h3>
+ <div id="supplierPayablesStatus" class="status">گزارش فقط برای مدیران نمایش داده می‌شود.</div>
+ <div id="supplierPayablesList" style="display:grid;gap:8px;margin-top:8px"></div>
 </div>
 </section>
 <section id="categoryTools" class="panel hidden">
