@@ -276,6 +276,25 @@ assert.match(warehouseVariantPatch, /res\.json\(\{ item: responseItem \}\)/);
 console.log('Warehouse variant update response privacy assertions passed.');
 
 const productImports = fs.readFileSync('server/src/product-imports.js', 'utf8');
+const productNameMatching = fs.readFileSync('server/src/product-name-matching.js', 'utf8');
+
+const productImportMatching = require('../src/product-name-matching');
+assert.equal(productImportMatching.normalizeComparableName('كالا يى'), 'کالا یی');
+assert.equal(productImportMatching.compareProductNames('لنت ترمز پراید', 'لنت پراید'), 0.8);
+const similarNamePreview = productImportMatching.buildImportPreview(
+  [{ name: 'لنت ترمز پراید جلو', sku: 'NEW-SKU', slug: 'new-brake-pad' }],
+  [{ name: 'لنت ترمز پراید', sku: 'OLD-SKU', slug: 'old-brake-pad' }]
+);
+assert.equal(similarNamePreview[0].duplicate, false);
+assert.equal(similarNamePreview[0].possible_duplicate, true);
+assert.equal(similarNamePreview[0].possible_duplicates[0].similarity, 86);
+const exactDuplicatePreview = productImportMatching.buildImportPreview(
+  [{ name: 'روغن موتور', sku: 'SAME-SKU', slug: 'new-oil' }],
+  [{ name: 'فیلتر هوا', sku: 'SAME-SKU', slug: 'old-filter' }]
+);
+assert.equal(exactDuplicatePreview[0].duplicate, true);
+assert.equal(exactDuplicatePreview[0].possible_duplicate, false);
+
 assert.match(index, /createProductImportsRouter/);
 assert.match(index, /app\.use\(createProductImportsRouter/);
 assert.match(productImports, /\/api\/admin\/product-imports\/preview/);
@@ -296,6 +315,11 @@ assert.match(productImports, /function applyEditedItems\(items, rawEdits\)/);
 assert.equal((productImports.match(/const edited = applyEditedItems\(items, req\.body\?\.edited_items\)/g) || []).length, 2);
 assert.match(productImports, /edits\.has\(edit\.row\)/);
 assert.match(productImports, /new Set\(selectedRows\)\.size !== selectedRows\.length/);
+assert.match(productNameMatching, /function normalizeComparableName\(value\)/);
+assert.match(productNameMatching, /function compareProductNames\(left, right\)/);
+assert.match(productNameMatching, /similarity >= 0\.72/);
+assert.equal((productImports.match(/review_required_count:/g) || []).length, 2);
+assert.match(productNameMatching, /possible_duplicate: possibleDuplicates\.length > 0/);
 assert.match(adminUi, /function renderBulkImportPreview/);
 assert.match(adminUi, /bulk-import-row-select/);
 assert.match(adminUi, /انتخاب همه محصولات آماده/);
@@ -306,6 +330,10 @@ assert.match(adminUi, /data-bulk-edit="price_toman"/);
 assert.match(adminUi, /data-bulk-edit="image_url"/);
 assert.match(adminUi, /stockDisabled=.*basalam/);
 assert.match(adminUi, /edited_items:bulkImportDraftItems/);
+assert.match(adminUi, /مشابه محصول موجود؛ نیازمند بررسی/);
+assert.match(adminUi, /reviewCount/);
+assert.match(adminUi, /!x\.duplicate&&!x\.possible_duplicate/);
+assert.match(adminUi, /input\.checked=bulkImportSelectedRows\.has\(Number\(input\.dataset\.row\)\)/);
 assert.match(adminUi, /draft\.image_url/);
 assert.match(adminUi, /Array\.isArray\(x\.variants\)&&x\.variants\.length/);
 assert.match(adminUi, /updateBulkImportSelectionUI/);

@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { fetchBasalamBooth } = require('./basalam-public-import');
+const { buildImportPreview } = require('./product-name-matching');
 
 const SOURCES = new Set(['basalam', 'digikala', 'telegram', 'rubika', 'snappshop']);
 const MAX_ITEMS = 500;
@@ -58,6 +59,7 @@ function normalizeItem(item, index) {
 }
 
 
+
 function applyEditedItems(items, rawEdits) {
   if (rawEdits === undefined) return { items };
   if (!Array.isArray(rawEdits) || rawEdits.length > items.length) {
@@ -95,29 +97,16 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       if (!secret || secret.length < 32) return res.status(503).json({ error: 'تنظیمات امنیتی ورود گروهی کامل نیست.' });
       const signature = crypto.createHmac('sha256', secret)
         .update(String(timestamp) + '.' + JSON.stringify(items)).digest('hex');
-      const skus = items.filter(x => x.sku).map(x => x.sku);
-      const slugs = items.map(x => x.slug);
-      const existing = await pool.query(
-        'SELECT id,sku,slug FROM products WHERE (sku = ANY($1::text[]) AND sku IS NOT NULL) OR slug = ANY($2::text[])',
-        [skus, slugs]
-      );
-      const existingSkus = new Set(existing.rows.map(x => x.sku).filter(Boolean));
-      const existingSlugs = new Set(existing.rows.map(x => x.slug));
-      const seenSkus = new Set(), seenSlugs = new Set();
-      const preview = items.map((item, index) => {
-        const duplicate = (item.sku && (existingSkus.has(item.sku) || seenSkus.has(item.sku))) ||
-          existingSlugs.has(item.slug) || seenSlugs.has(item.slug);
-        if (item.sku) seenSkus.add(item.sku);
-        seenSlugs.add(item.slug);
-        return { row: index + 1, ...item, duplicate: Boolean(duplicate), action: duplicate ? 'skip' : 'create' };
-      });
+      const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
+      const preview = buildImportPreview(items, existing.rows);
       res.json({
         source: 'basalam', vendor: extracted.vendor, total: preview.length,
         booth_product_count: extracted.booth_product_count, truncated: extracted.truncated,
         variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,
         imported_variant_count: items.reduce((sum, item) => sum + (item.variants?.length || 0), 0),
-        ready_count: preview.filter(x => !x.duplicate).length,
+        ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
         duplicate_count: preview.filter(x => x.duplicate).length,
+        review_required_count: preview.filter(x => !x.duplicate && x.possible_duplicate).length,
         items: preview, import_token: timestamp + '.' + signature
       });
     } catch (error) {
@@ -221,24 +210,11 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       items.push(normalized.item);
     }
     try {
-      const skus = items.filter(x => x.sku).map(x => x.sku);
-      const slugs = items.map(x => x.slug);
-      const existing = await pool.query(
-        'SELECT id,sku,slug FROM products WHERE (sku = ANY($1::text[]) AND sku IS NOT NULL) OR slug = ANY($2::text[])',
-        [skus, slugs]
-      );
-      const existingSkus = new Set(existing.rows.map(x => x.sku).filter(Boolean));
-      const existingSlugs = new Set(existing.rows.map(x => x.slug));
-      const seenSkus = new Set(), seenSlugs = new Set();
-      const preview = items.map((item, index) => {
-        const duplicate = (item.sku && (existingSkus.has(item.sku) || seenSkus.has(item.sku))) ||
-          existingSlugs.has(item.slug) || seenSlugs.has(item.slug);
-        if (item.sku) seenSkus.add(item.sku);
-        seenSlugs.add(item.slug);
-        return { row: index + 1, ...item, duplicate: Boolean(duplicate), action: duplicate ? 'skip' : 'create' };
-      });
-      res.json({ source, total: preview.length, ready_count: preview.filter(x => !x.duplicate).length,
-        duplicate_count: preview.filter(x => x.duplicate).length, items: preview });
+      const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
+      const preview = buildImportPreview(items, existing.rows);
+      res.json({ source, total: preview.length, ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
+        duplicate_count: preview.filter(x => x.duplicate).length,
+        review_required_count: preview.filter(x => !x.duplicate && x.possible_duplicate).length, items: preview });
     } catch (_error) {
       res.status(500).json({ error: 'بررسی تکراری‌بودن محصولات ناموفق بود.' });
     }
