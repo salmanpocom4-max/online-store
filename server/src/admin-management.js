@@ -236,5 +236,80 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
     }
   });
 
+  router.get('/api/admin/inventory-summary', requireAdmin, allowRoles('owner', 'manager'), async (req, res) => {
+    const from = typeof req.query.from === 'string' ? req.query.from : '';
+    const to = typeof req.query.to === 'string' ? req.query.to : '';
+    const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+    const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+    const validDate = value => value.length === 10 && value[4] === '-' && value[7] === '-' &&
+      !Number.isNaN(Date.parse(value + 'T00:00:00Z')) &&
+      new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    if (!from || !to || !validDate(from) || !validDate(to) || to < from) {
+      return res.status(400).json({ error: 'برای گزارش موجودی، تاریخ شروع و پایان معتبر و مرتب لازم است.' });
+    }
+    const cte = `WITH inventory_items AS (
+      SELECT 'product'::text AS item_type, p.id AS item_id, p.id AS product_id,
+             p.name AS product_name, p.sku, p.stock_quantity AS current_stock,
+             p.is_active
+      FROM products p
+      WHERE NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)
+      UNION ALL
+      SELECT 'variant'::text AS item_type, pv.id AS item_id, pv.product_id,
+             p.name AS product_name, pv.sku, pv.stock_quantity AS current_stock,
+             (pv.is_active AND p.is_active) AS is_active
+      FROM product_variants pv
+      JOIN products p ON p.id=pv.product_id
+    ), movement_rows AS (
+      SELECT sm.product_id AS item_id, sm.movement_type, sm.quantity_change, sm.created_at
+      FROM stock_movements sm
+      WHERE NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=sm.product_id)
+      UNION ALL
+      SELECT vm.variant_id AS item_id, vm.movement_type, vm.quantity_change, vm.created_at
+      FROM variant_stock_movements vm
+    ), movement_totals AS (
+      SELECT item_id,
+        COALESCE(SUM(quantity_change) FILTER (WHERE created_at >= ($2::date + INTERVAL '1 day')),0)::bigint AS net_after_period,
+        COALESCE(SUM(quantity_change) FILTER (WHERE created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS net_during_period,
+        COALESCE(SUM(quantity_change) FILTER (WHERE quantity_change > 0 AND created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS incoming,
+        COALESCE(SUM(-quantity_change) FILTER (WHERE quantity_change < 0 AND created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS outgoing,
+        COALESCE(SUM(quantity_change) FILTER (WHERE movement_type='adjustment' AND created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS adjustment_net
+      FROM movement_rows
+      GROUP BY item_id
+    ), report AS (
+      SELECT i.item_type,i.item_id,i.product_id,i.product_name,i.sku,i.is_active,
+        (i.current_stock-COALESCE(m.net_after_period,0)-COALESCE(m.net_during_period,0))::bigint AS opening_stock,
+        COALESCE(m.incoming,0)::bigint AS incoming,
+        COALESCE(m.outgoing,0)::bigint AS outgoing,
+        COALESCE(m.adjustment_net,0)::bigint AS adjustment_net,
+        (i.current_stock-COALESCE(m.net_after_period,0))::bigint AS closing_stock
+      FROM inventory_items i
+      LEFT JOIN movement_totals m ON m.item_id=i.item_id
+    ), filtered AS (
+      SELECT * FROM report
+      WHERE ($3='' OR product_name ILIKE '%' || $3 || '%' OR COALESCE(sku,'') ILIKE '%' || $3 || '%')
+    ) `;
+    try {
+      const params = [from, to, search];
+      const summary = await pool.query(cte + `SELECT COUNT(*)::integer AS item_count,
+        COALESCE(SUM(opening_stock),0)::bigint AS opening_stock,
+        COALESCE(SUM(incoming),0)::bigint AS incoming,
+        COALESCE(SUM(outgoing),0)::bigint AS outgoing,
+        COALESCE(SUM(adjustment_net),0)::bigint AS adjustment_net,
+        COALESCE(SUM(closing_stock),0)::bigint AS closing_stock
+        FROM filtered`, params);
+      const items = await pool.query(cte + `SELECT item_type,item_id,product_id,product_name,sku,is_active,
+        opening_stock,incoming,outgoing,adjustment_net,closing_stock
+        FROM filtered ORDER BY product_name ASC,sku ASC NULLS LAST,item_id ASC
+        LIMIT $4 OFFSET $5`, [...params, limit, offset]);
+      return res.json({
+        from, to, summary: summary.rows[0], items: items.rows, limit, offset,
+        basis: 'محاسبه بر پایه موجودی فعلی و گردش‌های ثبت‌شده در دفتر انبار است.'
+      });
+    } catch (_error) {
+      return res.status(500).json({ error: 'محاسبه گزارش موجودی ناموفق بود.' });
+    }
+  });
+
   return router;
 };
