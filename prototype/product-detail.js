@@ -6,12 +6,19 @@ const apiBase=localStorage.getItem('store_api_base_url')||'';
 function setText(id,value){document.getElementById(id).textContent=value??'—'}
 function setOptional(id,value){const el=document.getElementById(id);el.textContent=value||'';if(el.tagName==='DD')el.parentElement.hidden=!value;else el.hidden=!value}
 function renderRelated(id,items){const el=document.getElementById(id);el.innerHTML=items.length?items.map(p=>'<a href="product.html?id='+encodeURIComponent(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<b>'+esc(p.name)+'</b><small>'+money(p.price_toman)+'</small></a>').join(''):'<p>هنوز محصولی ثبت نشده است.</p>'}
+function safeImageUrl(value){const url=String(value||'').trim();return /^https?:\\/\\//i.test(url)||/^\\/uploads\\/[a-zA-Z0-9._/-]+$/.test(url)?url:''}
+let currentImages=[],currentImageIndex=0;
+function showImage(index){if(!currentImages.length)return;currentImageIndex=(index+currentImages.length)%currentImages.length;const item=currentImages[currentImageIndex],main=document.getElementById('mainImage');main.src=item.url;main.alt=item.alt;document.querySelectorAll('.pd-thumbs button').forEach((button,i)=>{button.classList.toggle('active',i===currentImageIndex);button.setAttribute('aria-pressed',String(i===currentImageIndex))});}
 function render(data){
  const p=data.item||{};document.title=esc(p.name)+' | فروشگاه اختصاصی';setText('crumbName',p.name);setOptional('categoryName',p.category_name);setText('productName',p.name);
- const imgs=data.images?.length?data.images.map(x=>x.image_url):p.image_url?[p.image_url]:[];
- const main=document.getElementById('mainImage');main.src=imgs[0]||'';main.alt=p.name||'تصویر محصول';
- document.getElementById('thumbs').innerHTML=imgs.map((src,i)=>'<button type="button" class="'+(!i?'active':'')+'" data-src="'+esc(src)+'"><img src="'+esc(src)+'" alt="تصویر '+(i+1)+'"></button>').join('');
- document.getElementById('thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;main.src=b.dataset.src;document.querySelectorAll('.pd-thumbs button').forEach(x=>x.classList.toggle('active',x===b))});
+ currentImages=(data.images?.length?data.images.map((x,i)=>({url:safeImageUrl(x.image_url),alt:x.alt_text||('تصویر '+(i+1))})):p.image_url?[{url:safeImageUrl(p.image_url),alt:p.name||'تصویر محصول'}]:[]).filter(x=>x.url);
+ const gallery=document.querySelector('.pd-gallery'),main=document.getElementById('mainImage');
+ gallery.hidden=!currentImages.length;
+ if(currentImages.length){
+  document.getElementById('thumbs').innerHTML=currentImages.map((item,i)=>'<button type="button" class="'+(!i?'active':'')+'" data-image-index="'+i+'" aria-label="نمایش '+esc(item.alt)+'" aria-pressed="'+(!i)+'"><img src="'+esc(item.url)+'" alt="'+esc(item.alt)+'" loading="lazy"></button>').join('');
+  showImage(0);
+ }else{main.removeAttribute('src');document.getElementById('thumbs').replaceChildren()}
+
  const original=Number(p.original_price_toman)||0,current=Number(p.price_toman)||0;
  setText('originalPrice',original>current?money(original):'');document.getElementById('originalPrice').hidden=!(original>current);setText('currentPrice',money(current));
  setText('discountPercent',original>current?Math.round((original-current)*100/original)+'٪ تخفیف':'');document.getElementById('discountPercent').hidden=!(original>current);document.querySelector('.pd-prices').hidden=!(current>0||original>0);
@@ -25,7 +32,12 @@ function render(data){
  document.getElementById('addToCart').addEventListener('click',()=>{let cart=JSON.parse(localStorage.getItem('store_detail_cart')||'[]');cart.push({product_id:p.id,name:p.name,price:current,quantity:1});localStorage.setItem('store_detail_cart',JSON.stringify(cart));alert('محصول به سبد آزمایشی اضافه شد.')});
  page.hidden=false;statusBox.hidden=true;
 }
-document.getElementById('zoomImage').addEventListener('click',()=>{document.getElementById('lightboxImage').src=document.getElementById('mainImage').src;document.getElementById('imageLightbox').hidden=false});
-document.getElementById('closeLightbox').addEventListener('click',()=>document.getElementById('imageLightbox').hidden=true);
-document.getElementById('imageLightbox').addEventListener('click',e=>{if(e.target.id==='imageLightbox')e.currentTarget.hidden=true});
+document.getElementById('thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-image-index]');if(b)showImage(Number(b.dataset.imageIndex))});
+document.getElementById('mainImage').addEventListener('error',e=>{e.currentTarget.hidden=true});
+document.getElementById('mainImage').addEventListener('load',e=>{e.currentTarget.hidden=false});
+document.getElementById('zoomImage').addEventListener('click',()=>{if(!currentImages.length)return;document.getElementById('lightboxImage').src=currentImages[currentImageIndex].url;document.getElementById('lightboxImage').alt=currentImages[currentImageIndex].alt;document.getElementById('imageLightbox').hidden=false;document.getElementById('closeLightbox').focus()});
+document.getElementById('closeLightbox').addEventListener('click',()=>{document.getElementById('imageLightbox').hidden=true;document.getElementById('lightboxImage').removeAttribute('src')});
+document.getElementById('imageLightbox').addEventListener('click',e=>{if(e.target.id==='imageLightbox')document.getElementById('closeLightbox').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('imageLightbox').hidden)document.getElementById('closeLightbox').click();if(!document.getElementById('imageLightbox').hidden&&e.key==='ArrowRight')showImage(currentImageIndex-1);if(!document.getElementById('imageLightbox').hidden&&e.key==='ArrowLeft')showImage(currentImageIndex+1)});
+
 (async()=>{if(!productId||!/^\d+$/.test(productId)){statusBox.textContent='شناسه محصول معتبر نیست.';return}if(!/^https?:\/\//i.test(apiBase)){statusBox.textContent='برای نمایش اطلاعات واقعی، نشانی API فروشگاه باید در تنظیمات اتصال ثبت شود. این صفحه آماده اتصال به اطلاعات محصول است.';return}try{const r=await fetch(apiBase.replace(/\/+$/,'')+'/api/products/'+encodeURIComponent(productId)+'/detail',{headers:{Accept:'application/json'}});const d=await r.json();if(!r.ok)throw new Error(d.error||'خطا در دریافت محصول');render(d)}catch(e){statusBox.textContent=e.message||'دریافت اطلاعات محصول ناموفق بود.'}})();
