@@ -224,7 +224,7 @@ function ensureCustomerModal(){
  customerModal=document.createElement('div');customerModal.className='customer-modal-shell';customerModal.hidden=true;
  customerModal.innerHTML='<div class="customer-modal-backdrop" data-customer-close></div><section class="customer-modal" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle"><button class="customer-modal-close" type="button" data-customer-close aria-label="بستن">×</button><h2 id="customerModalTitle">ورود به حساب مشتری</h2><p class="customer-modal-note">برای ثبت سفارش، شماره موبایل خود را تأیید کن.</p><div class="customer-modal-body"></div><p class="customer-modal-error" role="alert"></p></section>';
  document.body.appendChild(customerModal);
- customerModal.addEventListener('click',event=>{if(event.target.closest('[data-customer-close]'))closeCustomerModal()});
+ customerModal.addEventListener('click',async event=>{if(event.target.closest('[data-customer-close]'))closeCustomerModal()});
  customerModal.addEventListener('submit',async event=>{
   const form=event.target.closest('form[data-customer-form]');if(!form)return;event.preventDefault();
   const error=customerModal.querySelector('.customer-modal-error');error.textContent='';
