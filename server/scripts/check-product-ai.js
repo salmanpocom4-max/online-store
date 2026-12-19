@@ -6,7 +6,10 @@ const {
   buildGeminiRequest,
   parseGeminiResponse,
   GEMINI_MODEL,
-  getProductAiConfig
+  getProductAiConfig,
+  getLocalAiEndpoint,
+  buildLocalRequest,
+  parseLocalResponse
 } = require('../src/product-ai');
 
 assert.equal(hasImageSignature(Buffer.from([255,216,255,0]), 'image/jpeg'), true);
@@ -43,7 +46,19 @@ assert.deepEqual(request.contents[0].parts[1].inlineData, { mimeType: 'image/jpe
 assert.equal(request.generationConfig.responseMimeType, 'application/json');
 assert.equal(GEMINI_MODEL, 'gemini-3.5-flash-lite');
 assert.deepEqual(getProductAiConfig({}), { provider: 'disabled', enabled: false, configured: false, mode: 'off' });
-assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'local' }), { provider: 'local', enabled: false, configured: false, mode: 'not-installed' });
+assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'local' }), { provider: 'local', enabled: false, configured: false, mode: 'not-installed', endpoint: null, model: '' });
+assert.equal(getLocalAiEndpoint('https://example.com/api/chat'), null);
+assert.equal(getLocalAiEndpoint('http://127.0.0.1:11434/api/chat'), 'http://127.0.0.1:11434/api/chat');
+assert.equal(getLocalAiEndpoint('http://192.168.1.10:11434/api/chat'), null);
+assert.equal(getLocalAiEndpoint('http://127.0.0.1:11434/other'), null);
+const localConfig = getProductAiConfig({ PRODUCT_AI_PROVIDER: 'local', LOCAL_AI_URL: 'http://127.0.0.1:11434/api/chat', LOCAL_AI_MODEL: 'llava' });
+assert.equal(localConfig.enabled, true);
+assert.equal(localConfig.mode, 'local-ready');
+const localRequest = buildLocalRequest({ prompt: 'چراغ موتور', categories: [], brands: [], image: { data: 'YWJj' }, model: 'llava' });
+assert.equal(localRequest.model, 'llava');
+assert.deepEqual(localRequest.messages[0].images, ['YWJj']);
+assert.equal(JSON.stringify(localRequest).includes('purchase_cost'), false);
+assert.equal(parseLocalResponse({ message: { content: '{"name":"نمونه"}' } }).name, 'نمونه');
 assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'gemini' }), { provider: 'gemini', enabled: false, configured: false, mode: 'remote-free-tier-only' });
 assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'test-key' }), { provider: 'gemini', enabled: true, configured: true, mode: 'remote-free-tier-only' });
 assert.equal(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'openai', PRODUCT_AI_API_KEY: 'legacy-key' }).enabled, false);
