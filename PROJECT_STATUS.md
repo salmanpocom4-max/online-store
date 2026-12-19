@@ -446,3 +446,13 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The main `admin-live.html` product editor now also records a source-page URL and image-rights status/note for each additional gallery image; the dedicated detail admin tool supports preview, primary selection, metadata edits, and non-destructive archive.
 - CI's inline-script syntax validation now includes `prototype/product-detail-admin.html`, and the disposable-PostgreSQL validation checks the new image metadata columns.
 - Local parser checks passed for `server/src/product-detail-admin.js`, `server/src/product-detail.js`, and the inline script in `prototype/product-detail-admin.html`. GitHub Actions run status for the latest branch commits was not returned yet, so CI is not being claimed as passed.
+
+
+## Direct product photo upload (2026-12-19)
+- Added authenticated multipart endpoint `POST /api/admin/products/:id/images/upload` to the product detail admin router.
+- Added Multer dependency and disk-backed storage. JPEG, PNG, and WebP are accepted, each limited to 8 MiB; the server checks actual file signatures against MIME type. SVG and other formats are rejected.
+- Uploads are stored in `server/uploads/products` by default, configurable through `PRODUCT_IMAGE_UPLOAD_DIR`; `PUBLIC_BASE_URL` configures the canonical public API origin. Files are publicly served under `/uploads/products/`.
+- Product detail admin page now supports selecting and uploading multiple photos from phone/computer, with progress/status, alt text, source page, usage-rights status and note. Uploads are sequential; successful earlier files remain if a later file fails.
+- Product image cap remains 30 active images. First image becomes primary when product has no active primary image. Existing image records and archived files are not deleted.
+- Production prerequisite: mount persistent storage for `PRODUCT_IMAGE_UPLOAD_DIR`, set `PUBLIC_BASE_URL` to the HTTPS API origin, and back up image files separately from PostgreSQL. Ephemeral storage is not suitable. No live server/storage is configured, so actual production upload is not yet available.
+- Source code and UI changes are on the feature branch only; no deployment or production database changes were made.
