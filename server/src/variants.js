@@ -220,6 +220,12 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
            RETURNING id, product_id, sku, option_values, price_toman, stock_quantity, image_url, is_active`,
           values
         );
+        await client.query(
+          'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+          [req.admin.sub,'variant.update','product_variant',String(req.params.variantId),
+           JSON.stringify({id:before.id,product_id:before.product_id,sku:before.sku,option_values:before.option_values,price_toman:before.price_toman,stock_quantity:before.stock_quantity,image_url:before.image_url,is_active:before.is_active}),
+           JSON.stringify(updated.rows[0]),req.ip || null,req.get('user-agent') || null]
+        );
         if (b.stock_quantity !== undefined && b.stock_quantity !== before.stock_quantity) {
           const stockNote = typeof b.note === 'string' ? b.note.trim() : '';
           if (!stockNote) {
