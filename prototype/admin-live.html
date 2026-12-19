@@ -117,7 +117,7 @@
 <label class="field">از تاریخ<input id="activityFrom" type="date"></label>
 <label class="field">تا تاریخ<input id="activityTo" type="date"></label>
 <label class="field">نام کارمند<input id="activityStaff" type="search" maxlength="120" placeholder="جست‌وجوی نام"></label>
-<label class="field">نوع فعالیت<select id="activityAction"><option value="">همه فعالیت‌ها</option><option value="product.create">ثبت محصول</option><option value="product.update">ویرایش محصول</option><option value="product.deactivate">غیرفعال‌سازی محصول</option><option value="variant.update">ویرایش تنوع</option><option value="variant.deactivate">غیرفعال‌سازی تنوع</option><option value="admin.create">ایجاد کارمند</option><option value="admin.update">ویرایش کارمند</option><option value="admin.password_change">تغییر رمز کارمند</option></select></label>
+<label class="field">نوع فعالیت<select id="activityAction"><option value="">همه فعالیت‌ها</option><option value="product.create">ثبت محصول</option><option value="product.update">ویرایش محصول</option><option value="product.deactivate">غیرفعال‌سازی محصول</option><option value="variant.update">ویرایش تنوع</option><option value="variant.deactivate">غیرفعال‌سازی تنوع</option><option value="order.status_change">تغییر وضعیت سفارش</option><option value="admin.create">ایجاد کارمند</option><option value="admin.update">ویرایش کارمند</option><option value="admin.password_change">تغییر رمز کارمند</option></select></label>
 </div>
 <div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">اعمال فیلتر و دریافت سوابق</button><button type="button" id="resetAdminActivityButton" class="secondary">پاک‌کردن فیلترها</button><button type="button" id="nextAdminActivityButton" class="secondary">سوابق بعدی</button></div>
 <div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
@@ -1165,7 +1165,7 @@ async function loadAdminActivity(reset=true){
   if(reset)$('adminActivityList').innerHTML='';
   (data.items||[]).forEach(item=>{
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
-   const title=document.createElement('strong');title.textContent=({ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
+   const title=document.createElement('strong');title.textContent=({ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','order.status_change':'تغییر وضعیت سفارش','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
    const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'کارمند نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
    const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
    card.append(title,meta,detail);$('adminActivityList').append(card);
