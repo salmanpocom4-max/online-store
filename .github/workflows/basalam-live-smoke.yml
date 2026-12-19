@@ -35,7 +35,11 @@ jobs:
             const firstIds = new Set(result.items.map(item => String(item.source_product_id)));
             assert.ok(nextPage.items.every(item => !firstIds.has(String(item.source_product_id))), 'Pagination returned duplicate products');
             assert.ok(result.items.length > 0, 'No public products were extracted');
-            assert.ok(result.items.some(item => item.image_url), 'No product image URL was extracted from the sample');
+            const missingImageIds = [...result.items, ...nextPage.items]
+              .filter(item => !item.image_url)
+              .map(item => item.source_product_id);
+            if (missingImageIds.length) console.error('Products without an extracted image:', missingImageIds.join(','));
+            assert.equal(missingImageIds.length, 0, 'Every product in an importable Basalam page must include its image');
             assert.ok(result.items.some(item => item.variants.length > 0), 'No product variants were extracted from the sample');
             for (const item of result.items) {
               assert.ok(Number.isSafeInteger(item.price_toman) && item.price_toman >= 0);
