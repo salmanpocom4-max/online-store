@@ -9,7 +9,7 @@
 body{margin:0;background:#f4f7f4;color:#20372a;font-family:Vazirmatn,Tahoma,sans-serif}
 .top{background:#183f2d;color:white;padding:14px max(16px,calc((100% - 900px)/2));font-size:15px;font-weight:600;line-height:1.7}
 .wrap{max-width:900px;margin:22px auto;padding:0 14px}
-.card{background:white;border:1px solid #e1e9e1;border-radius:16px;padding:22px;margin:14px 0;box-shadow:0 3px 14px rgba(24,63,45,.035)}
+.card{background:white;border:1px solid #e1e9e1;border-radius:16px;padding:22px;margin:14px 0;box-shadow:0 3px 14px rgba(24,63,45,.035)}\n.section-card{padding:20px;margin:14px 0;border:1px solid #e5ece6;border-radius:14px;background:#fff}\n.section-head{display:flex;align-items:center;gap:10px;margin:0 0 14px}\n.section-number{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#eaf3ec;color:#246447;font-weight:700;font-size:13px}\n.section-head h2{margin:0;font-size:15px}\n.section-help{margin:-6px 0 12px}\n.product-picker{background:#f5faf6;border:1px solid #dce9df;border-radius:13px;padding:14px}\n.product-picker .field{margin:0}\n.sub-card{background:#f8faf8;border:1px solid #e6ece7;border-radius:12px;padding:14px;margin:12px 0}\n.action-row{display:flex;gap:10px;flex-wrap:wrap}\n.action-row .btn{flex:1}\n.save-bar{position:sticky;bottom:8px;z-index:5;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid #dce7de;border-radius:14px;padding:10px;box-shadow:0 6px 24px rgba(24,63,45,.12)}\n.save-bar .btn{min-width:170px}\n.save-bar .status{flex:1;min-width:0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .field{display:block;margin:10px 0}
 .field span{display:block;font-size:12px;margin-bottom:6px;color:#58675d}
@@ -42,17 +42,64 @@ h2{font-size:16px;margin-top:0}
 <button class="btn" id="demoLogin" type="button" style="background:#64766b;margin-top:10px;width:100%">ورود نمایشی بدون سرور</button>
 <div class="status" id="loginStatus"></div>
 <p class="muted">ورود نمایشی فقط برای دیدن و آزمایش محیط پنل است؛ اطلاعات آن در سرور ذخیره نمی‌شود.</p></div>
-<section class="card hidden" id="workspace"><div id="demoNotice" class="hidden" style="padding:12px;border-radius:10px;background:#fff6df;color:#76551a;margin-bottom:14px;font-size:13px">حالت نمایشی فعال است؛ تغییرات فقط در همین صفحه و تا زمان بستن آن باقی می‌مانند و به فروشگاه واقعی ارسال نمی‌شوند.</div><h2>انتخاب محصول</h2><label class="field"><span>محصول</span><select id="product"></select></label><div class="grid">
-<label class="field"><span>قیمت قبل از تخفیف (تومان) — اختیاری</span><input id="original" type="number" min="0" step="1"></label>
-<label class="field"><span>کد فنی — اختیاری</span><input id="technical" maxlength="100"></label></div>
-<h2>افزودن تصویر محصول</h2><div class="grid"><label class="field"><span>نشانی تصویر HTTPS</span><input id="imageUrl" type="url" placeholder="https://"></label><label class="field"><span>متن جایگزین تصویر</span><input id="imageAlt" maxlength="240"></label></div><div class="grid"><label class="field"><span>صفحه منبع عکس (HTTPS)</span><input id="imageSource" type="url" placeholder="https://"></label><label class="field"><span>وضعیت اجازه استفاده</span><select id="imageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label></div><label class="field"><span>یادداشت مجوز / مالک عکس</span><input id="imageRightsNote" maxlength="500"></label><div class="card" style="background:#f7faf7;margin:12px 0"><h2>آپلود عکس از گوشی یا کامپیوتر</h2><p class="muted">فایل JPG، PNG یا WebP؛ حداکثر ۸ مگابایت برای هر عکس. می‌توانی چند عکس را با هم انتخاب کنی.</p><label class="field"><span>انتخاب عکس‌ها</span><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><button class="btn" id="uploadImages" type="button">آپلود عکس‌های انتخاب‌شده</button><div class="status" id="uploadStatus"></div></div>
-<div class="grid"><label class="field"><span>ترتیب نمایش</span><input id="imageOrder" type="number" min="0" value="0"></label><label class="field"><span>تصویر اصلی؟</span><select id="imagePrimary"><option value="false">خیر</option><option value="true">بله</option></select></label></div>
-<h2>گالری تصاویر ثبت‌شده</h2><p class="muted">از این قسمت می‌توانی تصویر اصلی را انتخاب کنی، ترتیب و وضعیت مجوز را تغییر بدهی یا تصویر را بدون حذف سابقه از نمایش خارج کنی.</p><div id="imageList" class="muted">ابتدا یک محصول انتخاب کن.</div><h2>محصولات مرتبط</h2><p class="muted">شناسه محصول را وارد کن؛ نوع ارتباط را مشابه یا مکمل انتخاب کن. شناسه از فهرست محصولات قابل مشاهده است.</p>
-<div class="grid"><label class="field"><span>شناسه محصول مرتبط</span><input id="relatedId" type="number" min="1"></label><label class="field"><span>نوع ارتباط</span><select id="relationType"><option value="similar">محصول مشابه</option><option value="complementary">قطعه یا محصول مکمل</option></select></label></div>
-<div class="grid"><label class="field"><span>ترتیب نمایش ارتباط</span><input id="relationOrder" type="number" min="0" value="0"></label><div class="field"><span> </span><button class="btn" id="addRelation" type="button">افزودن ارتباط به فهرست ذخیره</button></div></div>
-<p class="muted" id="relationList">هنوز ارتباطی برای ذخیره اضافه نشده است.</p>
-<button class="btn" id="save">ذخیره اطلاعات تکمیلی</button><div class="status" id="saveStatus"></div>
-<p class="muted">نکته ایمنی: این صفحه فقط اطلاعات جدید را اضافه یا مقادیر قیمت/کد فنی را به‌روزرسانی می‌کند؛ تصاویر و ارتباط‌های قبلی را حذف نمی‌کند. آپلود فایل JPG، PNG و WebP نیز فعال است؛ هر عکس حداکثر ۸ مگابایت. برای نگهداری دائمی، سرور باید فضای ذخیره‌سازی پایدار داشته باشد.</p>
+<section class="card hidden" id="workspace">
+<div id="demoNotice" class="hidden" style="padding:12px;border-radius:10px;background:#fff6df;color:#76551a;margin-bottom:14px;font-size:13px">حالت نمایشی فعال است؛ تغییرات فقط در همین صفحه و تا زمان بستن آن باقی می‌مانند و به فروشگاه واقعی ارسال نمی‌شوند.</div>
+<div class="product-picker">
+ <div class="section-head"><span class="section-number">۱</span><h2>انتخاب محصول</h2></div>
+ <label class="field"><span>محصولی که می‌خواهی ویرایش کنی</span><select id="product"></select></label>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۲</span><h2>اطلاعات اصلی محصول</h2></div>
+ <p class="muted section-help">این موارد اختیاری هستند؛ اگر خالی بمانند، در صفحه محصول نمایش داده نمی‌شوند.</p>
+ <div class="grid">
+  <label class="field"><span>قیمت قبل از تخفیف (تومان)</span><input id="original" type="number" min="0" step="1"></label>
+  <label class="field"><span>کد فنی محصول</span><input id="technical" maxlength="100"></label>
+ </div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۳</span><h2>افزودن تصویر محصول</h2></div>
+ <div class="grid">
+  <label class="field"><span>نشانی تصویر HTTPS</span><input id="imageUrl" type="url" placeholder="https://"></label>
+  <label class="field"><span>متن جایگزین تصویر</span><input id="imageAlt" maxlength="240"></label>
+ </div>
+ <div class="grid">
+  <label class="field"><span>صفحه منبع عکس (HTTPS)</span><input id="imageSource" type="url" placeholder="https://"></label>
+  <label class="field"><span>وضعیت اجازه استفاده</span><select id="imageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label>
+ </div>
+ <label class="field"><span>یادداشت مجوز / مالک عکس</span><input id="imageRightsNote" maxlength="500"></label>
+ <div class="sub-card">
+  <h2>آپلود عکس از گوشی یا کامپیوتر</h2><p class="muted">فایل JPG، PNG یا WebP؛ حداکثر ۸ مگابایت برای هر عکس. امکان انتخاب چند عکس وجود دارد.</p>
+  <label class="field"><span>انتخاب عکس‌ها</span><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+  <button class="btn" id="uploadImages" type="button" style="width:100%">آپلود عکس‌های انتخاب‌شده</button><div class="status" id="uploadStatus"></div>
+ </div>
+ <div class="grid">
+  <label class="field"><span>ترتیب نمایش</span><input id="imageOrder" type="number" min="0" value="0"></label>
+  <label class="field"><span>تصویر اصلی؟</span><select id="imagePrimary"><option value="false">خیر</option><option value="true">بله</option></select></label>
+ </div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۴</span><h2>گالری تصاویر ثبت‌شده</h2></div>
+ <p class="muted section-help">تصویر اصلی را انتخاب کن، ترتیب و وضعیت مجوز را تغییر بده یا تصویر را بدون حذف سابقه از نمایش خارج کن.</p>
+ <div id="imageList" class="muted">ابتدا یک محصول انتخاب کن.</div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۵</span><h2>محصولات مرتبط</h2></div>
+ <p class="muted section-help">شناسه محصول را وارد کن و مشخص کن محصول مشابه است یا مکمل.</p>
+ <div class="grid">
+  <label class="field"><span>شناسه محصول مرتبط</span><input id="relatedId" type="number" min="1"></label>
+  <label class="field"><span>نوع ارتباط</span><select id="relationType"><option value="similar">محصول مشابه</option><option value="complementary">قطعه یا محصول مکمل</option></select></label>
+ </div>
+ <div class="grid">
+  <label class="field"><span>ترتیب نمایش ارتباط</span><input id="relationOrder" type="number" min="0" value="0"></label>
+  <div class="field"><span>افزودن به فهرست</span><button class="btn" id="addRelation" type="button" style="width:100%">افزودن محصول مرتبط</button></div>
+ </div>
+ <p class="muted" id="relationList">هنوز ارتباطی برای ذخیره اضافه نشده است.</p>
+</div>
+<div class="save-bar">
+ <button class="btn" id="save">ذخیره اطلاعات تکمیلی</button>
+ <div class="status" id="saveStatus">تغییرات فقط پس از ذخیره ثبت می‌شوند.</div>
+</div>
+<p class="muted">نکته ایمنی: این صفحه اطلاعات قبلی را حذف نمی‌کند. در حالت نمایشی، تغییرات فقط تا زمان بستن صفحه باقی می‌مانند و به فروشگاه واقعی ارسال نمی‌شوند.</p>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);let token='',products=[],relations=[],images=[],demoMode=false;
