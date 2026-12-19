@@ -58,10 +58,12 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     }catch(_error){res.status(500).json({error:'ویرایش تأمین‌کننده ناموفق بود.'});}
   });
 
-  router.get('/api/admin/purchase-orders',requireAdmin,canManage,async(_req,res)=>{
+  router.get('/api/admin/purchase-orders',requireAdmin,canReceivePurchases,async(req,res)=>{
+    const showCosts=['owner','manager'].includes(req.admin.role);
     try{
       const result=await pool.query(
-        'SELECT po.id,po.purchase_number,po.status,po.subtotal_toman,po.notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\'id\',poi.id,\'product_id\',poi.product_id,\'product_name\',p.name,\'quantity_ordered\',poi.quantity_ordered,\'quantity_received\',poi.quantity_received,\'unit_cost_toman\',poi.unit_cost_toman)) FILTER (WHERE poi.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100'
+        'SELECT po.id,po.purchase_number,po.status,CASE WHEN $1 THEN po.subtotal_toman ELSE NULL END AS subtotal_toman,po.notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\\'id\\',poi.id,\\'product_id\\',poi.product_id,\\'product_name\\',p.name,\\'quantity_ordered\\',poi.quantity_ordered,\\'quantity_received\\',poi.quantity_received,\\'unit_cost_toman\\',CASE WHEN $1 THEN poi.unit_cost_toman ELSE NULL END)) FILTER (WHERE poi.id IS NOT NULL),\\'[]\\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100',
+        [showCosts]
       );
       res.json({items:result.rows});
     }catch(_error){res.status(500).json({error:'دریافت سفارش‌های خرید ناموفق بود.'});}
