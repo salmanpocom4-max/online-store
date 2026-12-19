@@ -1,6 +1,6 @@
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent';
 
 function hasImageSignature(buffer, mimeType) {
@@ -78,6 +78,23 @@ function parseGeminiResponse(payload) {
   return parseAssistantContent(content);
 }
 
+function getProductAiConfig(env = process.env) {
+  const requestedProvider = cleanText(env.PRODUCT_AI_PROVIDER, 32).toLowerCase() || 'disabled';
+  if (requestedProvider === 'gemini') {
+    const configured = Boolean(cleanText(env.GEMINI_API_KEY, 500));
+    return { provider: 'gemini', enabled: configured, configured, mode: 'remote-free-tier-only' };
+  }
+  if (requestedProvider === 'local') {
+    return { provider: 'local', enabled: false, configured: false, mode: 'not-installed' };
+  }
+  return {
+    provider: requestedProvider === 'disabled' ? 'disabled' : 'disabled',
+    enabled: false,
+    configured: false,
+    mode: requestedProvider === 'disabled' ? 'off' : 'invalid-provider'
+  };
+}
+
 function createProductAiRouter({ requireAdmin, allowRoles }) {
   const express = require('express');
   const multer = require('multer');
@@ -99,14 +116,34 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
     message: { error: 'تعداد درخواست‌های هوش مصنوعی زیاد است؛ کمی بعد دوباره تلاش کن.' }
   });
 
+  router.get('/api/admin/products/ai-status', requireAdmin, allowRoles('owner', 'manager', 'catalog'), (_req, res) => {
+    const config = getProductAiConfig();
+    const message = config.mode === 'off'
+      ? 'هوش مصنوعی فعلاً خاموش است؛ هیچ سرویس یا هزینه‌ای فعال نیست.'
+      : config.mode === 'not-installed'
+        ? 'مسیر اجرای محلی برای آینده در نظر گرفته شده، اما هنوز نصب نشده است.'
+        : config.mode === 'invalid-provider'
+          ? 'تنظیم ارائه‌دهنده معتبر نیست؛ سرویس برای جلوگیری از هزینه متوقف است.'
+          : config.configured
+            ? 'ارائه‌دهنده Gemini تنظیم شده است؛ فقط در صورت داشتن سهمیه رایگان قابل استفاده است.'
+            : 'ارائه‌دهنده Gemini انتخاب شده اما کلید آن تنظیم نشده است.';
+    res.json({ provider: config.provider, enabled: config.enabled, configured: config.configured, mode: config.mode, message });
+  });
+
   router.post('/api/admin/products/ai-suggest', requireAdmin, allowRoles('owner', 'manager', 'catalog'), limiter,
     (req, res, next) => upload.single('image')(req, res, error => {
       if (error) return res.status(400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'حجم عکس بیشتر از ۵ مگابایت است.' : error.message });
       next();
     }),
     async (req, res) => {
-      const apiKey = process.env.PRODUCT_AI_API_KEY || process.env.GEMINI_API_KEY;
-      if (!apiKey) return res.status(503).json({ error: 'کلید سرویس رایگان هوش مصنوعی هنوز روی سرور تنظیم نشده است.' });
+      const config = getProductAiConfig();
+      if (config.provider !== 'gemini' || !config.enabled) {
+        const error = config.mode === 'not-installed'
+          ? 'هوش مصنوعی محلی هنوز نصب نشده است.'
+          : 'هوش مصنوعی فعلاً غیرفعال است یا تنظیمات امن آن کامل نیست؛ هیچ سرویس پولی فعال نمی‌شود.';
+        return res.status(503).json({ error });
+      }
+      const apiKey = process.env.GEMINI_API_KEY;
 
       const prompt = cleanText(req.body.prompt, 1200);
       if (!prompt && !req.file) return res.status(400).json({ error: 'عکس یا توضیح محصول را ارسال کن.' });
@@ -168,3 +205,4 @@ module.exports.parseAssistantContent = parseAssistantContent;
 module.exports.buildGeminiRequest = buildGeminiRequest;
 module.exports.parseGeminiResponse = parseGeminiResponse;
 module.exports.GEMINI_MODEL = GEMINI_MODEL;
+module.exports.getProductAiConfig = getProductAiConfig;

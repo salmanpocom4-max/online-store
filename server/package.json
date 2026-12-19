@@ -8,7 +8,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "create-owner": "node scripts/create-owner.js",
-    "worker:notifications": "node src/notification-worker.js"
+    "worker:notifications": "node src/notification-worker.js",
+    "test:product-ai": "node scripts/check-product-ai.js"
   },
   "engines": {
     "node": ">=20"
