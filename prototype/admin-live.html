@@ -113,8 +113,14 @@
 <h3 style="font-size:15px;margin-top:18px">حساب‌های کارکنان</h3>
 <div id="adminsList" style="display:grid;gap:10px"></div>
 <h3 style="font-size:15px;margin-top:18px">سوابق فعالیت مدیران</h3>
-<div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">دریافت ۵۰ فعالیت اخیر</button></div>
-<div id="adminActivityStatus" class="status">سابقه فعالیت هنوز بارگذاری نشده است.</div>
+<div class="grid" style="margin:10px 0">
+<label class="field">از تاریخ<input id="activityFrom" type="date"></label>
+<label class="field">تا تاریخ<input id="activityTo" type="date"></label>
+<label class="field">نام کارمند<input id="activityStaff" type="search" maxlength="120" placeholder="جست‌وجوی نام"></label>
+<label class="field">نوع فعالیت<select id="activityAction"><option value="">همه فعالیت‌ها</option><option value="product.create">ثبت محصول</option><option value="product.update">ویرایش محصول</option><option value="product.deactivate">غیرفعال‌سازی محصول</option><option value="variant.update">ویرایش تنوع</option><option value="variant.deactivate">غیرفعال‌سازی تنوع</option><option value="admin.create">ایجاد کارمند</option><option value="admin.update">ویرایش کارمند</option><option value="admin.password_change">تغییر رمز کارمند</option></select></label>
+</div>
+<div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">اعمال فیلتر و دریافت سوابق</button><button type="button" id="resetAdminActivityButton" class="secondary">پاک‌کردن فیلترها</button><button type="button" id="nextAdminActivityButton" class="secondary">سوابق بعدی</button></div>
+<div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
 <div id="adminActivityList" style="display:grid;gap:8px"></div>
 </section>
 <section id="reportTools" class="panel hidden">
@@ -1145,22 +1151,34 @@ $('createAdminButton').addEventListener('click',async()=>{
  catch(e){showStatus('adminManagementStatus','ساخت حساب ناموفق بود: '+e.message)}
 });
 $('reloadAdminsButton').addEventListener('click',loadAdminAccounts);
-async function loadAdminActivity(){
+let adminActivityOffset=0;
+async function loadAdminActivity(reset=true){
+ if(reset)adminActivityOffset=0;
  showStatus('adminActivityStatus','در حال دریافت سوابق...');
  try{
-  const data=await request('/api/admin/admin-activity?limit=50');
-  $('adminActivityList').innerHTML='';
+  const params=new URLSearchParams({limit:'50',offset:String(adminActivityOffset)});
+  if($('activityFrom').value)params.set('from',$('activityFrom').value);
+  if($('activityTo').value)params.set('to',$('activityTo').value);
+  if($('activityStaff').value.trim())params.set('staff',$('activityStaff').value.trim());
+  if($('activityAction').value)params.set('action',$('activityAction').value);
+  const data=await request('/api/admin/admin-activity?'+params.toString());
+  if(reset)$('adminActivityList').innerHTML='';
   (data.items||[]).forEach(item=>{
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
-   const title=document.createElement('strong');title.textContent=item.action;
-   const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'مدیر نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
+   const title=document.createElement('strong');title.textContent=({ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'کارمند نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
    const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
    card.append(title,meta,detail);$('adminActivityList').append(card);
   });
-  showStatus('adminActivityStatus',(data.items||[]).length+' سابقه دریافت شد.');
+  const count=(data.items||[]).length;
+  adminActivityOffset+=count;
+  $('nextAdminActivityButton').disabled=adminActivityOffset>=data.total;
+  showStatus('adminActivityStatus',(data.total||0)+' سابقه در کل؛ '+count+' مورد در این صفحه نمایش داده شد.');
  }catch(e){showStatus('adminActivityStatus','دریافت سوابق ناموفق بود: '+e.message)}
 }
-$('loadAdminActivityButton').addEventListener('click',loadAdminActivity);
+$('loadAdminActivityButton').addEventListener('click',()=>loadAdminActivity(true));
+$('nextAdminActivityButton').addEventListener('click',()=>loadAdminActivity(false));
+$('resetAdminActivityButton').addEventListener('click',()=>{['activityFrom','activityTo','activityStaff','activityAction'].forEach(id=>$(id).value='');loadAdminActivity(true)});
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
