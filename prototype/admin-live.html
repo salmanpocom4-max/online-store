@@ -128,6 +128,7 @@
  <p class="muted">یک برگه شمارش از موجودی فعلی بساز. ثبت تعدادها به‌تنهایی موجودی فروشگاه را تغییر نمی‌دهد؛ فقط پس از تکمیل همه ردیف‌ها و تأیید نهایی مدیر، اختلاف‌ها اصلاح می‌شوند.</p>
  <div id="physicalCountCreateFields" class="grid">
   <label class="field">محدوده دسته‌بندی<select id="physicalCountCategory"><option value="">همه دسته‌بندی‌ها</option></select></label>
+  <label class="field">محدوده برند<select id="physicalCountBrand"><option value="">همه برندها</option></select></label>
   <label class="field">کارمند مسئول شمارش<select id="physicalCountAssignee"><option value="">بدون تخصیص</option></select></label>
   <label class="field">محل انبار / قفسه<input id="physicalCountLocation" maxlength="120" placeholder="مثلاً انبار اصلی، قفسه A-2"></label>
   <label class="field">توضیح برگه شمارش<input id="physicalCountNote" maxlength="500" placeholder="مثلاً شمارش دوره‌ای نوبت اول"></label>
@@ -1283,7 +1284,7 @@ async function loadPhysicalCountSessions(){
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
    const info=document.createElement('div');info.style.cssText='display:grid;gap:4px';
    const title=document.createElement('strong');title.textContent='برگه شماره '+s.id+' · '+(s.status==='finalized'?'نهایی‌شده':'پیش‌نویس');
-   const meta=document.createElement('small');meta.className='muted';meta.textContent=[s.category_name||'همه دسته‌بندی‌ها',s.location_label||'محل نامشخص',s.assigned_to_name?'مسئول: '+s.assigned_to_name:'بدون مسئول',s.note||'بدون توضیح','ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0)].join(' · ');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=[s.category_name||'همه دسته‌بندی‌ها',s.brand_name||'همه برندها',s.location_label||'محل نامشخص',s.assigned_to_name?'مسئول: '+s.assigned_to_name:'بدون مسئول',s.note||'بدون توضیح','ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0)].join(' · ');
    info.append(title,meta);
    const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='بازکردن';open.addEventListener('click',()=>openPhysicalCount(s.id));
    card.append(info,open);$('physicalCountSessions').append(card);
@@ -1335,14 +1336,17 @@ async function loadPhysicalCountPage(reset=false){
 }
 async function loadPhysicalCountPlanningOptions(){
  try{
-  const [categories,staff]=await Promise.all([request('/api/admin/categories'),request('/api/admin/inventory-counts/assignable-staff')]);
-  const categorySelect=$('physicalCountCategory'),staffSelect=$('physicalCountAssignee');
-  const selectedCategory=categorySelect.value,selectedStaff=staffSelect.value;
+  const [categories,brands,staff]=await Promise.all([request('/api/admin/categories'),request('/api/admin/inventory-counts/assignable-brands'),request('/api/admin/inventory-counts/assignable-staff')]);
+  const categorySelect=$('physicalCountCategory'),brandSelect=$('physicalCountBrand'),staffSelect=$('physicalCountAssignee');
+  const selectedCategory=categorySelect.value,selectedBrand=brandSelect.value,selectedStaff=staffSelect.value;
   categorySelect.innerHTML='<option value="">همه دسته‌بندی‌ها</option>';
   (categories.items||[]).filter(x=>x.is_active).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.name;categorySelect.append(option)});
   staffSelect.innerHTML='<option value="">بدون تخصیص</option>';
   (staff.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.full_name;staffSelect.append(option)});
-  categorySelect.value=selectedCategory;staffSelect.value=selectedStaff;
+  categorySelect.value=selectedCategory;
+  brandSelect.innerHTML='<option value="">همه برندها</option>';
+  (brands.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.name;brandSelect.append(option)});
+  brandSelect.value=selectedBrand;staffSelect.value=selectedStaff;
  }catch(e){showStatus('physicalCountStatus','دریافت دسته‌بندی یا کارکنان ناموفق بود: '+e.message)}
 }
 function applyPhysicalCountRole(){
@@ -1352,9 +1356,9 @@ function applyPhysicalCountRole(){
  $('finalizePhysicalCountButton').classList.toggle('hidden',!manager);
 }
 $('createPhysicalCountButton').addEventListener('click',async()=>{
- const category=$('physicalCountCategory').value,assignee=$('physicalCountAssignee').value;
+ const category=$('physicalCountCategory').value,brand=$('physicalCountBrand').value,assignee=$('physicalCountAssignee').value;
  try{
-  const body={note:$('physicalCountNote').value,location_label:$('physicalCountLocation').value,category_id:category?Number(category):null,assigned_to:assignee?Number(assignee):null};
+  const body={note:$('physicalCountNote').value,location_label:$('physicalCountLocation').value,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,assigned_to:assignee?Number(assignee):null};
   const data=await request('/api/admin/inventory-counts',{method:'POST',body:JSON.stringify(body)});
   $('physicalCountNote').value='';$('physicalCountLocation').value='';
   showStatus('physicalCountStatus','برنامه شمارش شماره '+data.item.id+' ایجاد شد؛ موجودی سیستم هنوز تغییر نکرده است.');
