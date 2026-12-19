@@ -1606,7 +1606,7 @@ function addPurchaseOrderLine(){
   if(!product.value)return;
   try{
    const result=await request('/api/admin/products/'+product.value+'/variants');
-   const variants=result.items||result.variants||[];
+   const variants=(result.items||result.variants||[]).filter(v=>v.is_active);
    variants.forEach(v=>{const option=document.createElement('option');option.value=String(v.id);option.textContent=(v.sku?v.sku+' · ':'')+purchaseOptionsText(v.option_values);variant.append(option)});
    variant.disabled=variants.length===0;
    if(variants.length)showStatus('purchaseOrderCreateStatus','این محصول '+variants.length+' تنوع فعال دارد؛ می‌توانی خود محصول یا یک تنوع مشخص را انتخاب کنی.');
