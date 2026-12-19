@@ -464,3 +464,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Admin panel now offers “خارج‌کردن از نمایش” for similar/complementary links. The API soft-deactivates the selected relation; it retains the database record for later recovery.
 - Demo mode mirrors the interaction locally and clearly reports that it is not saved to the server.
 - The migration workflow now checks for the new column. No production database migration or deployment was run.
+
+
+## Archived image recovery (2026-12-19)
+- Product detail admin API now returns both active and archived image metadata.
+- Added an authenticated restore endpoint for archived images. It locks the product row, enforces the 30-active-image limit, and restores the image without deleting or duplicating its existing record. If the gallery has no active primary image, the restored image becomes primary.
+- Admin panel now shows a separate archived-images section with a restore action. Demo mode mirrors archive and restore locally and labels those changes as non-persistent.
+- No production migration or deployment was performed; this uses the existing additive image-library `is_active` column.
