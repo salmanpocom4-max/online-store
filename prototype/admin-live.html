@@ -126,7 +126,7 @@
 <section class="panel" id="brandAttributeTools"><h3 style="font-size:14px">مدیریت برندها و ویژگی‌های اختصاصی</h3><div class="grid"><label class="field">نام برند<input id="catalogBrandName" maxlength="120"></label><label class="field">شناسه نشانی برند<input id="catalogBrandSlug" maxlength="160"></label><label class="field">توضیحات برند<input id="catalogBrandDescription" maxlength="500"></label><label class="field">لوگوی HTTPS<input id="catalogBrandLogo" type="url" maxlength="2000"></label></div><div class="actions"><button id="saveCatalogBrandButton">ثبت برند</button><button id="refreshCatalogBrandsButton" class="secondary">دریافت برندها</button></div><div id="catalogBrandList" class="status">فهرست برندها</div><hr><div class="grid"><label class="field">نام ویژگی اختصاصی<input id="catalogAttributeName" maxlength="120"></label><label class="field">واحد اندازه‌گیری<input id="catalogAttributeUnit" maxlength="30"></label></div><div class="actions"><button id="saveCatalogAttributeButton" class="secondary">ثبت ویژگی جدید</button><button id="refreshCatalogAttributesButton" class="secondary">دریافت ویژگی‌ها</button></div><div id="catalogAttributeList" class="status">فهرست ویژگی‌ها</div><p class="muted">غیرفعال‌سازی برند اطلاعات و محصولات را حذف نمی‌کند.</p></section><h3 style="font-size:14px">ورود گروهی محصولات از Excel یا CSV</h3>
 <label class="field">انتخاب فایل<input id="productImportFile" type="file" accept=".xlsx,.xls,.csv" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
 <label class="field">حالت ورود فایل<select id="productImportMode" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white"><option value="new">فقط ثبت محصولات جدید (بدون تغییر کالاهای قبلی)</option><option value="update">به‌روزرسانی محصولات موجود با تطبیق کد کالا (SKU)</option></select></label>
-<div class="actions"><button id="importProductsButton" class="secondary">شروع عملیات فایل</button><button id="downloadProductTemplateButton" class="secondary">دریافت فایل نمونه</button></div>
+<div class="actions"><button id="importProductsButton" class="secondary">شروع عملیات فایل</button><button id="downloadProductTemplateButton" class="secondary">دریافت فایل نمونه</button><button type="button" id="downloadImportErrorsButton" class="secondary" disabled>دریافت گزارش ردیف‌های ناموفق</button></div>
 <div class="status" id="productImportStatus">برای ورود گروهی، فایل را طبق قالب نمونه آماده کن. ورود در بسته‌های کوچک انجام می‌شود.</div>
 </section>
 <section id="variantTools" class="panel hidden">
@@ -501,7 +501,8 @@ $('importProductsButton').addEventListener('click',async()=>{
  const file=$('productImportFile').files[0];if(!file){showStatus('productImportStatus','ابتدا فایل Excel یا CSV را انتخاب کن.');return}
  const mode=$('productImportMode').value;
  $('importProductsButton').disabled=true;showStatus('productImportStatus','در حال خواندن فایل...');
- let completed=0;
+ let completed=0;let lastProductImportErrors=[];$('downloadImportErrorsButton').disabled=true;
+ $('downloadImportErrorsButton').onclick=()=>{if(!lastProductImportErrors.length)return;const csv='\\uFEFF'+[['ردیف فایل','SKU','علت'],...lastProductImportErrors.map(x=>[x.row,x.sku,x.error])].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='product-import-errors.csv';a.click();URL.revokeObjectURL(url)};
  try{
   await loadImportLibrary();
   const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array'}),sheet=workbook.Sheets[workbook.SheetNames[0]];
@@ -510,8 +511,8 @@ $('importProductsButton').addEventListener('click',async()=>{
   const headers=rows[0].map(mapImportHeader);
   if(new Set(headers.filter(Boolean)).size!==headers.filter(Boolean).length)throw new Error('ستون‌های شناسایی‌شده تکراری هستند.');
   if(mode==='update'&&!headers.includes('sku'))throw new Error('برای به‌روزرسانی، ستون کد کالا (SKU) الزامی است.');
-  const records=[];
-  rows.slice(1).forEach((row,index)=>{
+  const records=[],rowErrors=[];
+  rows.slice(1).forEach((row,index)=>{try{
    if(!row.some(cell=>String(cell??'').trim()))return;
    const rawItem={};headers.forEach((key,col)=>{if(key)rawItem[key]=String(row[col]??'').trim()});
    if(mode==='update'){
@@ -536,18 +537,20 @@ $('importProductsButton').addEventListener('click',async()=>{
     if((category!==null&&(!Number.isSafeInteger(category)||category<1))||(brand!==null&&(!Number.isSafeInteger(brand)||brand<1)))throw new Error('ردیف '+(index+2)+': شناسه دسته یا برند معتبر نیست.');
     records.push({name,slug:(rawItem.slug||name.replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')).trim(),sku:rawItem.sku||null,category_id:category,brand_id:brand,price_toman:price,stock_quantity:stock,country_of_origin:rawItem.country_of_origin||null,image_url:rawItem.image_url||null,description:rawItem.description||null});
    }
-  });
+  }catch(error){rowErrors.push({row:index+2,sku:String(row[headers.indexOf('sku')]||''),error:error.message})}});
   if(!records.length)throw new Error('هیچ ردیف قابل عملیاتی پیدا نشد.');
   const sample=records.slice(0,5).map((item,index)=>(index+1)+') '+(item.sku||'بدون SKU')+' — '+(item.name||'فقط فیلدهای انتخابی')).join('\n');
   const summary='پیش‌نمایش فایل\\nحالت: '+(mode==='update'?'به‌روزرسانی بر اساس SKU':'ثبت محصولات جدید')+'\\nتعداد ردیف معتبر: '+records.length+'\\nنمونه پنج ردیف اول:\\n'+sample+'\\n\\n'+(mode==='update'?'فقط SKU دقیقاً منطبق تغییر می‌کند و خانه‌های خالی بدون تغییر می‌مانند.':'محصولات موجود تغییر نمی‌کنند.')+'\\n\\nآیا عملیات را شروع می‌کنی؟';
   if(!window.confirm(summary))throw new Error('عملیات با درخواست مدیر لغو شد.');
   for(let offset=0;offset<records.length;offset+=25){
    const batch=records.slice(offset,offset+25);
-   const result=await request(mode==='update'?'/api/admin/products/import-by-sku':'/api/admin/products/import',{method:mode==='update'?'PATCH':'POST',body:JSON.stringify({items:batch})});
-   completed+=mode==='update'?(result.updated_count||batch.length):(result.imported_count||batch.length);
-   showStatus('productImportStatus','تا اینجا '+completed+' از '+records.length+' محصول '+(mode==='update'?'به‌روزرسانی':'ثبت')+' شده...');
+   try{const result=await request(mode==='update'?'/api/admin/products/import-by-sku':'/api/admin/products/import',{method:mode==='update'?'PATCH':'POST',body:JSON.stringify({items:batch})});
+    completed+=mode==='update'?(result.updated_count||batch.length):(result.imported_count||batch.length);
+   }catch(error){batch.forEach((item,index)=>rowErrors.push({row:'ردیف معتبر '+(offset+index+1),sku:item.sku||'',error:error.message}))}
+   showStatus('productImportStatus','تا اینجا '+completed+' از '+records.length+' محصول '+(mode==='update'?'به‌روزرسانی':'ثبت')+' شده؛ ناموفق: '+rowErrors.length);
   }
-  showStatus('productImportStatus',mode==='update'?'به‌روزرسانی کامل شد: '+completed+' محصول با کد کالا تطبیق و اصلاح شد.':'ورود کامل شد: '+completed+' محصول جدید ثبت شد. محصولات تکراری به‌روزرسانی نمی‌شوند.');
+  lastProductImportErrors=rowErrors;$('downloadImportErrorsButton').disabled=!rowErrors.length;
+  showStatus('productImportStatus',(mode==='update'?'به‌روزرسانی':'ورود')+' پایان یافت. موفق: '+completed+' از '+records.length+'؛ ناموفق: '+rowErrors.length+'. برای دریافت گزارش ردیف‌های ناموفق از دکمه مربوطه استفاده کن.');
   $('refreshButton').click();
  }catch(e){showStatus('productImportStatus','عملیات متوقف شد. '+completed+' محصول از بسته‌های قبلی تکمیل شده‌اند؛ بسته ناموفق ذخیره نشده است. علت: '+e.message)}
  finally{$('importProductsButton').disabled=false}
