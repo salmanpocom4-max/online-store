@@ -44,7 +44,7 @@ jobs:
               product_count: vendor.product_count
             }));
             const query = new URLSearchParams({
-              sort: 'newest', from: '0', size: '3', 'filters.vendorIdentifier': 'motortaybad'
+              sort: 'newest', from: '0', size: '30', 'filters.vendorIdentifier': 'motortaybad'
             });
             const search = await get(services + '/search/product/search?' + query);
             const products = Array.isArray(search.products) ? search.products : [];
@@ -56,7 +56,7 @@ jobs:
             }));
             if (!products.length) throw new Error('The public booth search returned no product cards.');
             const details = [];
-            for (const card of products.slice(0, 10)) {
+            for (const card of products.slice(0, 30)) {
               const detail = await get(base + '/product/' + Number(card.id));
               const variants = Array.isArray(detail.variants) ? detail.variants : [];
               details.push({
