@@ -51,7 +51,12 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
            FROM product_variants WHERE product_id=$1 ORDER BY id`,
           [req.params.productId]
         );
-        res.json({ items: result.rows });
+        const items = result.rows.map(row => {
+          if (req.admin.role !== 'warehouse') return row;
+          const { price_toman, ...warehouseSafe } = row;
+          return warehouseSafe;
+        });
+        res.json({ items });
       } catch (_error) {
         res.status(500).json({ error: 'دریافت تنوع‌های محصول ناموفق بود.' });
       }
@@ -173,6 +178,10 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
       const allowed = ['sku', 'option_values', 'price_toman', 'stock_quantity', 'image_url', 'is_active'];
       const keys = allowed.filter(k => Object.prototype.hasOwnProperty.call(b, k));
       if (!keys.length) return res.status(400).json({ error: 'موردی برای ویرایش ارسال نشده است.' });
+      // Warehouse staff may adjust quantity only; catalog and pricing fields remain restricted.
+      if (req.admin.role === 'warehouse' && keys.some(key => key !== 'stock_quantity')) {
+        return res.status(403).json({ error: 'انباردار فقط اجازه اصلاح تعداد موجودی تنوع را دارد.' });
+      }
       if (b.option_values !== undefined) { const e = validateOptions(b.option_values); if (e) return res.status(400).json({ error: e }); }
       if (b.price_toman !== undefined && (!Number.isSafeInteger(b.price_toman) || b.price_toman < 0)) return res.status(400).json({ error: 'قیمت تنوع معتبر نیست.' });
       if (b.stock_quantity !== undefined && (!Number.isSafeInteger(b.stock_quantity) || b.stock_quantity < 0 || b.stock_quantity > 2147483647)) return res.status(400).json({ error: 'موجودی تنوع معتبر نیست.' });
