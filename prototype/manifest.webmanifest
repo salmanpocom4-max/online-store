@@ -1,0 +1,21 @@
+{
+  "id": "./index.html",
+  "name": "فروشگاه اختصاصی",
+  "short_name": "فروشگاه",
+  "description": "فروشگاه اینترنتی اختصاصی",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#155eef",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

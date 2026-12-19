@@ -14,12 +14,54 @@
 .admin-page[hidden]{display:none!important}
 .page-heading{font-size:18px;margin:0 0 14px}
 @media(max-width:520px){.admin-nav{display:grid;grid-template-columns:1fr 1fr}.admin-nav button{width:100%}}
+
+/* Responsive overflow safeguards */
+.wrap,.intro,.stats,.layout,.panel,.field,.two,.actions,.admin-nav,.table-wrap{min-width:0;max-width:100%}
+.layout{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field input,.field select{min-width:0;max-width:100%}
+.admin-nav a,.admin-nav button{max-width:100%;white-space:normal;text-align:center}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:720px){
+ .top{padding:12px 14px;flex-wrap:wrap}
+ .top strong,.top a{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .wrap{padding-inline:12px}
+ .panel{padding:13px}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .two{grid-template-columns:minmax(0,1fr)}
+ .admin-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .admin-nav>*{width:100%;min-width:0;padding:9px 6px!important;font-size:11px!important}
+ .actions>*{min-width:0;max-width:100%;white-space:normal}
+ table{min-width:450px}
+}
+@media(max-width:360px){.admin-nav{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Second-pass narrow viewport refinements */
+.panel>*{min-width:0;max-width:100%}
+.field{min-width:0;overflow-wrap:anywhere}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box}
+.stat,.stat small,.stat b,.hint,.demo{overflow-wrap:anywhere}
+.admin-nav>*{overflow-wrap:anywhere;line-height:1.6}
+.actions>*{overflow-wrap:anywhere;line-height:1.6}
+@media(max-width:520px){
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stat{padding:9px 7px}
+ .stat b{font-size:16px}
+ .stat small{font-size:8px;line-height:1.6}
+}
+@media(max-width:360px){
+ .stats{grid-template-columns:minmax(0,1fr)}
+ .stat{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .stat b{margin:0}
+}
+
 </style></head>
 <body>
 <header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
 <main class="wrap">
 <div class="intro"><div><h1>مدیریت محصولات</h1><p>ثبت، ویرایش و بررسی موجودی کالاها</p></div><div class="demo">نسخه نمایشی: اطلاعات این صفحه فقط در همین مرورگر ذخیره می‌شود؛ هنوز به فروشگاه واقعی متصل نیست.</div></div>
-<nav class="admin-nav" aria-label="بخش‌های مدیریت"><button type="button" data-view="dashboard" class="active">نمای کلی</button><button type="button" data-view="categories">دسته‌بندی‌ها</button><button type="button" data-view="products">محصولات</button><button type="button" data-view="orders">سفارش‌ها</button><button type="button" data-view="customers">مشتریان</button><button type="button" data-view="settings">پرداخت و ارسال</button><button type="button" data-view="appearance">ظاهر فروشگاه</button></nav>
+<nav class="admin-nav" aria-label="بخش‌های مدیریت"><button type="button" data-view="dashboard" class="active">نمای کلی</button><button type="button" data-view="categories">دسته‌بندی‌ها</button><button type="button" data-view="products">محصولات</button><a href="product-variants.html" style="border:1px solid var(--line);background:#fff;color:#365344;border-radius:10px;padding:10px 14px;font-size:12px;text-decoration:none">تنوع محصولات</a><a href="admin-live.html" style="border:1px solid var(--line);background:#fff;color:#365344;border-radius:10px;padding:10px 14px;font-size:12px;text-decoration:none">پنل متصل به سرور</a><button type="button" data-view="orders">سفارش‌ها</button><button type="button" data-view="customers">مشتریان</button><button type="button" data-view="settings">پرداخت و ارسال</button><button type="button" data-view="appearance">ظاهر فروشگاه</button></nav>
 <section class="admin-page" data-page="dashboard"><h2 class="page-heading">نمای کلی فروشگاه</h2><section class="stats"><div class="stat"><small>تعداد محصولات ثبت‌شده</small><b id="totalCount">۰</b></div><div class="stat"><small>موجودی کل</small><b id="stockCount">۰</b></div><div class="stat"><small>کالاهای ناموجود</small><b id="outCount">۰</b></div></section></section>
 <section class="panel admin-page" data-page="categories" style="margin-top:16px">
 <h2>مدیریت دسته‌بندی‌ها</h2>

@@ -8,7 +8,42 @@
 <style>
 :root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}
 *{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 15px;background:var(--green);color:white;font-weight:600}.top{background:#183f2d;color:white;padding:15px max(16px,calc((100% - 1050px)/2));font-weight:700}.wrap{max-width:1050px;margin:25px auto;padding:0 15px}.notice{background:#fff5df;border:1px solid #f1dfb8;color:#805b16;border-radius:12px;padding:12px;font-size:12px;line-height:1.9;margin-bottom:16px}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:14px}.panel h2{font-size:16px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:block;font-size:12px;color:#58665c}.field input{display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;color:#243329}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.secondary{background:#eaf1ec;color:#24583e}.danger{background:#a53e36}.muted{color:var(--muted);font-size:12px}.status{font-size:12px;padding:8px 10px;border-radius:9px;background:#eef3ef;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav button{background:#eaf1ec;color:#24583e}.nav button.active{background:#246447;color:white}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}.hidden{display:none!important}@media(max-width:620px){.grid{grid-template-columns:1fr}.wrap{margin:15px auto}.panel{padding:13px}}
-</style>
+
+/* Responsive overflow safeguards */
+.wrap,.panel,.grid,.field,.nav,.actions,.table-wrap{min-width:0;max-width:100%}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field input,.field select,.field textarea{min-width:0;max-width:100%}
+.nav{overflow-wrap:anywhere}
+.nav button{max-width:100%;white-space:normal}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:620px){
+ .top{padding:13px 14px;overflow-wrap:anywhere}
+ .wrap{padding-inline:12px}
+ .panel{padding:12px}
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .nav button{width:100%;padding:9px 7px;font-size:11px}
+ .actions>*{min-width:0;max-width:100%;white-space:normal}
+ table{min-width:520px}
+}
+@media(max-width:360px){.nav{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Second-pass narrow viewport refinements */
+.top{max-width:100%;overflow-wrap:anywhere}
+.panel>*{min-width:0;max-width:100%}
+.field{min-width:0;overflow-wrap:anywhere}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box}
+.actions button{overflow-wrap:anywhere;line-height:1.6}
+.status,.muted{overflow-wrap:anywhere}
+@media(max-width:620px){
+ .nav button{line-height:1.6;overflow-wrap:anywhere}
+ .actions{align-items:stretch}
+ .actions button{flex:1 1 130px}
+ .panel h2{overflow-wrap:anywhere}
+}
+
+.catalog-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:12px 0;padding:12px;background:#f7faf7;border:1px solid var(--line);border-radius:10px}.catalog-toolbar label{font-size:12px;display:flex;flex-direction:column;gap:5px}.catalog-toolbar input,.catalog-toolbar select{max-width:180px;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}</style>
 </head>
 <body>
 <header class="top">پنل مدیریت فروشگاه · اتصال به سرور</header>
@@ -34,9 +69,195 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="counting">شمارش و برنامه‌ریزی انبار</button><button data-kind="purchases">خرید و دریافت کالا</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button><button data-kind="notifications">پیام‌ها</button><button data-kind="admins" id="adminsNavButton" class="hidden">کارکنان و دسترسی‌ها</button>
 </div>
-<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="categoryTools" class="panel hidden">
+<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="notificationTools" class="panel hidden">
+<h2>مدیریت پیام‌ها و اعلان‌ها</h2>
+<p class="muted">هر قالب پیامک یا ایمیل را جداگانه فعال یا غیرفعال کن. با غیرفعال‌سازی، پیام‌های در صف همان قالب نیز متوقف می‌شوند؛ پیام در حال ارسال ممکن است تکمیل شود.</p>
+<div class="actions"><button type="button" id="loadNotificationTemplatesButton" class="secondary">به‌روزرسانی فهرست پیام‌ها</button></div>
+<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;display:grid;gap:10px">
+<h3 style="font-size:15px;margin:0">ساخت قالب پیام جدید</h3>
+<p class="muted">قالب جدید ابتدا غیرفعال ساخته می‌شود. شناسه رویداد باید انگلیسی باشد؛ مانند <code>order.status.paid</code>. شناسه رویداد و کانال هر قالب یکتا است.</p>
+<div class="grid">
+<label class="field">شناسه رویداد<input id="newNotificationEvent" maxlength="100" placeholder="order.custom_event"></label>
+<label class="field">نوع پیام<select id="newNotificationChannel"><option value="sms">پیامک</option><option value="email">ایمیل</option></select></label>
+<label class="field">عنوان ایمیل (برای پیامک خالی بماند)<input id="newNotificationSubject" maxlength="200" placeholder="عنوان پیام"></label>
+</div>
+<label class="field">متن پیام<textarea id="newNotificationBody" maxlength="5000" rows="4" placeholder="متن پیام و متغیرهایی مانند {{order_number}}" style="width:100%;box-sizing:border-box"></textarea></label>
+<div class="actions"><button type="button" id="previewNotificationButton" class="secondary">پیش‌نمایش با اطلاعات نمونه</button><button type="button" id="createNotificationButton">ساخت قالب غیرفعال</button></div>
+<div id="notificationPreview" class="status" aria-live="polite">پیش‌نمایش پیام اینجا نمایش داده می‌شود و هیچ پیامی ارسال نخواهد شد.</div>
+</div>
+<div id="notificationTemplatesList" style="display:grid;gap:10px"></div>
+<div id="notificationTemplatesStatus" class="status">برای دیدن پیام‌ها، فهرست را دریافت کن.</div>
+<div class="actions" style="margin-top:12px"><button type="button" id="loadNotificationHistoryButton" class="secondary">مشاهده تاریخچه پیام‌ها</button><select id="notificationHistoryStatus" aria-label="فیلتر وضعیت پیام"><option value="">همه وضعیت‌ها</option><option value="queued">در صف</option><option value="processing">در حال ارسال</option><option value="sent">ارسال‌شده</option><option value="failed">ناموفق</option><option value="cancelled">لغوشده</option></select></div>
+<div id="notificationHistoryStatusText" class="status">تاریخچه ارسال هنوز بارگذاری نشده است.</div>
+<div id="notificationHistoryList" style="display:grid;gap:8px"></div>
+<div class="actions" style="margin-top:16px"><button type="button" id="loadNotificationAuditButton" class="secondary">مشاهده سابقه فعالیت مدیران</button></div>
+<div id="notificationAuditStatus" class="status">سابقه تغییرات مدیریتی هنوز بارگذاری نشده است.</div>
+<div id="notificationAuditList" style="display:grid;gap:8px"></div>
+</section>
+<section id="adminManagementTools" class="panel hidden">
+<h2>مدیریت کارکنان و سطح دسترسی</h2>
+<p class="muted">این بخش فقط برای مدیر اصلی قابل استفاده است. هر کارمند حساب جداگانه دارد و تغییرات در سابقه مدیریتی ثبت می‌شوند.</p>
+<div style="border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px">
+<h3 style="font-size:15px;margin:0">افزودن کارمند</h3>
+<div class="grid">
+<label class="field">نام و نام خانوادگی<input id="newAdminName" maxlength="160" autocomplete="off"></label>
+<label class="field">شماره موبایل<input id="newAdminPhone" maxlength="20" inputmode="tel" autocomplete="off"></label>
+<label class="field">نقش<select id="newAdminRole"><option value="manager">مدیر مجموعه</option><option value="catalog">مدیر کالا</option><option value="orders">مدیر سفارش‌ها</option><option value="warehouse">انباردار</option><option value="support">پشتیبانی</option><option value="owner">مدیر اصلی</option></select></label>
+<label class="field">رمز عبور اولیه<input id="newAdminPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="حداقل ۱۲ نویسه"></label>
+</div>
+<div class="actions"><button type="button" id="createAdminButton">ایجاد حساب کارمند</button><button type="button" id="reloadAdminsButton" class="secondary">به‌روزرسانی فهرست</button></div>
+<div id="adminManagementStatus" class="status">برای دریافت فهرست کارکنان، دکمه به‌روزرسانی را بزن.</div>
+</div>
+<h3 style="font-size:15px;margin-top:18px">حساب‌های کارکنان</h3>
+<div id="adminsList" style="display:grid;gap:10px"></div>
+<h3 style="font-size:15px;margin-top:18px">سوابق فعالیت مدیران</h3>
+<div class="grid" style="margin:10px 0">
+<label class="field">از تاریخ<input id="activityFrom" type="date"></label>
+<label class="field">تا تاریخ<input id="activityTo" type="date"></label>
+<label class="field">نام کارمند<input id="activityStaff" type="search" maxlength="120" placeholder="جست‌وجوی نام"></label>
+<label class="field">نوع گزارش<select id="activitySource"><option value="audit">سوابق عملیات کارکنان</option><option value="inventory">گردش واقعی موجودی انبار</option></select></label><label class="field">نوع فعالیت<select id="activityAction"><option value="">همه فعالیت‌ها</option><option value="product.create">ثبت محصول</option><option value="product.bulk_import_create">ورود گروهی محصولات</option><option value="product.update">ویرایش محصول</option><option value="product.bulk_price">تغییر گروهی قیمت فروش</option><option value="product.deactivate">غیرفعال‌سازی محصول</option><option value="variant.update">ویرایش تنوع</option><option value="variant.stock_adjustment">اصلاح موجودی تنوع</option><option value="variant.initial_stock">ثبت موجودی اولیه تنوع</option><option value="variant.deactivate">غیرفعال‌سازی تنوع</option><option value="order.status_change">تغییر وضعیت سفارش</option><option value="order.shipping_quote">تعیین هزینه ارسال</option><option value="order.shipment_update">ثبت یا اصلاح رهگیری مرسوله</option><option value="return.review">بررسی مرجوعی</option><option value="return.receive">دریافت فیزیکی مرجوعی</option><option value="return.refund.record">ثبت بازپرداخت مرجوعی</option><option value="return.close">بستن مرجوعی</option><option value="inventory.adjustment">اصلاح دستی موجودی</option><option value="purchase_order.receive">دریافت سفارش خرید</option><option value="product.bulk_import_update">به‌روزرسانی گروهی محصول</option><option value="admin.create">ایجاد کارمند</option><option value="admin.update">ویرایش کارمند</option><option value="admin.password_change">تغییر رمز کارمند</option></select></label>
+</div>
+<div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">اعمال فیلتر و دریافت سوابق</button><button type="button" id="resetAdminActivityButton" class="secondary">پاک‌کردن فیلترها</button><button type="button" id="nextAdminActivityButton" class="secondary">سوابق بعدی</button></div>
+<div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
+<div id="adminActivityList" style="display:grid;gap:8px"></div>
+</section>
+<section id="physicalInventoryCountPanel" class="panel hidden" style="border:1px solid var(--line);margin-bottom:16px">
+ <h3 style="font-size:15px;margin:0 0 8px">شمارش فیزیکی و تطبیق موجودی</h3>
+ <p class="muted">یک برگه شمارش از موجودی فعلی بساز. ثبت تعدادها به‌تنهایی موجودی فروشگاه را تغییر نمی‌دهد؛ فقط پس از تکمیل همه ردیف‌ها و تأیید نهایی مدیر، اختلاف‌ها اصلاح می‌شوند.</p>
+ <div id="physicalCountCreateFields" class="grid">
+  <label class="field">محدوده دسته‌بندی<select id="physicalCountCategory"><option value="">همه دسته‌بندی‌ها</option></select></label>
+  <label class="field">محدوده برند<select id="physicalCountBrand"><option value="">همه برندها</option></select></label>
+  <label class="field">کارمند مسئول شمارش<select id="physicalCountAssignee"><option value="">بدون تخصیص</option></select></label>
+  <label class="field">محل واقعی انبار<select id="physicalCountLocationId"><option value="">همه محل‌ها</option></select></label>
+  <label class="field">توضیح تکمیلی محل<input id="physicalCountLocation" maxlength="120" placeholder="مثلاً شمارش بخش شرقی"></label>
+  <label class="field">توضیح برگه شمارش<input id="physicalCountNote" maxlength="500" placeholder="مثلاً شمارش دوره‌ای نوبت اول"></label>
+ </div>
+ <div class="actions"><button type="button" id="createPhysicalCountButton">ایجاد برنامه شمارش</button><button type="button" id="refreshPhysicalCountsButton" class="secondary">به‌روزرسانی فهرست</button></div>
+ <div id="warehouseLocationManager" class="sub-card">
+  <h4>مدیریت انبار، راهرو و قفسه</h4>
+  <p class="muted">ابتدا انبار اصلی را بساز؛ سپس بخش، راهرو، قفسه و جایگاه را به ترتیب زیرمجموعه آن تعریف کن. حذف فیزیکی وجود ندارد و محل‌های استفاده‌شده فقط غیرفعال می‌شوند.</p>
+  <div class="grid">
+   <label class="field">نوع محل<select id="warehouseLocationType"><option value="warehouse">انبار اصلی</option><option value="zone">بخش</option><option value="aisle">راهرو</option><option value="shelf">قفسه</option><option value="bin">جایگاه</option></select></label>
+   <label class="field">محل والد<select id="warehouseLocationParent"><option value="">بدون والد (فقط انبار اصلی)</option></select></label>
+   <label class="field">کد محل<input id="warehouseLocationCode" maxlength="40" placeholder="مثلاً WH1-A02-S03"></label>
+   <label class="field">نام محل<input id="warehouseLocationName" maxlength="120" placeholder="مثلاً قفسه شماره ۳"></label>
+  </div>
+  <div class="actions"><button type="button" id="createWarehouseLocationButton">ثبت محل جدید</button><button type="button" id="refreshWarehouseLocationsButton" class="secondary">به‌روزرسانی محل‌ها</button></div>
+  <div id="warehouseLocationStatus" class="status"></div><div id="warehouseLocationList" style="display:grid;gap:6px"></div>
+ </div>
+ <div id="physicalCountStatus" class="status">هنوز برگه‌ای انتخاب نشده است.</div>
+ <div id="physicalCountSessions" style="display:grid;gap:8px;margin-top:10px"></div>
+ <div id="physicalCountWorkspace" class="hidden" style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
+  <h4 id="physicalCountTitle" style="font-size:14px">جزئیات برگه شمارش</h4>
+  <div class="grid">
+   <label class="field">جست‌وجوی کالا یا کد<input id="physicalCountSearch" maxlength="120" placeholder="نام یا کد فنی"></label>
+  </div>
+  <div class="actions"><button type="button" id="searchPhysicalCountButton" class="secondary">جست‌وجو</button><button type="button" id="nextPhysicalCountPageButton" class="secondary">ردیف‌های بعدی</button><button type="button" id="finalizePhysicalCountButton" class="danger">تأیید نهایی و اعمال اختلاف‌ها</button></div>
+  <div class="grid" style="margin-top:8px">
+   <label class="field">فایل شمارش CSV (قابل بازکردن با Excel)<input id="physicalCountCsvFile" type="file" accept=".csv,text/csv"></label>
+  </div>
+  <div class="actions"><button type="button" id="exportPhysicalCountCsvButton" class="secondary">خروجی Excel-compatible (CSV)</button><button type="button" id="importPhysicalCountCsvButton" class="secondary">ورود تعدادها از فایل</button></div>
+  <div id="physicalCountItemsStatus" class="status"></div>
+  <div id="physicalCountItems" style="display:grid;gap:8px;margin-top:10px"></div>
+ </div>
+</section>
+
+<section id="reportTools" class="panel hidden">
+<section id="inventorySummaryPanel" class="panel">
+ <h3 style="font-size:15px;margin-top:18px">گزارش موجودی اول و پایان دوره</h3>
+ <p class="muted" style="font-size:12px">محاسبه بر پایه موجودی فعلی و گردش‌های ثبت‌شده در دفتر انبار؛ کالاهای دارای تنوع به تفکیک هر تنوع محاسبه می‌شوند.</p>
+ <div class="grid" style="margin:10px 0">
+  <label class="field">از تاریخ<input id="inventorySummaryFrom" type="date"></label>
+  <label class="field">تا تاریخ<input id="inventorySummaryTo" type="date"></label>
+  <label class="field">جست‌وجوی کالا یا کد<input id="inventorySummarySearch" type="search" maxlength="120" placeholder="نام یا کد فنی"></label>
+ </div>
+ <div class="actions"><button type="button" id="loadInventorySummaryButton" class="secondary">محاسبه گزارش</button><button type="button" id="resetInventorySummaryButton" class="secondary">پاک‌کردن</button><button type="button" id="nextInventorySummaryButton" class="secondary" disabled>موارد بعدی</button></div>
+ <div id="inventorySummaryStatus" class="status">برای محاسبه، تاریخ شروع و پایان را انتخاب کن.</div>
+ <div id="inventorySummaryTotals" class="grid" style="margin:10px 0"></div>
+ <div id="inventorySummaryList" style="display:grid;gap:8px"></div>
+</section>
+<h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
+<div class="grid"><label class="field">ماه گزارش<input id="reportMonth" type="month"></label><div class="field" style="align-self:end"><button type="button" id="applyReportMonthButton" class="secondary">انتخاب کل ماه</button></div><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
+<div class="actions"><button id="loadReportsButton">دریافت گزارش</button><button type="button" id="exportMonthlyReportButton" class="secondary">خروجی Excel گزارش مالی</button></div><div id="monthlyExportStatus" class="status">برای دریافت خروجی، ابتدا وارد حساب مدیر شو و بازه تاریخ را انتخاب کن.</div>
+<div id="reportSummary" class="status">برای دیدن گزارش، بازه تاریخ را انتخاب کن.</div>
+<div class="actions"><button type="button" id="comparePeriodsButton" class="secondary">مقایسه با دوره قبل</button></div>
+<div id="periodCompareStatus" class="status">برای مقایسه، گزارش دو بازه متوالی دریافت می‌شود.</div>
+<div id="periodCompareGrid" class="grid" style="margin-top:10px"></div>
+<div id="periodCompareBars" style="display:grid;gap:10px;margin-top:12px"></div>
+<h3 style="font-size:14px">فروش روزانه</h3><div class="table-wrap"><table><thead id="reportDailyHead"></thead><tbody id="reportDailyBody"></tbody></table></div>
+<h3 style="font-size:14px">۱۰ کالای پرفروش</h3><div class="table-wrap"><table><thead id="reportTopHead"></thead><tbody id="reportTopBody"></tbody></table></div>
+<div id="inventoryReportSummary" class="status">گزارش موجودی هنوز دریافت نشده است.</div><h3 style="font-size:14px">گزارش سود ناخالص مدیران</h3><p class="muted">فقط مدیران مجاز. این ارقام هرگز در بخش مشتری نمایش داده نمی‌شوند.</p><div class="actions"><button id="loadProfitButton" class="secondary">دریافت گزارش سود</button></div><div id="profitSummary" class="status">برای دریافت گزارش سود، بازه بالا را انتخاب کن.</div><h3 style="font-size:14px">ورود گروهی بهای خرید از Excel</h3><p class="muted">ستون‌ها: target_type (product یا variant)، sku، cost_price_toman. حداکثر ۱۰۰ ردیف؛ خطا در هر SKU باعث لغو کل بسته می‌شود.</p><div class="actions"><button type="button" id="downloadCostTemplateButton" class="secondary">دریافت قالب بهای خرید</button></div><label class="field">اطلاعات کپی‌شده از Excel<textarea id="costBulkData" rows="5" placeholder="target_type\tsku\tcost_price_toman" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white"></textarea></label><div class="actions"><button type="button" id="importCostsButton">ثبت گروهی بهای خرید</button></div><div id="costBulkStatus" class="status">هنوز فایلی ثبت نشده است.</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><h3 style="font-size:14px">ثبت هزینه‌های واقعی هر سفارش</h3><p class="muted">با شناسه سفارش، هزینه‌ای را که واقعاً برای همان سفارش پرداخت شده ثبت کن. هزینه ارسال/کارمزد/مالیات سفارش را دوباره در دفتر هزینه‌های عمومی وارد نکن.</p><div class="grid"><label class="field">شناسه سفارش<input id="financialOrderId" type="number" min="1" step="1"></label><label class="field">هزینه ارسال پرداختی (تومان)<input id="orderShippingCost" type="number" min="0" step="1"></label><label class="field">کارمزد درگاه (تومان)<input id="orderGatewayFee" type="number" min="0" step="1"></label><label class="field">مالیات مربوط به سفارش (تومان)<input id="orderTaxCost" type="number" min="0" step="1"></label></div><div class="actions"><button type="button" id="saveOrderCostsButton">ذخیره هزینه‌های سفارش</button></div><div id="orderCostsStatus" class="status">هزینه‌های سفارش فقط در گزارش مدیریتی محاسبه می‌شوند.</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><h3 style="font-size:14px">ثبت هزینه‌های عمومی فروشگاه</h3><p class="muted">هزینه‌ها فقط برای مدیران ذخیره می‌شوند.</p><div class="grid"><label class="field">تاریخ هزینه<input id="expenseDate" type="date"></label><label class="field">دسته هزینه<select id="expenseCategory"><option value="shipping">حمل‌ونقل</option><option value="rent">اجاره</option><option value="packaging">بسته‌بندی</option><option value="marketing">تبلیغات</option><option value="salary">حقوق</option><option value="tax">مالیات</option><option value="fees">کارمزد</option><option value="other">سایر</option></select></label><label class="field">شرح هزینه<input id="expenseDescription" maxlength="500"></label><label class="field">مبلغ (تومان)<input id="expenseAmount" type="number" min="1" step="1"></label></div><div class="actions"><button type="button" id="saveExpenseButton">ثبت هزینه</button><button type="button" id="loadExpensesButton" class="secondary">نمایش هزینه‌های این بازه</button></div><div id="expensesSummary" class="status">هزینه‌های ثبت‌شده اینجا نمایش داده می‌شوند.</div></section>\n<section id="inventoryTools" class="panel hidden">
+<h2>کنترل موجودی و هشدار کمبود کالا</h2>
+<p class="muted">می‌توانی کالا را با نام یا کد جست‌وجو کنی، حد هشدار را تغییر بدهی و سوابق گردش هر کالا را ببینی.</p>
+<div class="grid">
+<label class="field">جست‌وجوی کالا<input id="inventorySearch" maxlength="100" placeholder="نام کالا یا کد SKU"></label>
+<label class="field">حد هشدار موجودی<input id="inventoryThreshold" type="number" min="0" max="1000000" step="1" value="5"></label>
+<label class="field" style="display:flex;align-items:center;gap:8px"><input id="inventoryLowOnly" type="checkbox" style="width:auto"> فقط کالاهای کم‌موجودی</label>
+</div>
+<div class="actions"><button id="inventoryApplyButton">اعمال فیلتر و دریافت موجودی</button></div>
+<div id="inventorySummary" class="status">برای دریافت آمار انبار، دکمه دریافت اطلاعات را بزن.</div>
+<div id="warehouseTransferPanel" class="sub-card" style="margin-top:18px">
+ <h3 style="font-size:15px;margin:0 0 8px">انتقال کالا بین انبارها</h3>
+ <p class="muted">درخواست انتقال را ثبت کن. موجودی فقط پس از تأیید نهایی مدیر تغییر می‌کند؛ انتقال داخلی جمع کل موجودی فروشگاه را تغییر نمی‌دهد.</p>
+ <div class="grid">
+  <label class="field">مبدأ<select id="transferSource"><option value="">انتخاب محل مبدأ</option></select></label>
+  <label class="field">مقصد<select id="transferDestination"><option value="">انتخاب محل مقصد</option></select></label>
+  <label class="field">جست‌وجوی کالا یا کد<input id="transferItemSearch" maxlength="100" placeholder="حداقل دو حرف از نام یا کد"></label>
+  <label class="field">دلیل انتقال<input id="transferNote" maxlength="500" placeholder="مثلاً جابه‌جایی به قفسه فروش"></label>
+ </div>
+ <div id="transferSearchResults" style="display:grid;gap:6px;margin:8px 0"></div>
+ <h4 style="font-size:13px;margin:12px 0 6px">اقلام درخواست</h4>
+ <div id="transferDraftItems" class="status">هنوز کالایی اضافه نشده است.</div>
+ <div class="actions"><button type="button" id="createWarehouseTransferButton">ثبت درخواست انتقال</button><button type="button" class="secondary" id="clearWarehouseTransferButton">پاک‌کردن فهرست</button><button type="button" class="secondary" id="refreshWarehouseTransfersButton">به‌روزرسانی سوابق</button></div>
+ <div id="warehouseTransferStatus" class="status"></div>
+ <h4 style="font-size:13px;margin:16px 0 6px">سوابق انتقال</h4>
+ <div id="warehouseTransferHistory" style="display:grid;gap:8px"></div>
+</div>
+</section>
+<section id="purchaseTools" class="panel hidden">
+<h2>سفارش خرید و دریافت کالا</h2>
+<p class="muted">ثبت سفارش خرید و بهای خرید فقط برای مدیر اصلی و مدیر مجموعه است. انباردار فقط اطلاعات لازم برای دریافت کالا را می‌بیند و به مبلغ خرید دسترسی ندارد.</p>
+<div id="purchaseManagerFields" class="sub-card">
+ <h3 style="font-size:15px">ثبت تأمین‌کننده</h3>
+ <div class="grid">
+  <label class="field">نام تأمین‌کننده<input id="purchaseSupplierName" maxlength="180"></label>
+  <label class="field">شماره تماس<input id="purchaseSupplierPhone" maxlength="20"></label>
+  <label class="field">نام رابط<input id="purchaseSupplierContact" maxlength="160"></label>
+  <label class="field">ایمیل<input id="purchaseSupplierEmail" maxlength="254" type="email"></label>
+ </div>
+ <div class="actions"><button type="button" id="createPurchaseSupplierButton">ثبت تأمین‌کننده</button><button type="button" class="secondary" id="refreshPurchaseSuppliersButton">دریافت فهرست تأمین‌کنندگان</button></div>
+ <div id="purchaseSupplierStatus" class="status">اطلاعات تأمین‌کنندگان فقط در پنل مدیران نمایش داده می‌شود.</div>
+ <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+ <h3 style="font-size:15px">ثبت سفارش خرید</h3>
+ <div class="grid">
+  <label class="field">تأمین‌کننده<select id="purchaseSupplierSelect"><option value="">انتخاب تأمین‌کننده</option></select></label>
+ </div>
+ <div class="grid"><label class="field">جست‌وجوی محصول با نام یا کد فنی<input id="purchaseProductSearch" maxlength="100" placeholder="حداقل دو حرف یا عدد"></label><div class="field" style="align-self:end"><button type="button" class="secondary" id="searchPurchaseProductsButton">جست‌وجوی محصولات</button></div></div>
+ <div id="purchaseOrderLines" style="display:grid;gap:10px;margin-top:12px"></div>
+ <div class="actions"><button type="button" class="secondary" id="addPurchaseOrderLineButton">افزودن قلم دیگر</button><button type="button" id="createPurchaseOrderButton">ثبت سفارش چندقلمی</button></div>
+ <label class="field">توضیح سفارش<input id="purchaseOrderNote" maxlength="2000"></label>
+ <div id="purchaseOrderCreateStatus" class="status">در هر سفارش می‌توان تا ۱۰۰ قلم محصول یا تنوع متفاوت ثبت کرد؛ بهای خرید محرمانه است.</div>
+</div>
+<div class="sub-card" style="margin-top:16px">
+ <h3 style="font-size:15px">ثبت رسید و ورود کالا به انبار</h3>
+ <div class="grid">
+  <label class="field">محل دریافت کالا<select id="purchaseReceiveLocation"><option value="">انتخاب محل فعال انبار</option></select></label>
+  <label class="field">شماره فاکتور / حواله تأمین‌کننده<input id="purchaseDeliveryNote" maxlength="120"></label>
+ </div>
+ <label class="field">توضیح رسید (اختیاری)<input id="purchaseReceiptNote" maxlength="1000"></label>
+ <div id="purchaseOrdersStatus" class="status">برای دریافت سفارش‌ها، فهرست را به‌روزرسانی کن.</div>
+ <div id="purchaseOrdersList" style="display:grid;gap:10px;margin-top:10px"></div>
+ <div class="actions"><button type="button" class="secondary" id="refreshPurchaseOrdersButton">به‌روزرسانی سفارش‌های خرید</button></div>
+</div>
+<div id="supplierPayablesPanel" class="sub-card" style="margin-top:16px">
+ <h3 style="font-size:15px">مانده بدهی تأمین‌کنندگان</h3>
+ <div id="supplierPayablesStatus" class="status">گزارش فقط برای مدیران نمایش داده می‌شود.</div>
+ <div id="supplierPayablesList" style="display:grid;gap:8px;margin-top:8px"></div>
+</div>
+</section>
+<section id="categoryTools" class="panel hidden">
 <h2>مدیریت دسته‌بندی‌ها</h2><div class="grid">
 <label class="field">نام دسته‌بندی<input id="catName" maxlength="120"></label>
 <label class="field">شناسه نشانی<input id="catSlug" maxlength="160" placeholder="مثلاً poshak"></label>
@@ -44,25 +265,78 @@
 <label class="field">ترتیب نمایش<input id="catSort" type="number" min="0" max="100000" value="0"></label>
 </div><div class="actions"><button id="saveCategoryButton">ثبت دسته‌بندی</button><button id="cancelCategoryButton" class="secondary hidden">لغو ویرایش</button></div>
 <p class="muted">غیرفعال‌کردن دسته‌بندی، اطلاعات و محصولات را حذف نمی‌کند.</p></section>
+<section id="productTools" class="panel hidden">
+<h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
+<div class="grid">
+<label class="field">نام محصول<input id="productName" maxlength="240"></label>
+<label class="field">شناسه نشانی (Slug)<input id="productSlug" maxlength="260"></label>
+<label class="field">کد کالا / SKU (اختیاری)<input id="productSku" maxlength="80"></label>
+<label class="field">دسته‌بندی (اختیاری)<select id="productCategory"></select></label>
+<label class="field">برند (اختیاری)<select id="productBrand"></select></label>
+<label class="field">کشور سازنده (اختیاری)<input id="productCountry" maxlength="100"></label>
+<label class="field">قیمت (تومان)<input id="productPrice" type="number" min="0" step="1"></label>
+<label class="field">موجودی (اختیاری)<input id="productStock" type="number" min="0" step="1"></label>
+<label class="field">تصویر محصول (اختیاری، HTTPS)<input id="productImage" type="url" maxlength="2000"></label>
+<label class="field">توضیحات کوتاه (اختیاری)<input id="productDescription" maxlength="1000"></label><label class="field">مشخصات و مدل (اختیاری، JSON)<textarea id="productAttributes" rows="3" maxlength="5000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></label>
+<label class="field">قیمت اصلی قبل از تخفیف (تومان، اختیاری)<input id="productOriginalPrice" type="number" min="0" step="1"></label>
+<label class="field">کد فنی محصول (اختیاری)<input id="productTechnicalCode" maxlength="100"></label>
+<label class="field">تصاویر بیشتر محصول (هر نشانی HTTPS در یک خط)<textarea id="productExtraImages" rows="3" maxlength="12000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label><label class="field">صفحه منبع تصاویر (اختیاری، HTTPS)<input id="productImageSource" type="url" maxlength="2000" placeholder="نشانی صفحه رسمی محصول یا تأمین‌کننده"></label><label class="field">وضعیت اجازه استفاده از تصاویر<select id="productImageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label><label class="field">یادداشت مجوز تصاویر (اختیاری)<input id="productImageRightsNote" maxlength="500"></label>
+<label class="field">شناسه محصولات مشابه (با کاما جدا کن)<input id="productSimilarIds" inputmode="numeric"></label>
+<label class="field">شناسه قطعات مکمل (با کاما جدا کن)<input id="productComplementaryIds" inputmode="numeric"></label>
+<div class="field" style="grid-column:1/-1"><span>اطلاعات تکمیلی فعلی</span><div id="productDetailExisting" class="status">برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.</div></div>
+</div>
+<section id="productCostPanel" class="panel" style="grid-column:1/-1;background:#f8faf8"><h3 style="font-size:14px">بهای خرید داخلی محصول (محرمانه)</h3><p class="muted">فقط مدیران مالک و مدیر فروشگاه دسترسی دارند؛ مشتریان این اطلاعات را نمی‌بینند.</p><div class="grid"><label class="field">انتخاب محصول<select id="costProductSelect"></select></label><label class="field">بهای خرید هر واحد (تومان)<input id="productCostPrice" type="number" min="0" step="1"></label></div><div class="actions"><button type="button" id="saveProductCostButton" class="secondary">ذخیره بهای خرید داخلی</button></div><div id="productCostStatus" class="status">بهای خرید فقط برای گزارش مدیریتی است.</div></section><div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<section class="panel" id="brandAttributeTools"><h3 style="font-size:14px">مدیریت برندها و ویژگی‌های اختصاصی</h3><div class="grid"><label class="field">نام برند<input id="catalogBrandName" maxlength="120"></label><label class="field">شناسه نشانی برند<input id="catalogBrandSlug" maxlength="160"></label><label class="field">توضیحات برند<input id="catalogBrandDescription" maxlength="500"></label><label class="field">لوگوی HTTPS<input id="catalogBrandLogo" type="url" maxlength="2000"></label></div><div class="actions"><button id="saveCatalogBrandButton">ثبت برند</button><button id="refreshCatalogBrandsButton" class="secondary">دریافت برندها</button></div><div id="catalogBrandList" class="status">فهرست برندها</div><hr><div class="grid"><label class="field">نام ویژگی اختصاصی<input id="catalogAttributeName" maxlength="120"></label><label class="field">واحد اندازه‌گیری<input id="catalogAttributeUnit" maxlength="30"></label></div><div class="actions"><button id="saveCatalogAttributeButton" class="secondary">ثبت ویژگی جدید</button><button id="refreshCatalogAttributesButton" class="secondary">دریافت ویژگی‌ها</button></div><div id="catalogAttributeList" class="status">فهرست ویژگی‌ها</div><p class="muted">غیرفعال‌سازی برند اطلاعات و محصولات را حذف نمی‌کند.</p></section><h3 style="font-size:14px">ورود گروهی محصولات از Excel یا CSV</h3>
+<label class="field">انتخاب فایل<input id="productImportFile" type="file" accept=".xlsx,.xls,.csv" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
+<label class="field">حالت ورود فایل<select id="productImportMode" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white"><option value="new">فقط ثبت محصولات جدید (بدون تغییر کالاهای قبلی)</option><option value="update">به‌روزرسانی محصولات موجود با تطبیق کد کالا (SKU)</option></select></label>
+<div class="actions"><button id="importProductsButton" class="secondary">شروع عملیات فایل</button><button id="downloadProductTemplateButton" class="secondary">دریافت فایل نمونه</button><button type="button" id="downloadImportErrorsButton" class="secondary" disabled>دریافت گزارش ردیف‌های ناموفق</button></div>
+<div class="status" id="productImportStatus">برای ورود گروهی، فایل را طبق قالب نمونه آماده کن. ورود در بسته‌های کوچک انجام می‌شود.</div>
+</section>
+<section id="variantTools" class="panel hidden">
+<h2>مدیریت تنوع محصول</h2><p class="muted">قیمت، موجودی و کد فنی هر ترکیب جداگانه ذخیره می‌شود. غیرفعال‌سازی، سابقه را حذف نمی‌کند.</p>
+<div class="grid">
+<label class="field">محصول<select id="variantProduct" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white"></select></label>
+<label class="field">کد فنی / SKU<input id="variantSku" maxlength="80"></label>
+<div class="field" style="grid-column:1/-1"><span>ویژگی‌های این تنوع</span><div id="variantOptionRows" style="display:grid;gap:8px;margin-top:8px"></div><button type="button" id="addVariantOptionButton" class="secondary" style="margin-top:8px">افزودن ویژگی</button><small class="muted">مثلاً رنگ: مشکی، سایز: ۴۲ یا مدل: هوندا کلیک</small></div>
+<label class="field">قیمت (تومان)<input id="variantPrice" type="number" min="0" step="1"></label>
+<label class="field">موجودی<input id="variantStock" type="number" min="0" step="1"></label>
+<label class="field">نشانی تصویر HTTPS (اختیاری)<input id="variantImage" type="url" maxlength="2000"></label><label id="variantCostField" class="field">بهای خرید تنوع (تومان، محرمانه)<input id="variantCostPrice" type="number" min="0" step="1"></label>
+</div>
+<div id="variantCostActions" class="actions"><button type="button" id="saveVariantCostButton" class="secondary">ذخیره بهای خرید تنوع انتخاب‌شده</button></div><div id="variantCostStatus" class="status">برای ثبت بهای خرید، ابتدا تنوع را ویرایش کن.</div><div class="actions"><button id="saveVariantButton">ثبت تنوع</button><button id="cancelVariantButton" class="secondary hidden">لغو ویرایش</button><button id="loadVariantProductsButton" class="secondary">به‌روزرسانی فهرست محصولات</button></div>
+<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
+<h3 style="font-size:15px">ورود گروهی تنوع‌ها از Excel</h3>
+<p class="muted">قالب را دانلود کن، در Excel پر کن و همه سلول‌ها را کپی و اینجا جای‌گذاری کن. ستون‌های الزامی: sku، price_toman، stock_quantity. بقیه ستون‌ها به‌عنوان ویژگی محصول شناخته می‌شوند؛ image_url اختیاری است.</p>
+<textarea id="variantBulkData" rows="6" placeholder="sku&#9;price_toman&#9;stock_quantity&#9;رنگ&#9;سایز&#10;PAD-BLK-42&#9;450000&#9;12&#9;مشکی&#9;۴۲" style="width:100%;direction:ltr;text-align:left"></textarea>
+<div class="actions"><button type="button" id="downloadVariantTemplateButton" class="secondary">دانلود قالب Excel</button><button type="button" id="importVariantRowsButton">ثبت گروهی تنوع‌ها</button></div>
+<div class="status" id="variantBulkStatus">هر بسته حداکثر ۲۵ تنوع دارد؛ هر بسته به‌صورت تراکنشی ثبت می‌شود.</div>
+</div>
+</section>
 <div class="status" id="dataStatus">پس از ورود، یکی از بخش‌ها را انتخاب و اطلاعات را دریافت کن.</div>
-<div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
+<div class="catalog-toolbar" id="catalogTools"><label>عملیات قیمت گروهی<select id="bulkPriceOperation"><option value="set">ثبت قیمت ثابت</option><option value="increase">افزایش مبلغ</option><option value="decrease">کاهش مبلغ</option><option value="increase_percent">افزایش درصدی</option><option value="decrease_percent">کاهش درصدی</option></select></label><label>مقدار تومان / درصد<input id="bulkPriceAmount" type="number" min="0" value="0"></label><button id="applyBulkPriceButton" class="secondary">اعمال روی انتخاب‌ها</button><button id="exportProductsButton" class="secondary">خروجی Excel محصولات</button><span id="selectedProductsCount" class="muted">۰ محصول انتخاب شده</span></div><div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
 </section>
 <p class="muted">نسخه آزمایشی اتصال: هیچ سفارش یا پرداختی از این صفحه انجام نمی‌شود. اطلاعات ورود فقط تا پایان نشست همین زبانه در حافظه موقت مرورگر نگهداری می‌شود.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let token='',kind='products',editingCategoryId=null;
-const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار'};
-const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory'};
+let token='',currentAdmin=null,kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',counting:'شمارش و برنامه‌ریزی انبار',purchases:'خرید و دریافت کالا',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها',notifications:'پیام‌ها',admins:'کارکنان'};
+const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',returns:'/api/admin/returns',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory',reviews:'/api/admin/reviews'};
+const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
+const returnStatuses={requested:'در انتظار بررسی',approved:'تأیید اولیه',rejected:'ردشده',received:'دریافت‌شده',refunded:'بازپرداخت‌شده',closed:'بسته‌شده'};
 const columns={
- products:[['name','نام محصول'],['sku','کد کالا'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
+ products:[['name','نام محصول'],['sku','کد کالا'],['category_id','شناسه دسته'],['brand_id','شناسه برند'],['country_of_origin','کشور سازنده'],['price_toman','قیمت (تومان)'],['stock_quantity','موجودی'],['is_active','فعال']],
  categories:[['name','نام دسته‌بندی'],['slug','شناسه نشانی'],['parent_id','شناسه والد'],['product_count','تعداد محصولات'],['sort_order','ترتیب'],['is_active','فعال']],
- orders:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['total_toman','مبلغ (تومان)'],['status','وضعیت'],['created_at','تاریخ ثبت']],
+ orders:[['order_number','شماره سفارش'],['checkout_type','نوع خرید'],['customer_name','مشتری'],['customer_phone','موبایل'],['subtotal_toman','مبلغ کالاها'],['shipping_fee_toman','هزینه ارسال'],['total_toman','مبلغ نهایی'],['shipping_quote_status','وضعیت هزینه ارسال'],['status','وضعیت سفارش'],['created_at','تاریخ ثبت']],
  customers:[['full_name','نام مشتری'],['phone','موبایل'],['order_count','تعداد سفارش'],['total_purchase_toman','مجموع خرید (تومان)'],['addresses','نشانی‌ها']],
  inventory:[['name','نام کالا'],['sku','کد کالا'],['category_name','دسته‌بندی'],['stock_quantity','موجودی'],['is_active','فعال']],
- payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']]
+ payments:[['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['amount_toman','مبلغ پرداخت (تومان)'],['method','روش'],['status','وضعیت'],['gateway_reference','شماره پیگیری'],['receipt_image_url','رسید پرداخت'],['created_at','تاریخ ثبت']],
+ reviews:[['product_name','محصول'],['customer_name','خریدار'],['rating','امتیاز'],['title','عنوان نظر'],['body','متن نظر'],['status','وضعیت'],['created_at','تاریخ ثبت']],
+ returns:[['return_number','شماره مرجوعی'],['order_number','شماره سفارش'],['customer_name','مشتری'],['customer_phone','موبایل'],['reason','دلیل'],['items_summary','اقلام'],['status','وضعیت'],['created_at','تاریخ ثبت']],
 };
 function base(){return $('apiUrl').value.trim().replace(/\/+$/,'')}
+try{const savedApiBase=localStorage.getItem('store_api_base_url');if(savedApiBase)$('apiUrl').value=savedApiBase}catch{}
+$('apiUrl').addEventListener('change',()=>{try{localStorage.setItem('store_api_base_url',base())}catch{}});
 async function request(path,options={}){
  const headers={'Accept':'application/json',...(options.headers||{})};
  if(options.body)headers['Content-Type']='application/json';
@@ -79,6 +353,24 @@ $('healthButton').addEventListener('click',async()=>{
  try{const d=await request('/api/health');showStatus('connectionStatus',d.ok?'سرور و پایگاه داده متصل هستند.':'سرور پاسخ داد، اما پایگاه داده در دسترس نیست.')}
  catch(e){showStatus('connectionStatus','اتصال برقرار نشد: '+e.message+'\nاگر سرور هنوز منتشر نشده باشد، این پیام طبیعی است.')}
 });
+function applyRoleNavigation(role){
+ const canViewCosts=['owner','manager'].includes(role);
+ $('productCostPanel').classList.toggle('hidden',!canViewCosts);
+ ['variantCostField','variantCostActions','variantCostStatus'].forEach(id=>$(id).classList.toggle('hidden',!canViewCosts));
+ const access={
+  owner:['products','reviews','categories','orders','returns','payments','customers','inventory','counting','purchases','reports','variants','notifications','admins'],
+  manager:['products','reviews','categories','orders','returns','payments','customers','inventory','counting','purchases','reports','variants','notifications'],
+  catalog:['products','reviews','categories','variants'],
+  orders:['orders','returns','payments','customers'],
+  warehouse:['inventory','counting','purchases','returns'],
+  support:['reviews','returns','customers']
+ };
+ const allowed=new Set(access[role]||[]);
+ const buttons=[...document.querySelectorAll('#dataNav [data-kind]')];
+ buttons.forEach(button=>button.classList.toggle('hidden',!allowed.has(button.dataset.kind)));
+ const first=buttons.find(button=>allowed.has(button.dataset.kind));
+ if(first){kind=first.dataset.kind;first.click();}
+}
 $('loginButton').addEventListener('click',async()=>{
  if(!base()){showStatus('loginStatus','ابتدا نشانی API سرور را وارد کن.');return}
  const phone=$('phone').value.trim(),password=$('password').value;
@@ -86,17 +378,22 @@ $('loginButton').addEventListener('click',async()=>{
  showStatus('loginStatus','در حال بررسی اطلاعات ورود...');
  try{
   const d=await request('/api/admin/login',{method:'POST',body:JSON.stringify({phone,password})});
-  token=d.token; $('password').value='';$('workspace').classList.remove('hidden');
+  token=d.token; currentAdmin=d.admin||null; $('password').value='';$('workspace').classList.remove('hidden'); applyRoleNavigation(currentAdmin?.role); applyPhysicalCountRole();
+  if(['owner','manager','catalog'].includes(currentAdmin?.role)){loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));}
   showStatus('loginStatus','ورود موفق بود. خوش آمدید '+(d.admin?.full_name||'مدیر')+'؛ نقش: '+(d.admin?.role||'—'));
+  $('refreshButton').click();
  }catch(e){token='';showStatus('loginStatus','ورود انجام نشد: '+e.message)}
 });
-$('logoutButton').addEventListener('click',()=>{token='';$('workspace').classList.add('hidden');$('password').value='';showStatus('loginStatus','از پنل خارج شدی.');$('tableHead').innerHTML='';$('tableBody').innerHTML=''});
+$('logoutButton').addEventListener('click',async()=>{const hadToken=!!token;try{if(hadToken)await request('/api/admin/logout',{method:'POST'});showStatus('loginStatus','از حساب خارج شدی و نشست‌های این حساب باطل شدند.')}catch(e){showStatus('loginStatus','خروج امن از سرور تأیید نشد: '+e.message+'؛ پنل محلی بسته شد.')}finally{token='';currentAdmin=null;$('workspace').classList.add('hidden');$('password').value='';$('adminsNavButton').classList.add('hidden');$('tableHead').innerHTML='';$('tableBody').innerHTML=''}});
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');
+ $('purchaseTools').classList.toggle('hidden',kind!=='purchases');$('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');$('refreshButton').classList.toggle('hidden',kind==='counting');$('physicalInventoryCountPanel').classList.toggle('hidden',kind!=='counting');if(kind==='counting'&&token){loadPhysicalCountSessions();if(['owner','manager'].includes(currentAdmin?.role))loadPhysicalCountPlanningOptions();}$('notificationTools').classList.toggle('hidden',kind!=='notifications');$('adminManagementTools').classList.toggle('hidden',kind!=='admins'); if(kind==='admins'&&token&&currentAdmin?.role==='owner'){loadAdminAccounts();loadAdminActivity()}
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
+ if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
+ if(kind==='inventory'&&token){loadWarehouseTransferLocations().then(loadWarehouseTransferHistory).catch(e=>showStatus('warehouseTransferStatus','دریافت محل‌ها و سوابق انتقال ناموفق بود: '+e.message));}
+ if(kind==='purchases'&&token)loadPurchaseWorkspace();
 });
 function resetCategoryForm(){
  editingCategoryId=null;$('catName').value='';$('catSlug').value='';$('catParent').value='';$('catSort').value='0';
@@ -114,16 +411,380 @@ $('saveCategoryButton').addEventListener('click',async()=>{
  }catch(e){showStatus('dataStatus','ذخیره دسته‌بندی ناموفق بود: '+e.message)}
 });
 $('cancelCategoryButton').addEventListener('click',resetCategoryForm);
+$('inventoryApplyButton').addEventListener('click',()=>{if(kind!=='inventory')return;$('refreshButton').click()});
+$('tableBody').addEventListener('click',async e=>{
+ const adjust=e.target.closest('[data-inventory-adjust]');if(!adjust)return;
+ const raw=window.prompt('مقدار تغییر موجودی را با علامت وارد کن؛ مثال: ۱۰ برای افزایش یا ۳- برای کاهش.');
+ if(raw===null)return;
+ const change=Number(importDigits(raw));
+ if(!Number.isSafeInteger(change)||change===0||Math.abs(change)>1000000){showStatus('inventorySummary','عدد صحیح غیرصفر تا یک میلیون وارد کن.');return}
+ const type=window.prompt('نوع گردش را وارد کن: purchase یا return یا adjustment',change>0?'purchase':'adjustment');
+ if(type===null)return;
+ const note=window.prompt('دلیل این تغییر را بنویس (برای اصلاح دستی الزامی است):','ثبت از پنل انبار');
+ if(note===null)return;
+ if(type.trim()==='adjustment'&&!note.trim()){showStatus('inventorySummary','برای اصلاح دستی موجودی، نوشتن دلیل الزامی است.');return}
+ if(note.length>500){showStatus('inventorySummary','توضیح نباید بیشتر از ۵۰۰ نویسه باشد.');return}
+ if(!window.confirm('تغییر موجودی به میزان '+change+' ثبت شود؟'))return;
+ try{
+  const result=await request('/api/admin/inventory/'+adjust.dataset.inventoryAdjust+'/movements',{method:'POST',body:JSON.stringify({quantity_change:change,movement_type:type.trim(),note})});
+  showStatus('inventorySummary','گردش ثبت شد. موجودی جدید: '+result.stock_quantity);
+  $('refreshButton').click();
+ }catch(error){showStatus('inventorySummary','ثبت گردش ناموفق بود: '+error.message)}
+});
+$('tableBody').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-inventory-history]');if(!button)return;
+ try{
+  const result=await request('/api/admin/inventory/'+button.dataset.inventoryHistory+'/history');
+  const product=result.product||{},moves=result.movements||[];
+  const lines=moves.map(m=>(m.movement_type||'')+' | تغییر: '+m.quantity_change+' | '+(m.note||'بدون توضیح')+' | '+(m.admin_name||'مدیر')+' | '+(m.created_at||'')).join('\n');
+  showStatus('inventorySummary','سوابق '+(product.name||'کالا')+' | موجودی فعلی: '+Number(product.stock_quantity||0)+'\n'+(lines||'برای این کالا سابقه‌ای ثبت نشده است.'));
+ }catch(error){showStatus('inventorySummary','دریافت سوابق ناموفق بود: '+error.message)}
+});
+$('tableBody').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-reorder-save]');if(!button)return;
+ const id=button.dataset.reorderSave,input=$('tableBody').querySelector('[data-reorder-point="'+id+'"]'),raw=input.value.trim();
+ let reorder_point=null;
+ if(raw!==''){reorder_point=Number(importDigits(raw));if(!Number.isSafeInteger(reorder_point)||reorder_point<0||reorder_point>1000000){showStatus('inventorySummary','نقطه سفارش باید عدد صحیح بین صفر تا یک میلیون باشد.');return}}
+ if(!confirm(raw===''?'حد هشدار اختصاصی پاک و حد عمومی جایگزین شود؟':'نقطه سفارش اختصاصی این کالا ذخیره شود؟'))return;
+ try{await request('/api/admin/products/'+id+'/reorder-point',{method:'PATCH',body:JSON.stringify({reorder_point})});showStatus('inventorySummary','نقطه سفارش ذخیره شد. در فهرست بعدی با همین حد بررسی می‌شود.');$('refreshButton').click()}
+ catch(error){showStatus('inventorySummary','ذخیره نقطه سفارش ناموفق بود: '+error.message)}
+});
+function formatToman(value){return Number(value||0).toLocaleString('fa-IR')+' تومان'}
+async function loadReports(){
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!from||!to||to<from){showStatus('reportSummary','تاریخ شروع و پایان معتبر را انتخاب کن.');return}
+ showStatus('reportSummary','در حال دریافت گزارش...');
+ try{
+  const [sales,inventory]=await Promise.all([request('/api/admin/reports/sales?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)),request('/api/admin/reports/inventory')]);
+  const s=sales.summary||{};
+  $('reportSummary').textContent='سفارش‌های پرداخت‌شده: '+Number(s.paid_orders||0).toLocaleString('fa-IR')+' | فروش نهایی: '+formatToman(s.paid_revenue_toman)+' | مبلغ کالاها: '+formatToman(s.items_revenue_toman)+' | ارسال: '+formatToman(s.shipping_revenue_toman)+' | تخفیف: '+formatToman(s.discounts_toman);
+  $('reportDailyHead').innerHTML='<tr><th>روز</th><th>سفارش</th><th>فروش (تومان)</th></tr>';
+  $('reportDailyBody').innerHTML=(sales.daily||[]).map(x=>'<tr><td>'+escapeHtml(x.day)+'</td><td>'+Number(x.orders||0).toLocaleString('fa-IR')+'</td><td>'+escapeHtml(Number(x.revenue_toman||0).toLocaleString('fa-IR'))+'</td></tr>').join('');
+  $('reportTopHead').innerHTML='<tr><th>کالا</th><th>تعداد</th><th>فروش (تومان)</th></tr>';
+  $('reportTopBody').innerHTML=(sales.top_products||[]).map(x=>'<tr><td>'+escapeHtml(x.product_name||'—')+'</td><td>'+Number(x.units_sold||0).toLocaleString('fa-IR')+'</td><td>'+escapeHtml(Number(x.revenue_toman||0).toLocaleString('fa-IR'))+'</td></tr>').join('')||'<tr><td colspan="3">فروشی ثبت نشده است.</td></tr>';
+  const i=inventory.summary||{};
+  $('inventoryReportSummary').textContent='ارزش موجودی بر اساس قیمت فروش: '+formatToman(i.retail_value_toman)+' | تعداد واحدها: '+Number(i.total_units||0).toLocaleString('fa-IR')+' | کالاهای فعال: '+Number(i.active_products||0).toLocaleString('fa-IR')+' | ناموجود: '+Number(i.out_of_stock||0).toLocaleString('fa-IR')+' | کم‌موجودی تا ۵ عدد: '+Number(i.low_stock_at_five||0).toLocaleString('fa-IR')+'.';
+  showStatus('dataStatus','گزارش فروش و موجودی دریافت شد.');
+ }catch(e){showStatus('reportSummary','دریافت گزارش ناموفق بود: '+e.message)}
+}
+
+function fillCostProductSelect(){const s=$('costProductSelect'),old=s.value;s.innerHTML=variantProducts.map(p=>'<option value="'+p.id+'">'+escapeHtml(String(p.name||('محصول '+p.id)))+' · '+p.id+'</option>').join('');if(variantProducts.some(p=>String(p.id)===old))s.value=old}
+$('saveProductCostButton').addEventListener('click',async()=>{const id=$('costProductSelect').value,raw=$('productCostPrice').value.trim();if(!id){showStatus('productCostStatus','ابتدا فهرست محصولات را دریافت کن.');return}if(raw&&(!Number.isSafeInteger(Number(raw))||Number(raw)<0)){showStatus('productCostStatus','بهای خرید باید عدد صحیح نامنفی باشد.');return}if(!confirm('بهای خرید داخلی ذخیره شود؟ مشتریان به آن دسترسی ندارند.'))return;try{await request('/api/admin/products/'+id+'/cost',{method:'PATCH',body:JSON.stringify({cost_price_toman:raw===''?null:Number(raw)})});showStatus('productCostStatus','بهای خرید داخلی ذخیره شد.')}catch(e){showStatus('productCostStatus','ذخیره ناموفق بود: '+e.message)}});
+$('saveVariantCostButton').addEventListener('click',async()=>{if(!editingVariantId){showStatus('variantCostStatus','ابتدا تنوع موردنظر را ویرایش کن.');return}const raw=$('variantCostPrice').value.trim();if(raw&&(!Number.isSafeInteger(Number(raw))||Number(raw)<0)){showStatus('variantCostStatus','بهای خرید باید عدد صحیح نامنفی باشد.');return}if(!confirm('بهای خرید داخلی تنوع ذخیره شود؟'))return;try{await request('/api/admin/products/'+$('variantProduct').value+'/variants/'+editingVariantId+'/cost',{method:'PATCH',body:JSON.stringify({cost_price_toman:raw===''?null:Number(raw)})});showStatus('variantCostStatus','بهای خرید تنوع ذخیره شد.')}catch(e){showStatus('variantCostStatus','ذخیره ناموفق بود: '+e.message)}});
+async function loadProfitReport(){const from=$('reportFrom').value,to=$('reportTo').value;if(!from||!to||to<from){showStatus('profitSummary','بازه تاریخ معتبر انتخاب کن.');return}showStatus('profitSummary','در حال دریافت گزارش محرمانه سود...');try{const p=await request('/api/admin/reports/profit?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));$('profitSummary').textContent='سفارش‌های پرداخت‌شده: '+Number(p.paid_orders||0).toLocaleString('fa-IR')+' | درآمد اقلام دارای بهای خرید: '+formatToman(p.revenue_with_known_cost_toman)+' | بهای خرید ثبت‌شده: '+formatToman(p.known_cost_toman)+' | سود ناخالص اقلام دارای بهای خرید: '+formatToman(p.gross_profit_on_costed_lines_toman)+' | پوشش بهای خرید: '+Math.round(Number(p.completeness||0)*100).toLocaleString('fa-IR')+'٪ | هزینه‌های عمومی: '+formatToman(p.operating_expenses_toman)+' | ارسال سفارش‌ها: '+formatToman(p.shipping_cost_toman)+' | کارمزد درگاه: '+formatToman(p.gateway_fee_toman)+' | مالیات ثبت‌شده: '+formatToman(p.tax_cost_toman)+' | بازپرداخت‌ها: '+formatToman(p.refunds_toman)+' | اعتبار بهای کالای برگشتی به انبار: '+formatToman(p.returned_cost_credit_toman)+' | سود خالص برآوردی: '+formatToman(p.provisional_net_profit_toman)+' | ردیف‌های بدون بهای خرید: '+Number(p.lines_missing_cost||0).toLocaleString('fa-IR')+' از '+Number(p.total_lines||0).toLocaleString('fa-IR')+'. '+(p.note||'')}catch(e){showStatus('profitSummary','گزارش سود در دسترس نیست: '+e.message)}}
+
+function toman(value){return Number(value||0).toLocaleString('fa-IR')+' تومان'}
+$('downloadCostTemplateButton').addEventListener('click',()=>{const rows=[['target_type','sku','cost_price_toman'],['product','PAD-001','125000'],['variant','PAD-001-BLK','138000']];const blob=new Blob(['\uFEFF'+rows.map(x=>x.join('\t')).join('\n')],{type:'text/tab-separated-values;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='purchase-cost-template.tsv';a.click();URL.revokeObjectURL(url)});
+$('importCostsButton').addEventListener('click',async()=>{if(!token){showStatus('costBulkStatus','ابتدا وارد حساب مدیر شو.');return}const lines=$('costBulkData').value.trim().split(/\r?\n/).filter(Boolean);if(lines.length<2){showStatus('costBulkStatus','حداقل یک ردیف وارد کن.');return}const headers=lines.shift().split('\t').map(x=>x.trim());if(headers.join('|')!=='target_type|sku|cost_price_toman'){showStatus('costBulkStatus','ترتیب سرستون‌ها باید target_type، sku، cost_price_toman باشد.');return}if(lines.length>100){showStatus('costBulkStatus','حداکثر ۱۰۰ ردیف در هر بار.');return}const items=[];for(let i=0;i<lines.length;i++){const cells=lines[i].split('\t'),type=(cells[0]||'').trim(),sku=(cells[1]||'').trim(),cost=Number(importDigits((cells[2]||'').trim()));if(!['product','variant'].includes(type)||!sku||!Number.isSafeInteger(cost)||cost<0){showStatus('costBulkStatus','ردیف '+(i+2)+' معتبر نیست.');return}items.push({target_type:type,sku,cost_price_toman:cost})}if(!confirm('بهای خرید '+items.length+' ردیف ثبت شود؟ اگر یک SKU مشکل داشته باشد هیچ ردیفی ذخیره نمی‌شود.'))return;try{const r=await request('/api/admin/costs/bulk',{method:'POST',body:JSON.stringify({items})});showStatus('costBulkStatus',r.updated_count+' بهای خرید ثبت شد.');$('costBulkData').value=''}catch(e){showStatus('costBulkStatus','ثبت گروهی ناموفق بود: '+e.message)}});
+$('saveExpenseButton').addEventListener('click',async()=>{const expense_date=$('expenseDate').value,category=$('expenseCategory').value,description=$('expenseDescription').value.trim(),amount_toman=Number(importDigits($('expenseAmount').value));if(!expense_date||!description||!Number.isSafeInteger(amount_toman)||amount_toman<1){showStatus('expensesSummary','تاریخ، شرح و مبلغ معتبر وارد کن.');return}if(!confirm('این هزینه در دفتر داخلی ثبت شود؟'))return;try{await request('/api/admin/expenses',{method:'POST',body:JSON.stringify({expense_date,category,description,amount_toman})});showStatus('expensesSummary','هزینه ثبت شد.');$('expenseDescription').value='';$('expenseAmount').value=''}catch(e){showStatus('expensesSummary','ثبت هزینه ناموفق بود: '+e.message)}});
+
+$('saveOrderCostsButton').addEventListener('click',async()=>{
+ const id=String($('financialOrderId').value||'').trim();
+ if(!/^[1-9]\d*$/.test(id)){showStatus('orderCostsStatus','شناسه سفارش معتبر وارد کن.');return}
+ const body={};
+ for(const [field,input] of [['shipping_cost_toman','orderShippingCost'],['gateway_fee_toman','orderGatewayFee'],['tax_cost_toman','orderTaxCost']]){
+  const raw=$(input).value.trim();
+  if(raw!==''){const n=Number(importDigits(raw));if(!Number.isSafeInteger(n)||n<0){showStatus('orderCostsStatus','مبالغ باید عدد صحیح نامنفی باشند.');return}body[field]=n}
+ }
+ if(!Object.keys(body).length){showStatus('orderCostsStatus','حداقل یک مبلغ وارد کن.');return}
+ if(!confirm('هزینه‌های واقعی این سفارش ذخیره شوند؟'))return;
+ try{await request('/api/admin/orders/'+id+'/financial-costs',{method:'PATCH',body:JSON.stringify(body)});showStatus('orderCostsStatus','هزینه‌های سفارش ذخیره شد؛ در گزارش بازه تاریخ سفارش محاسبه می‌شوند.')}
+ catch(e){showStatus('orderCostsStatus','ذخیره ناموفق بود: '+e.message)}
+});
+$('loadExpensesButton').addEventListener('click',async()=>{const from=$('reportFrom').value,to=$('reportTo').value;if(!from||!to||to<from){showStatus('expensesSummary','بازه تاریخ معتبر نیست.');return}try{const d=await request('/api/admin/expenses?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));const items=d.items||[];$('expensesSummary').textContent=items.length?items.map(x=>x.expense_date+' · '+x.category+' · '+x.description+' · '+toman(x.amount_toman)).join('\n'):'هزینه‌ای ثبت نشده است.'}catch(e){showStatus('expensesSummary','دریافت هزینه‌ها ناموفق بود: '+e.message)}});
+$('loadProfitButton').addEventListener('click',loadProfitReport);
+
+function csvCell(value){
+ let s=String(value===null||value===undefined?'':value);
+ if(/^[=+@-]/.test(s))s="'"+s;
+ return '"'+s.replace(/"/g,'""')+'"';
+}
+function csvLine(values){return values.map(csvCell).join(',')}
+$('applyReportMonthButton').addEventListener('click',()=>{
+ const month=$('reportMonth').value;
+ if(!/^\d{4}-\d{2}$/.test(month)){showStatus('monthlyExportStatus','ماه معتبر را انتخاب کن.');return}
+ const [y,m]=month.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
+ $('reportFrom').value=month+'-01';$('reportTo').value=month+'-'+String(last).padStart(2,'0');
+ showStatus('monthlyExportStatus','بازه کامل ماه انتخاب شد.');
+});
+$('exportMonthlyReportButton').addEventListener('click',async()=>{
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!token){showStatus('monthlyExportStatus','ابتدا وارد حساب مدیر شو.');return}
+ if(!from||!to||to<from){showStatus('monthlyExportStatus','بازه تاریخ معتبر انتخاب کن.');return}
+ showStatus('monthlyExportStatus','در حال آماده‌سازی خروجی مالی محرمانه...');
+ try{
+  const [sales,profit,expenses]=await Promise.all([
+   request('/api/admin/reports/sales?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)),
+   request('/api/admin/reports/profit?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)),
+   request('/api/admin/expenses?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to))
+  ]);
+  const s=sales.summary||{},p=profit||{};
+  const rows=[
+   ['گزارش مالی فروشگاه','از تاریخ',from,'تا تاریخ',to,'واحد','تومان'],
+   [],
+   ['خلاصه فروش'],
+   ['تعداد سفارش پرداخت‌شده',s.paid_orders||0],
+   ['فروش نهایی',s.paid_revenue_toman||0],
+   ['فروش اقلام',s.items_revenue_toman||0],
+   ['درآمد ارسال از مشتری',s.shipping_revenue_toman||0],
+   ['تخفیف',s.discounts_toman||0],
+   [],
+   ['خلاصه سود برآوردی'],
+   ['درآمد اقلام دارای بهای خرید',p.revenue_with_known_cost_toman||0],
+   ['بهای خرید ثبت‌شده',p.known_cost_toman||0],
+   ['سود ناخالص با اعتبار مرجوعی سالم',p.gross_profit_on_costed_lines_toman||0],
+   ['اعتبار بهای کالای برگشتی به انبار',p.returned_cost_credit_toman||0],
+   ['بازپرداخت مشتریان',p.refunds_toman||0],
+   ['هزینه‌های عمومی',p.operating_expenses_toman||0],
+   ['هزینه ارسال پرداختی سفارش‌ها',p.shipping_cost_toman||0],
+   ['کارمزد درگاه',p.gateway_fee_toman||0],
+   ['مالیات ثبت‌شده',p.tax_cost_toman||0],
+   ['سود خالص برآوردی',p.provisional_net_profit_toman||0],
+   ['پوشش بهای خرید (درصد)',Math.round(Number(p.completeness||0)*100)],
+   ['ردیف‌های فاقد بهای خرید',p.lines_missing_cost||0],
+   ['کل ردیف‌های فروش',p.total_lines||0],
+   [],
+   ['فروش روزانه'],
+   ['تاریخ','تعداد سفارش','فروش تومان'],
+   ...(sales.daily||[]).map(x=>[x.day,x.orders,x.revenue_toman]),
+   [],
+   ['۱۰ کالای پرفروش'],
+   ['نام کالا','تعداد فروخته‌شده','فروش تومان'],
+   ...(sales.top_products||[]).map(x=>[x.product_name,x.units_sold,x.revenue_toman]),
+   [],
+   ['دفتر هزینه‌های عمومی'],
+   ['تاریخ','دسته','شرح','مبلغ تومان'],
+   ...(expenses.items||[]).map(x=>[x.expense_date,x.category,x.description,x.amount_toman]),
+   [],
+   ['توضیح گزارش',p.note||'سود برآوردی است و جایگزین حسابداری قطعی نیست.']
+  ];
+  const csv='\\uFEFF'+rows.map(csvLine).join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='monthly-financial-report-'+from+'-to-'+to+'.csv';
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  showStatus('monthlyExportStatus','خروجی گزارش مالی آماده شد. فایل CSV با Excel باز می‌شود؛ بهای خرید و سود فقط در این خروجی مدیریتی قرار دارند.');
+ }catch(e){showStatus('monthlyExportStatus','تهیه خروجی ناموفق بود: '+e.message)}
+});
+
+function comparisonCard(label,current,previous){
+ const diff=current-previous,pct=previous?diff/Math.abs(previous)*100:(current?100:0);
+ const sign=diff>0?'+':'';
+ return '<div class="status"><strong>'+escapeHtml(label)+'</strong><div style="font-size:18px;font-weight:800;margin:6px 0">'+escapeHtml(formatToman(current))+'</div><div class="muted">دوره قبل: '+escapeHtml(formatToman(previous))+' · تغییر: '+sign+Number(pct).toLocaleString('fa-IR',{maximumFractionDigits:1})+'٪</div></div>';
+}
+function comparisonBar(label,current,previous,max){
+ const width=Math.max(0,Math.min(100,max?Math.abs(current)/max*100:0));
+ const oldWidth=Math.max(0,Math.min(100,max?Math.abs(previous)/max*100:0));
+ return '<div class="status"><div style="font-weight:700;margin-bottom:6px">'+escapeHtml(label)+'</div><div class="muted">این دوره: '+escapeHtml(formatToman(current))+'</div><div style="height:9px;background:#edf1ed;border-radius:20px;overflow:hidden;margin:5px 0 9px"><div style="height:100%;width:'+width+'%;background:#246447;border-radius:20px"></div></div><div class="muted">دوره قبل: '+escapeHtml(formatToman(previous))+'</div><div style="height:9px;background:#edf1ed;border-radius:20px;overflow:hidden;margin-top:5px"><div style="height:100%;width:'+oldWidth+'%;background:#9eaa9f;border-radius:20px"></div></div></div>';
+}
+$('comparePeriodsButton').addEventListener('click',async()=>{
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!token){showStatus('periodCompareStatus','ابتدا وارد حساب مدیر شو.');return}
+ if(!from||!to||to<from){showStatus('periodCompareStatus','بازه تاریخ معتبر انتخاب کن.');return}
+ const start=Date.parse(from+'T00:00:00Z'),end=Date.parse(to+'T00:00:00Z');
+ const days=Math.round((end-start)/86400000)+1;
+ if(days>366){showStatus('periodCompareStatus','بازه مقایسه حداکثر ۳۶۶ روز باشد.');return}
+ const prevTo=new Date(start-86400000).toISOString().slice(0,10);
+ const prevFrom=new Date(start-days*86400000).toISOString().slice(0,10);
+ showStatus('periodCompareStatus','در حال دریافت آمار دوره جاری و دوره قبل...');
+ $('periodCompareGrid').innerHTML='';$('periodCompareBars').innerHTML='';
+ try{
+  const qs=(a,b)=>'?from='+encodeURIComponent(a)+'&to='+encodeURIComponent(b);
+  const [salesNow,profitNow,salesPrev,profitPrev]=await Promise.all([
+   request('/api/admin/reports/sales'+qs(from,to)),request('/api/admin/reports/profit'+qs(from,to)),
+   request('/api/admin/reports/sales'+qs(prevFrom,prevTo)),request('/api/admin/reports/profit'+qs(prevFrom,prevTo))
+  ]);
+  const sn=salesNow.summary||{},sp=salesPrev.summary||{};
+  const values=[
+   ['فروش',Number(sn.paid_revenue_toman||0),Number(sp.paid_revenue_toman||0)],
+   ['تعداد سفارش',Number(sn.paid_orders||0),Number(sp.paid_orders||0)],
+   ['سود خالص برآوردی',Number(profitNow.provisional_net_profit_toman||0),Number(profitPrev.provisional_net_profit_toman||0)],
+   ['هزینه‌های عمومی',Number(profitNow.operating_expenses_toman||0),Number(profitPrev.operating_expenses_toman||0)]
+  ];
+  $('periodCompareGrid').innerHTML=values.map(v=>comparisonCard(v[0],v[1],v[2])).join('');
+  const max=Math.max(1,...values.map(v=>Math.max(Math.abs(v[1]),Math.abs(v[2]))));
+  $('periodCompareBars').innerHTML=values.filter(v=>v[0]!=='تعداد سفارش').map(v=>comparisonBar(v[0],v[1],v[2],max)).join('');
+  const coverageNow=Math.round(Number(profitNow.completeness||0)*100),coveragePrev=Math.round(Number(profitPrev.completeness||0)*100);
+  showStatus('periodCompareStatus','دوره جاری: '+from+' تا '+to+' | دوره قبل: '+prevFrom+' تا '+prevTo+' | پوشش بهای خرید: '+coverageNow+'٪ در دوره جاری و '+coveragePrev+'٪ در دوره قبل.'+(coverageNow<95?' هشدار: پوشش بهای خرید دوره جاری کمتر از ۹۵٪ است.':'')+(coveragePrev<95?' پوشش بهای خرید دوره قبل نیز کمتر از ۹۵٪ است.':''));
+ }catch(e){showStatus('periodCompareStatus','مقایسه انجام نشد: '+e.message)}
+});
+$('loadReportsButton').addEventListener('click',loadReports);
+(function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('reportMonth').value=iso(today).slice(0,7);$('expenseDate').value=iso(today)})();
+async function loadNotificationTemplates(){
+  const notificationEventLabels={
+    'order.created':'ثبت سفارش جدید',
+    'order.status.awaiting_payment':'در انتظار پرداخت',
+    'order.status.paid':'تأیید پرداخت',
+    'order.status.preparing':'آماده‌سازی سفارش',
+    'order.status.shipped':'ارسال سفارش',
+    'order.status.delivered':'تحویل سفارش',
+    'order.status.cancelled':'لغو سفارش',
+    'order.status.returned':'مرجوعی سفارش',
+    'order.tracking_updated':'به‌روزرسانی رهگیری'
+  };
+  const notificationPlaceholders='متغیرهای قابل استفاده: {{order_number}} شماره سفارش، {{total_toman}} مبلغ سفارش، {{status_label}} وضعیت، {{carrier}} شرکت حمل‌ونقل، {{tracking_number}} کد رهگیری، {{tracking_url}} لینک رهگیری.';
+  showStatus('notificationTemplatesStatus','در حال دریافت قالب‌های پیام...');
+  try{
+    const data=await request('/api/admin/notification-templates'),items=data.items||[];
+    $('notificationTemplatesList').innerHTML=items.map(t=>'<article style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:9px">'
+      +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+escapeHtml(notificationEventLabels[t.event_key]||t.event_key)+' · '+(t.channel==='sms'?'پیامک':'ایمیل')+'</strong><span style="font-size:12px;color:'+(t.is_active?'#246447':'#a53e36')+'">'+(t.is_active?'فعال':'غیرفعال')+'</span></div>'
+      +(t.channel==='email'?'<label class="field">عنوان ایمیل<input data-notification-subject="'+t.id+'" maxlength="200" value="'+escapeHtml(t.subject||'')+'" style="width:100%;box-sizing:border-box"></label>':'')
+      +'<label class="field">متن پیام<textarea data-notification-body="'+t.id+'" maxlength="5000" rows="4" style="width:100%;box-sizing:border-box;resize:vertical">'+escapeHtml(t.body||'')+'</textarea></label>'
+      +'<small class="muted">'+escapeHtml(notificationPlaceholders)+'</small>'
+      +'<div class="actions"><button type="button" data-notification-save="'+t.id+'">ذخیره متن ویرایش‌شده</button><button type="button" class="'+(t.is_active?'danger':'secondary')+'" data-notification-toggle="'+t.id+'" data-next-active="'+(!t.is_active)+'">'+(t.is_active?'غیرفعال کردن':'فعال کردن')+'</button></div>'
+      +'<small class="muted">تغییر متن برای پیام‌های جدید است؛ پیام‌های قبلاً ساخته‌شده در صف تغییر نمی‌کنند.</small></article>').join('')||'هنوز قالب پیامی ثبت نشده است.';
+    showStatus('notificationTemplatesStatus',items.length+' قالب پیام دریافت شد. متن هر پیام را می‌توانی ویرایش و جداگانه ذخیره کنی.');
+  }catch(e){showStatus('notificationTemplatesStatus','دریافت پیام‌ها ناموفق بود: '+e.message)}
+}
+
+$('previewNotificationButton').addEventListener('click',async()=>{
+ const body=$('newNotificationBody').value;
+ if(!body.trim()){showStatus('notificationPreview','ابتدا متن پیام را وارد کن.');return}
+ try{
+  const result=await request('/api/admin/notification-templates/preview',{method:'POST',body:JSON.stringify({body,subject:$('newNotificationSubject').value})});
+  showStatus('notificationPreview','پیش‌نمایش (بدون ارسال):\\n'+result.preview);
+ }catch(e){showStatus('notificationPreview','ساخت پیش‌نمایش ناموفق بود: '+e.message)}
+});
+$('createNotificationButton').addEventListener('click',async()=>{
+ const payload={event_key:$('newNotificationEvent').value.trim(),channel:$('newNotificationChannel').value,subject:$('newNotificationSubject').value,body:$('newNotificationBody').value};
+ if(!payload.event_key||!payload.body.trim()){showStatus('notificationTemplatesStatus','شناسه رویداد و متن پیام الزامی است.');return}
+ const button=$('createNotificationButton');button.disabled=true;
+ try{
+  const result=await request('/api/admin/notification-templates',{method:'POST',body:JSON.stringify(payload)});
+  showStatus('notificationTemplatesStatus',result.message);
+  $('newNotificationEvent').value='';$('newNotificationSubject').value='';$('newNotificationBody').value='';$('notificationPreview').textContent='قالب ساخته شد؛ برای ارسال باید جداگانه فعال شود.';
+  await loadNotificationTemplates();
+ }catch(e){showStatus('notificationTemplatesStatus','ساخت قالب ناموفق بود: '+e.message)}
+ finally{button.disabled=false}
+});
+async function loadNotificationHistory(){
+ showStatus('notificationHistoryStatusText','در حال دریافت تاریخچه پیام‌ها...');
+ try{
+  const status=$('notificationHistoryStatus').value;
+  const data=await request('/api/admin/notification-outbox?limit=50&status='+encodeURIComponent(status));
+  const labels={queued:'در صف',processing:'در حال ارسال',sent:'ارسال‌شده',failed:'ناموفق',cancelled:'لغوشده'};
+  $('notificationHistoryList').innerHTML=(data.items||[]).map(item=>'<article style="border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px">'
+   +'<strong>'+escapeHtml(item.event_key)+' · '+(labels[item.status]||escapeHtml(item.status))+'</strong>'
+   +'<small class="muted">'+escapeHtml(item.channel)+' · تلاش: '+escapeHtml(String(item.attempts))+' · '+escapeHtml(new Date(item.created_at).toLocaleString('fa-IR'))+'</small>'
+   +'<div style="white-space:pre-wrap">'+escapeHtml(item.body)+'</div>'
+   +(item.last_error?'<small style="color:#a53e36">خطا: '+escapeHtml(item.last_error)+'</small>':'')
+   +(item.sent_at?'<small class="muted">زمان ارسال: '+escapeHtml(new Date(item.sent_at).toLocaleString('fa-IR'))+'</small>':'')
+   +(item.status==='failed'?'<button type="button" class="secondary" data-notification-retry="'+item.id+'">ارسال مجدد این پیام</button>':'')
+   +'</article>').join('')||'هنوز پیامی در تاریخچه وجود ندارد.';
+  showStatus('notificationHistoryStatusText',(data.items||[]).length+' پیام از تاریخچه نمایش داده شد.');
+ }catch(e){showStatus('notificationHistoryStatusText','دریافت تاریخچه ناموفق بود: '+e.message)}
+}
+
+$('notificationHistoryList').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-notification-retry]');
+ if(!button)return;
+ if(!confirm('این پیام ناموفق دوباره در صف ارسال قرار بگیرد؟'))return;
+ button.disabled=true;
+ try{
+  const result=await request('/api/admin/notification-outbox/'+button.dataset.notificationRetry+'/retry',{method:'POST',body:JSON.stringify({})});
+  showStatus('notificationHistoryStatusText',result.message);
+  await loadNotificationHistory();
+ }catch(err){
+  showStatus('notificationHistoryStatusText','ارسال مجدد در صف انجام نشد: '+err.message);
+  button.disabled=false;
+ }
+});
+
+async function loadNotificationAudit(){
+ showStatus('notificationAuditStatus','در حال دریافت سابقه فعالیت مدیران...');
+ try{
+  const data=await request('/api/admin/notification-audit?limit=50');
+  const labels={
+   'notification_template.created':'ساخت قالب پیام',
+   'notification_template.updated':'ویرایش قالب پیام',
+   'notification_template.enabled':'فعال‌سازی قالب پیام',
+   'notification_template.disabled':'غیرفعال‌سازی قالب پیام',
+   'notification.manual_retry':'قرار دادن پیام ناموفق در صف ارسال مجدد'
+  };
+  $('notificationAuditList').innerHTML=(data.items||[]).map(item=>{
+   const before=item.before_data&&Object.keys(item.before_data).length?JSON.stringify(item.before_data,null,2):'—';
+   const after=item.after_data&&Object.keys(item.after_data).length?JSON.stringify(item.after_data,null,2):'—';
+   return '<article style="border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px">'
+    +'<strong>'+escapeHtml(labels[item.action]||item.action)+'</strong>'
+    +'<small class="muted">مدیر: '+escapeHtml(item.admin_name||'حساب حذف‌شده یا نامشخص')+' · شناسه: '+escapeHtml(String(item.entity_id||'—'))+' · '+escapeHtml(new Date(item.created_at).toLocaleString('fa-IR'))+'</small>'
+    +'<details><summary>جزئیات تغییر</summary><small>قبل:</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(before)+'</pre><small>بعد:</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(after)+'</pre></details>'
+    +'</article>';
+  }).join('')||'هنوز فعالیتی برای قالب پیام‌ها ثبت نشده است.';
+  showStatus('notificationAuditStatus',(data.items||[]).length+' فعالیت مدیریتی نمایش داده شد.');
+ }catch(e){showStatus('notificationAuditStatus','دریافت سابقه فعالیت ناموفق بود: '+e.message)}
+}
+$('loadNotificationAuditButton').addEventListener('click',loadNotificationAudit);
+$('loadNotificationHistoryButton').addEventListener('click',loadNotificationHistory);
+$('notificationHistoryStatus').addEventListener('change',loadNotificationHistory);
+
+$('loadNotificationTemplatesButton').addEventListener('click',loadNotificationTemplates);
+$('notificationTemplatesList').addEventListener('click',async e=>{
+ const save=e.target.closest('[data-notification-save]');
+ if(save){
+  const id=save.dataset.notificationSave;
+  const bodyField=document.querySelector('[data-notification-body="'+id+'"]');
+  const subjectField=document.querySelector('[data-notification-subject="'+id+'"]');
+  const payload={body:bodyField?bodyField.value:undefined};
+  if(subjectField)payload.subject=subjectField.value;
+  if(!payload.body||!payload.body.trim()){showStatus('notificationTemplatesStatus','متن پیام نمی‌تواند خالی باشد.');return}
+  save.disabled=true;
+  try{
+   const result=await request('/api/admin/notification-templates/'+id,{method:'PATCH',body:JSON.stringify(payload)});
+   showStatus('notificationTemplatesStatus',result.message);
+   await loadNotificationTemplates();
+  }catch(err){showStatus('notificationTemplatesStatus','ذخیره متن پیام ناموفق بود: '+err.message);save.disabled=false}
+  return;
+ }
+ const button=e.target.closest('[data-notification-toggle]');if(!button)return;
+ const active=button.dataset.nextActive==='true';
+ if(!confirm(active?'این پیام فعال شود؟':'این پیام غیرفعال شود؟ پیام‌های در صف این قالب نیز متوقف می‌شوند.'))return;
+ button.disabled=true;
+ try{
+  const result=await request('/api/admin/notification-templates/'+button.dataset.notificationToggle,{method:'PATCH',body:JSON.stringify({is_active:active})});
+  showStatus('notificationTemplatesStatus',result.message+(result.cancelled_pending?' تعداد پیام‌های متوقف‌شده در صف: '+result.cancelled_pending:''));
+  await loadNotificationTemplates();
+ }catch(err){showStatus('notificationTemplatesStatus','تغییر وضعیت پیام ناموفق بود: '+err.message);button.disabled=false}
+});
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ if(kind==='admins'){await loadAdminAccounts();await loadAdminActivity();return}
+  if(kind==='variants'){await loadVariants();return}
+  if(kind==='reports'){await loadReports();return}
+  if(kind==='notifications'){await loadNotificationTemplates();return}
+  if(kind==='purchases'){await loadPurchaseWorkspace();return}
  showStatus('dataStatus','در حال دریافت '+labels[kind]+'...');
  try{
-  const d=await request(routes[kind]);
+  const inventoryQuery=kind==='inventory'?'?q='+encodeURIComponent($('inventorySearch').value.trim())+'&threshold='+encodeURIComponent($('inventoryThreshold').value||'5')+'&low_stock='+($('inventoryLowOnly').checked?'true':'false'):'';
+  const d=await request(routes[kind]+inventoryQuery);
   const items=Array.isArray(d.items)?d.items:[];
-  if(kind==='payments'){
+  if(kind==='products'){
+   productItems=items;
+   $('tableHead').innerHTML='<tr><th>انتخاب</th>'+columns.products.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr><td><input type="checkbox" class="catalog-product-select" data-product-id="'+item.id+'"></td>'+columns.products.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';if(typeof v==='boolean')v=v?'بله':'خیر';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td><button class="secondary" data-product-edit="'+item.id+'">ویرایش</button> '+(item.is_active?'<button class="danger" data-product-disable="'+item.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
+   showStatus('dataStatus',items.length+' محصول دریافت شد.');
+  }else if(kind==='inventory'){
+   const summary=d.summary||{};
+   $('inventorySummary').textContent='کالاهای فعال: '+Number(summary.active_products||0)+' | ناموجود: '+Number(summary.out_of_stock||0)+' | کم‌موجودی تا '+Number(d.threshold??5)+': '+Number(summary.low_stock||0);
+   $('tableHead').innerHTML='<tr><th>نام کالا</th><th>کد کالا</th><th>دسته‌بندی</th><th>موجودی</th><th>نقطه سفارش</th><th>وضعیت</th><th>آخرین گردش</th><th>سوابق</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr><td>'+escapeHtml(String(item.name||'—'))+'</td><td>'+escapeHtml(String(item.sku||'—'))+'</td><td>'+escapeHtml(String(item.category_name||'—'))+'</td><td>'+Number(item.stock_quantity||0)+'</td><td><div style="display:flex;gap:5px;align-items:center"><input aria-label="نقطه سفارش" data-reorder-point="'+Number(item.id)+'" type="number" min="0" max="1000000" step="1" placeholder="عمومی: '+Number(d.threshold??5)+'" value="'+(item.reorder_point===null||item.reorder_point===undefined?'':Number(item.reorder_point))+'" style="width:86px;padding:6px;border:1px solid var(--line);border-radius:7px"><button class="secondary" data-reorder-save="'+Number(item.id)+'">ذخیره</button></div></td><td>'+(Number(item.stock_quantity)===0?'ناموجود':Number(item.stock_quantity)<=Number(item.reorder_point??d.threshold??5)?'کم‌موجودی':'موجود')+'</td><td>'+escapeHtml(String(item.last_stock_activity||'—'))+'</td><td><button class="secondary" data-inventory-history="'+Number(item.id)+'">مشاهده گردش</button> <button data-inventory-adjust="'+Number(item.id)+'">ثبت تغییر</button></td></tr>').join('');
+   showStatus('dataStatus',items.length+' کالا در این صفحه دریافت شد. برای دیدن صفحه‌های بعدی از جست‌وجو استفاده کن.');
+  }else if(kind==='orders'){
+   $('tableHead').innerHTML='<tr>'+columns.orders.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.orders.map(c=>{let v=item[c[0]];if(c[0]==='checkout_type')v=v==='guest'?'مهمان':v==='account'?'حساب مشتری':v;if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.shipping_quote_status!=='accepted'&&!['cancelled','returned'].includes(item.status)?'<button class="secondary" data-shipping-quote="'+Number(item.id)+'" data-current-fee="'+Number(item.shipping_fee_toman||0)+'">تعیین هزینه ارسال</button>':'')+' <button class="secondary" data-shipment="'+Number(item.id)+'" data-carrier="'+escapeHtml(item.shipping_carrier||'')+'" data-tracking="'+escapeHtml(item.tracking_number||'')+'" data-tracking-url="'+escapeHtml(item.tracking_url||'')+'">ثبت رهگیری</button></td></tr>').join('');
+   showStatus('dataStatus',items.length+' سفارش دریافت شد. برای هر سفارش در انتظار، هزینه ارسال را تعیین کن تا مشتری تأیید کند.');
+  }else if(kind==='payments'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{let v=item[c[0]];if(c[0]==='receipt_image_url'){const url=typeof v==='string'&&/^https:\/\//i.test(v)?v:'';return '<td>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">مشاهده رسید</a>':'—')+'</td>'}if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.method==='card_transfer'&&item.status==='pending'?'<button data-pay-review="verified" data-pay-id="'+item.id+'">تأیید</button> <button class="danger" data-pay-review="rejected" data-pay-id="'+item.id+'">رد پرداخت</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' پرداخت دریافت شد. فقط پرداخت‌های کارت‌به‌کارتِ در انتظار بررسی قابل اقدام هستند.');
+   }else if(kind==='reviews'){
+    $('tableHead').innerHTML='<tr>'+columns.reviews.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.reviews.map(c=>{let v=item[c[0]];if(c[0]==='status')v=reviewStatuses[v]||v;if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.status==='pending'?'<button data-review-status="approved" data-review-id="'+item.id+'">تأیید</button> <button class="danger" data-review-status="rejected" data-review-id="'+item.id+'">رد نظر</button>':'—')+'</td></tr>').join('');
+    showStatus('dataStatus',items.length+' دیدگاه دریافت شد. فقط دیدگاه‌های در انتظار بررسی قابل اقدام هستند.');
+
+  }else if(kind==='returns'){
+   $('tableHead').innerHTML='<tr>'+columns.returns.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>{const lines=item.items||[],maxRefund=lines.filter(line=>line.resolution==='refund').reduce((sum,line)=>sum+Number(line.unit_price_toman||0)*Number(line.received_quantity||0),0),row={...item,items_summary:lines.map(line=>(line.product_name||'کالا')+' × '+line.quantity+(line.received_quantity?' (دریافت '+line.received_quantity+')':'')).join('، ')||'—',status:returnStatuses[item.status]||item.status};let actions='—';if(item.status==='requested')actions='<button data-return-review="approved" data-return-id="'+Number(item.id)+'">تأیید اولیه</button> <button class="danger" data-return-review="rejected" data-return-id="'+Number(item.id)+'">رد درخواست</button>';else if(item.status==='approved')actions='<button data-return-receive="1" data-return-id="'+Number(item.id)+'">ثبت دریافت کالا</button>';else if(item.status==='received'&&lines.length&&lines.every(line=>['replacement','store_credit'].includes(line.resolution)))actions='<button data-return-close="1" data-return-id="'+Number(item.id)+'">ثبت تکمیل تعویض / اعتبار</button>';else if(item.status==='received'&&item.payment_status==='paid'&&maxRefund>0)actions='<button data-return-refund="1" data-return-id="'+Number(item.id)+'" data-return-max="'+maxRefund+'">ثبت بازپرداخت دستی</button>';if(currentAdmin?.role==='support')actions='فقط مشاهده';if(currentAdmin?.role==='warehouse')actions=item.status==='approved'?'<button data-return-receive="1" data-return-id="'+Number(item.id)+'">ثبت دریافت کالا</button>':'فقط مشاهده';return '<tr>'+columns.returns.map(c=>'<td>'+escapeHtml(String(row[c[0]]??'—'))+'</td>').join('')+'<td>'+actions+'</td></tr>'}).join('');
+   showStatus('dataStatus',items.length+' درخواست مرجوعی دریافت شد. تأیید اولیه به معنی دریافت کالا یا بازپرداخت وجه نیست.');
   }else if(kind==='categories'){
    $('tableHead').innerHTML='<tr>'+columns[kind].map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns[kind].map(c=>{
@@ -145,7 +806,303 @@ $('refreshButton').addEventListener('click',async()=>{
   }
  }catch(e){showStatus('dataStatus','دریافت اطلاعات ناموفق بود: '+e.message)}
 });
+
+
+
+function importDigits(value){return String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,]/g,'').trim()}
+function normalizeImportHeader(value){return String(value||'').trim().toLocaleLowerCase('fa').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\s_-]+/g,'').replace(/‌/g,'')}
+function mapImportHeader(value){
+ const h=normalizeImportHeader(value);
+ const map={name:'name',نام:'name',ناممحصول:'name',productname:'name',slug:'slug',شناسهنشانی:'slug',نشانی:'slug',sku:'sku',کدکالا:'sku',کدفنی:'sku',categoryid:'category_id',شناسهدستهبندی:'category_id',شناسهدسته:'category_id',brandid:'brand_id',شناسهبرند:'brand_id',pricetoman:'price_toman',قیمت:'price_toman',قیمتتومان:'price_toman',stockquantity:'stock_quantity',موجودی:'stock_quantity',کشورسازنده:'country_of_origin',countryoforigin:'country_of_origin',imageurl:'image_url',تصویر:'image_url',نشانیتصویر:'image_url',description:'description',توضیحات:'description'};
+ return map[h]||map[h.replace(/‌/g,'')]||null;
+}
+function loadImportLibrary(){
+ return new Promise((resolve,reject)=>{
+  if(window.XLSX){resolve();return}
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  script.onload=resolve;script.onerror=()=>reject(new Error('کتابخانه خواندن Excel بارگذاری نشد؛ اتصال اینترنت را بررسی کن.'));
+  document.head.appendChild(script);
+ });
+}
+$('downloadProductTemplateButton').addEventListener('click',()=>{
+ const csv='نام محصول,شناسه نشانی,کد کالا,شناسه دسته‌بندی,شناسه برند,قیمت تومان,موجودی,کشور سازنده,نشانی تصویر,توضیحات\nنمونه کالا,nemone-kala,SKU-001,,,250000,5,ایران,,توضیح نمونه\n';
+ const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='قالب-ورود-محصولات.csv';a.click();URL.revokeObjectURL(url);
+});
+$('importProductsButton').addEventListener('click',async()=>{
+ if(!token){showStatus('productImportStatus','ابتدا وارد حساب مدیر شو.');return}
+ const file=$('productImportFile').files[0];if(!file){showStatus('productImportStatus','ابتدا فایل Excel یا CSV را انتخاب کن.');return}
+ const mode=$('productImportMode').value;
+ $('importProductsButton').disabled=true;showStatus('productImportStatus','در حال خواندن فایل...');
+ let completed=0;let lastProductImportErrors=[];$('downloadImportErrorsButton').disabled=true;
+ $('downloadImportErrorsButton').onclick=()=>{if(!lastProductImportErrors.length)return;const csv='\\uFEFF'+[['ردیف فایل','SKU','علت'],...lastProductImportErrors.map(x=>[x.row,x.sku,x.error])].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='product-import-errors.csv';a.click();URL.revokeObjectURL(url)};
+ try{
+  await loadImportLibrary();
+  const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array'}),sheet=workbook.Sheets[workbook.SheetNames[0]];
+  const rows=window.XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:false});
+  if(rows.length<2)throw new Error('فایل سطر محصول ندارد.');
+  const headers=rows[0].map(mapImportHeader);
+  if(new Set(headers.filter(Boolean)).size!==headers.filter(Boolean).length)throw new Error('ستون‌های شناسایی‌شده تکراری هستند.');
+  if(mode==='update'&&!headers.includes('sku'))throw new Error('برای به‌روزرسانی، ستون کد کالا (SKU) الزامی است.');
+  const records=[],rowErrors=[];
+  rows.slice(1).forEach((row,index)=>{try{
+   if(!row.some(cell=>String(cell??'').trim()))return;
+   const rawItem={};headers.forEach((key,col)=>{if(key)rawItem[key]=String(row[col]??'').trim()});
+   if(mode==='update'){
+    if(!rawItem.sku)throw new Error('ردیف '+(index+2)+': کد کالا خالی است.');
+    const item={sku:rawItem.sku};
+    for(const key of ['name','slug','description','country_of_origin','image_url']){
+     if(rawItem[key])item[key]=rawItem[key];
+    }
+    for(const key of ['price_toman','stock_quantity','category_id','brand_id']){
+     if(rawItem[key]==='')continue;
+     const number=Number(importDigits(rawItem[key]));
+     if(!Number.isSafeInteger(number)||(key.includes('_id')?number<1:number<0))throw new Error('ردیف '+(index+2)+': مقدار '+key+' معتبر نیست.');
+     item[key]=number;
+    }
+    if(!Object.keys(item).some(key=>key!=='sku'))throw new Error('ردیف '+(index+2)+': هیچ مقدار قابل به‌روزرسانی وارد نشده است.');
+    records.push(item);
+   }else{
+    const name=rawItem.name||'';if(!name)throw new Error('ردیف '+(index+2)+': نام محصول خالی است.');
+    const price=Number(importDigits(rawItem.price_toman)),stock=Number(importDigits(rawItem.stock_quantity));
+    if(!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0)throw new Error('ردیف '+(index+2)+': قیمت یا موجودی معتبر نیست.');
+    const category=rawItem.category_id?Number(importDigits(rawItem.category_id)):null,brand=rawItem.brand_id?Number(importDigits(rawItem.brand_id)):null;
+    if((category!==null&&(!Number.isSafeInteger(category)||category<1))||(brand!==null&&(!Number.isSafeInteger(brand)||brand<1)))throw new Error('ردیف '+(index+2)+': شناسه دسته یا برند معتبر نیست.');
+    records.push({name,slug:(rawItem.slug||name.replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')).trim(),sku:rawItem.sku||null,category_id:category,brand_id:brand,price_toman:price,stock_quantity:stock,country_of_origin:rawItem.country_of_origin||null,image_url:rawItem.image_url||null,description:rawItem.description||null});
+   }
+  }catch(error){rowErrors.push({row:index+2,sku:String(row[headers.indexOf('sku')]||''),error:error.message})}});
+  if(!records.length)throw new Error('هیچ ردیف قابل عملیاتی پیدا نشد.');
+  const sample=records.slice(0,5).map((item,index)=>(index+1)+') '+(item.sku||'بدون SKU')+' — '+(item.name||'فقط فیلدهای انتخابی')).join('\n');
+  const summary='پیش‌نمایش فایل\\nحالت: '+(mode==='update'?'به‌روزرسانی بر اساس SKU':'ثبت محصولات جدید')+'\\nتعداد ردیف معتبر: '+records.length+'\\nنمونه پنج ردیف اول:\\n'+sample+'\\n\\n'+(mode==='update'?'فقط SKU دقیقاً منطبق تغییر می‌کند و خانه‌های خالی بدون تغییر می‌مانند.':'محصولات موجود تغییر نمی‌کنند.')+'\\n\\nآیا عملیات را شروع می‌کنی؟';
+  if(!window.confirm(summary))throw new Error('عملیات با درخواست مدیر لغو شد.');
+  for(let offset=0;offset<records.length;offset+=25){
+   const batch=records.slice(offset,offset+25);
+   try{const result=await request(mode==='update'?'/api/admin/products/import-by-sku':'/api/admin/products/import',{method:mode==='update'?'PATCH':'POST',body:JSON.stringify({items:batch})});
+    completed+=mode==='update'?(result.updated_count||batch.length):(result.imported_count||batch.length);
+   }catch(error){batch.forEach((item,index)=>rowErrors.push({row:'ردیف معتبر '+(offset+index+1),sku:item.sku||'',error:error.message}))}
+   showStatus('productImportStatus','تا اینجا '+completed+' از '+records.length+' محصول '+(mode==='update'?'به‌روزرسانی':'ثبت')+' شده؛ ناموفق: '+rowErrors.length);
+  }
+  lastProductImportErrors=rowErrors;$('downloadImportErrorsButton').disabled=!rowErrors.length;
+  showStatus('productImportStatus',(mode==='update'?'به‌روزرسانی':'ورود')+' پایان یافت. موفق: '+completed+' از '+records.length+'؛ ناموفق: '+rowErrors.length+'. برای دریافت گزارش ردیف‌های ناموفق از دکمه مربوطه استفاده کن.');
+  $('refreshButton').click();
+ }catch(e){showStatus('productImportStatus','عملیات متوقف شد. '+completed+' محصول از بسته‌های قبلی تکمیل شده‌اند؛ بسته ناموفق ذخیره نشده است. علت: '+e.message)}
+ finally{$('importProductsButton').disabled=false}
+});
+async function loadProductMeta(){
+ const [categoryData,brandData]=await Promise.all([request('/api/categories'),request('/api/brands')]);
+ const categories=categoryData.items||[],brands=brandData.items||[];
+ $('productCategory').innerHTML='<option value="">بدون دسته‌بندی</option>'+categories.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join('');
+ $('productBrand').innerHTML='<option value="">بدون برند</option>'+brands.map(b=>'<option value="'+b.id+'">'+escapeHtml(b.name)+'</option>').join('');
+}
+function resetProductForm(){
+ editingProductId=null;
+ ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes','productOriginalPrice','productTechnicalCode','productExtraImages','productImageSource','productImageRightsNote','productSimilarIds','productComplementaryIds'].forEach(id=>$(id).value='');
+ $('productCategory').value='';$('productBrand').value='';$('productDetailExisting').textContent='برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.';
+ $('saveProductButton').textContent='ثبت محصول';$('cancelProductButton').classList.add('hidden');
+}
+$('productName').addEventListener('input',()=>{if(!$('productSlug').value.trim())$('productSlug').value=$('productName').value.trim().replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')});
+$('loadProductMetaButton').addEventListener('click',async()=>{try{await loadProductMeta();showStatus('dataStatus','فهرست دسته‌بندی‌ها و برندها به‌روز شد.')}catch(e){showStatus('dataStatus','دریافت اطلاعات پایه ناموفق بود: '+e.message)}});
+$('cancelProductButton').addEventListener('click',resetProductForm);
+$('saveProductButton').addEventListener('click',async()=>{
+ if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ const name=$('productName').value.trim(),slug=$('productSlug').value.trim(),price=Number($('productPrice').value),stock=Number($('productStock').value);
+ if(!name||!slug||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','نام، شناسه نشانی، قیمت و موجودی معتبر را وارد کن.');return}
+ const category=$('productCategory').value,brand=$('productBrand').value,image=$('productImage').value.trim();
+ const body={name,slug,sku:$('productSku').value.trim()||null,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,country_of_origin:$('productCountry').value.trim()||null,price_toman:price,stock_quantity:stock,image_url:image||null,description:$('productDescription').value.trim()||null};
+ if(editingProductId){
+  const oldStock=Number(productItems.find(item=>String(item.id)===String(editingProductId))?.stock_quantity);
+  if(Number.isSafeInteger(oldStock)&&oldStock!==stock){
+   const reason=window.prompt('دلیل تغییر موجودی را بنویس (مثلاً شمارش انبار، اصلاح کسری یا ورود کالا):');
+   if(reason===null)return;
+   if(!reason.trim()||reason.trim().length>500){showStatus('dataStatus','برای تغییر موجودی، دلیل معتبر حداکثر ۵۰۰ نویسه‌ای لازم است.');return}
+   body.stock_change_note=reason.trim();
+  }
+ }
+ let attributes={};try{attributes=JSON.parse($('productAttributes').value||'{}')}catch{showStatus('dataStatus','مشخصات باید به شکل JSON معتبر وارد شوند.');return}
+ if(!attributes||typeof attributes!=='object'||Array.isArray(attributes)||Object.entries(attributes).some(([k,v])=>!k.trim()||typeof v!=='string'||!v.trim())){showStatus('dataStatus','مشخصات باید یک شیء از نام ویژگی و مقدار متنی باشد.');return}
+ const originalRaw=$('productOriginalPrice').value.trim(),technical=$('productTechnicalCode').value.trim();
+ if(originalRaw&&(!Number.isSafeInteger(Number(originalRaw))||Number(originalRaw)<0||Number(originalRaw)<price)){showStatus('dataStatus','قیمت اصلی باید عدد صحیح و حداقل برابر قیمت فروش باشد.');return}
+ const imageUrls=$('productExtraImages').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(imageUrls.some(url=>!/^https:\/\//i.test(url))){showStatus('dataStatus','نشانی تصاویر بیشتر باید با HTTPS شروع شود.');return}
+ const imageSource=$('productImageSource').value.trim();
+ if(imageSource&&!/^https:\/\//i.test(imageSource)){showStatus('dataStatus','نشانی صفحه منبع تصاویر باید با HTTPS شروع شود.');return}
+ const parseIds=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(!/^[1-9]\d*$/.test(x)||!Number.isSafeInteger(Number(x)))throw new Error('شناسه محصولات مرتبط باید عدد مثبت باشد.');return Number(x)});
+ let similar=[],complementary=[];
+ try{similar=parseIds('productSimilarIds');complementary=parseIds('productComplementaryIds')}catch(e){showStatus('dataStatus',e.message);return}
+ if(new Set(similar).size!==similar.length||new Set(complementary).size!==complementary.length){showStatus('dataStatus','شناسه تکراری در فهرست محصولات مرتبط وجود دارد.');return}
+ if(editingProductId&&(similar.includes(Number(editingProductId))||complementary.includes(Number(editingProductId)))){showStatus('dataStatus','یک محصول نمی‌تواند مشابه یا مکمل خودش باشد.');return}
+ try{
+  const saved=await request(editingProductId?'/api/admin/products/'+editingProductId:'/api/admin/products',{method:editingProductId?'PATCH':'POST',body:JSON.stringify(body)});
+  const productId=editingProductId||saved.item?.id;
+  if(productId){editingProductId=productId;$('saveProductButton').textContent='ذخیره تغییرات'}
+  if(Object.keys(attributes).length&&productId){
+   let dictionary=(await request('/api/admin/product-attributes')).items||[];
+   for(const name of Object.keys(attributes)){
+    if(!dictionary.some(item=>item.name.trim().toLocaleLowerCase('fa')===name.trim().toLocaleLowerCase('fa'))){
+     const created=await request('/api/admin/product-attributes',{method:'POST',body:JSON.stringify({name:name.trim(),is_filterable:true,sort_order:0})});
+     dictionary.push(created.item);
+    }
+   }
+   const values=Object.entries(attributes).map(([name,value])=>({attribute_id:dictionary.find(item=>item.name.trim().toLocaleLowerCase('fa')===name.trim().toLocaleLowerCase('fa')).id,value:value.trim()}));
+   await request('/api/admin/products/'+productId+'/attributes',{method:'PUT',body:JSON.stringify({attributes:values})});
+  }
+  if(productId){
+   await request('/api/admin/products/'+productId+'/detail',{method:'PATCH',body:JSON.stringify({
+    original_price_toman:originalRaw?Number(originalRaw):null,technical_code:technical||null,
+    images:imageUrls.map((url,i)=>({url,alt_text:name,source_url:imageSource||null,rights_status:$('productImageRights').value,rights_note:$('productImageRightsNote').value.trim()||null,sort_order:i+1,is_primary:false})),
+    relations:[...similar.map((id,i)=>({product_id:id,type:'similar',sort_order:i})),...complementary.map((id,i)=>({product_id:id,type:'complementary',sort_order:i}))]
+   })});
+  }
+  showStatus('dataStatus',editingProductId?'محصول و همه جزئیات آن ویرایش شد.':'محصول و همه جزئیات آن ثبت شد.');resetProductForm();$('refreshButton').click();
+ }catch(e){showStatus('dataStatus','ذخیره محصول یا مشخصات آن ناموفق بود: '+e.message)}
+});
+function addVariantOptionRow(key='',value=''){
+ const row=document.createElement('div');row.className='variant-option-row';row.style.cssText='display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center';
+ const keyInput=document.createElement('input');keyInput.className='variant-option-key';keyInput.placeholder='نام ویژگی؛ مثلاً رنگ';keyInput.maxLength=60;keyInput.value=key;
+ const valueInput=document.createElement('input');valueInput.className='variant-option-value';valueInput.placeholder='مقدار؛ مثلاً مشکی';valueInput.maxLength=100;valueInput.value=value;
+ const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='حذف';remove.addEventListener('click',()=>row.remove());
+ row.append(keyInput,valueInput,remove);$('variantOptionRows').appendChild(row);
+}
+function readVariantOptions(){
+ const rows=[...$('variantOptionRows').querySelectorAll('.variant-option-row')],options={};
+ for(const row of rows){
+  const key=row.querySelector('.variant-option-key').value.trim(),value=row.querySelector('.variant-option-value').value.trim();
+  if(!key&&!value)continue;
+  if(!key||!value)throw new Error('نام و مقدار هر ویژگی باید هر دو تکمیل شوند.');
+  if(Object.prototype.hasOwnProperty.call(options,key))throw new Error('نام ویژگی تکراری است: '+key);
+  options[key]=value;
+ }
+ if(!Object.keys(options).length)throw new Error('حداقل یک ویژگی برای تنوع وارد کن.');
+ return options;
+}
+function fillVariantOptions(options){
+ $('variantOptionRows').innerHTML='';
+ const entries=Object.entries(options&&typeof options==='object'&&!Array.isArray(options)?options:{});
+ (entries.length?entries:[['رنگ','']]).forEach(([key,value])=>addVariantOptionRow(String(key),String(value)));
+}
+$('addVariantOptionButton').addEventListener('click',()=>addVariantOptionRow());
+fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
+async function loadVariantProducts(){
+ const data=await request('/api/admin/products?limit=100');
+ variantProducts=Array.isArray(data.items)?data.items:[];
+ fillCostProductSelect();
+ const select=$('variantProduct'),previous=select.value;
+ select.innerHTML=variantProducts.map(p=>'<option value="'+p.id+'">'+escapeHtml(String(p.name||('محصول '+p.id)))+'</option>').join('');
+ if(variantProducts.some(p=>String(p.id)===previous))select.value=previous;
+}
+async function loadVariants(){
+ showStatus('dataStatus','در حال دریافت تنوع‌های محصول...');
+ try{
+  if(!variantProducts.length)await loadVariantProducts();
+  const productId=$('variantProduct').value;
+  if(!productId){$('tableHead').innerHTML='';$('tableBody').innerHTML='';showStatus('dataStatus','ابتدا یک محصول در پنل ثبت کن.');return}
+  const data=await request('/api/admin/products/'+productId+'/variants'),items=data.items||[];
+  $('tableHead').innerHTML='<tr><th>ویژگی‌ها</th><th>کد فنی</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr>';
+  $('tableBody').innerHTML=items.map(v=>'<tr><td>'+escapeHtml(JSON.stringify(v.option_values||{}))+'</td><td>'+escapeHtml(v.sku||'—')+'</td><td>'+escapeHtml(String(v.price_toman))+'</td><td>'+escapeHtml(String(v.stock_quantity))+'</td><td>'+(v.is_active?'فعال':'غیرفعال')+'</td><td><button class="secondary" data-variant-history="'+v.id+'">گردش موجودی</button> <button class="secondary" data-variant-edit="'+v.id+'">ویرایش</button> '+(v.is_active?'<button class="danger" data-variant-disable="'+v.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
+  showStatus('dataStatus',items.length+' تنوع برای این محصول دریافت شد.');
+ }catch(e){showStatus('dataStatus','دریافت تنوع‌ها ناموفق بود: '+e.message)}
+}
+function resetVariantForm(){
+ editingVariantId=null;$('variantCostPrice').value='';$('variantSku').value='';fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
+ $('variantPrice').value='';$('variantStock').value='';$('variantImage').value='';
+ $('saveVariantButton').textContent='ثبت تنوع';$('cancelVariantButton').classList.add('hidden');
+}
+$('loadVariantProductsButton').addEventListener('click',async()=>{try{await loadVariantProducts();showStatus('dataStatus','فهرست محصولات به‌روز شد.')}catch(e){showStatus('dataStatus','دریافت محصولات ناموفق بود: '+e.message)}});
+$('variantProduct').addEventListener('change',()=>{resetVariantForm();loadVariants()});
+$('cancelVariantButton').addEventListener('click',resetVariantForm);
+$('saveVariantButton').addEventListener('click',async()=>{
+ if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
+ const productId=$('variantProduct').value,price=Number($('variantPrice').value),stock=Number($('variantStock').value);
+ const sku=$('variantSku').value.trim(),image=$('variantImage').value.trim();
+ let option_values;try{option_values=readVariantOptions()}catch(err){showStatus('dataStatus',err.message);return}
+ if(!productId||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','محصول، قیمت و موجودی معتبر را وارد کن.');return}
+ const body={option_values,price_toman:price,stock_quantity:stock,sku:sku||null,image_url:image||null};
+ if(editingVariantId&&Number.isSafeInteger(window.__variantCurrentStock)&&window.__variantCurrentStock!==stock){
+  const reason=window.prompt('دلیل تغییر موجودی این تنوع را بنویس (حداکثر ۵۰۰ نویسه):');
+  if(reason===null)return;
+  if(!reason.trim()||reason.trim().length>500){showStatus('dataStatus','برای تغییر موجودی تنوع، دلیل معتبر لازم است.');return}
+  body.note=reason.trim();
+ }
+ try{
+  const path=editingVariantId?'/api/admin/variants/'+editingVariantId:'/api/admin/products/'+productId+'/variants';
+  await request(path,{method:editingVariantId?'PATCH':'POST',body:JSON.stringify(body)});
+  showStatus('dataStatus',editingVariantId?'تنوع ویرایش شد.':'تنوع جدید ثبت شد.');resetVariantForm();await loadVariants();
+ }catch(e){showStatus('dataStatus','ذخیره تنوع ناموفق بود: '+e.message)}
+});
+function downloadVariantTemplate(){
+ const tsv=[['sku','price_toman','stock_quantity','رنگ','سایز','image_url'],
+ ['PAD-BLK-42','450000','12','مشکی','۴۲',''],
+ ['PAD-RED-42','450000','8','قرمز','۴۲','']].map(row=>row.join('\t')).join('\n');
+ const blob=new Blob(['\uFEFF'+tsv],{type:'text/tab-separated-values;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='variant-import-template.tsv';a.click();URL.revokeObjectURL(url);
+}
+$('downloadVariantTemplateButton').addEventListener('click',downloadVariantTemplate);
+$('importVariantRowsButton').addEventListener('click',async()=>{
+ if(!token){showStatus('variantBulkStatus','ابتدا وارد حساب مدیر شو.');return}
+ const productId=$('variantProduct').value,raw=$('variantBulkData').value.trim();
+ if(!productId){showStatus('variantBulkStatus','ابتدا محصول موردنظر را انتخاب کن.');return}
+ if(!raw){showStatus('variantBulkStatus','اطلاعات Excel را در کادر جای‌گذاری کن.');return}
+ const lines=raw.split(/\r?\n/).filter(line=>line.trim()!==''),headers=lines.shift().split('\t').map(x=>x.trim());
+ const required=['sku','price_toman','stock_quantity'];
+ if(required.some(key=>!headers.includes(key))||new Set(headers).size!==headers.length){showStatus('variantBulkStatus','سرستون‌ها باید یکتا باشند و sku، price_toman و stock_quantity را داشته باشند.');return}
+ const imageIndex=headers.indexOf('image_url'),attributeIndexes=headers.map((h,i)=>({h,i})).filter(x=>!required.includes(x.h)&&x.h!=='image_url');
+ if(!attributeIndexes.length){showStatus('variantBulkStatus','حداقل یک ستون ویژگی مثل رنگ یا سایز اضافه کن.');return}
+ const rows=[];
+ for(let i=0;i<lines.length;i++){
+  const cells=lines[i].split('\t'),value=key=>cells[headers.indexOf(key)]??'';
+  const option_values={};for(const col of attributeIndexes){const v=value(col.h).trim();if(v)option_values[col.h]=v}
+  const price=Number(importDigits(value('price_toman').trim())),stock=Number(importDigits(value('stock_quantity').trim()));
+  if(!Object.keys(option_values).length||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('variantBulkStatus','ردیف '+(i+2)+': ویژگی، قیمت یا موجودی معتبر نیست.');return}
+  rows.push({sku:value('sku').trim()||null,price_toman:price,stock_quantity:stock,option_values,image_url:imageIndex>=0?(value('image_url').trim()||null):null});
+ }
+ let total=0;
+ for(let offset=0;offset<rows.length;offset+=25){
+  const batch=rows.slice(offset,offset+25);
+  try{
+   const result=await request('/api/admin/products/'+productId+'/variants/bulk',{method:'POST',body:JSON.stringify({items:batch})});
+   total+=result.imported_count||batch.length;
+   showStatus('variantBulkStatus',total+' از '+rows.length+' تنوع ثبت شد...');
+  }catch(e){showStatus('variantBulkStatus','در بسته '+(Math.floor(offset/25)+1)+' خطا رخ داد: '+e.message+'؛ تا اینجا '+total+' تنوع ثبت شده است.');await loadVariants();return}
+ }
+ $('variantBulkData').value='';showStatus('variantBulkStatus',total+' تنوع با موفقیت ثبت شد.');await loadVariants();
+});
 $('tableBody').addEventListener('click',async e=>{
+ const shipmentButton=e.target.closest('[data-shipment]');
+ if(shipmentButton){
+  const carrier=prompt('نام شرکت حمل‌ونقل:',shipmentButton.dataset.carrier||'');if(carrier===null)return;
+  const tracking=prompt('کد رهگیری:',shipmentButton.dataset.tracking||'');if(tracking===null)return;
+  const trackingUrl=prompt('پیوند رهگیری HTTPS (اختیاری):',shipmentButton.dataset.trackingUrl||'');if(trackingUrl===null)return;
+  try{const result=await request('/api/admin/orders/'+shipmentButton.dataset.shipment+'/shipment',{method:'PATCH',body:JSON.stringify({carrier,tracking_number:tracking,tracking_url:trackingUrl})});showStatus('dataStatus',result.message||'اطلاعات ارسال ثبت شد.');$('refreshButton').click()}
+  catch(err){showStatus('dataStatus','ثبت اطلاعات ارسال ناموفق بود: '+err.message)}
+  return;
+ }
+ const shippingButton=e.target.closest('[data-shipping-quote]');
+ if(shippingButton){
+  const feeRaw=prompt('هزینه ارسال را به تومان وارد کن:',shippingButton.dataset.currentFee||'0');
+  if(feeRaw===null)return;
+  const fee=Number(importDigits(feeRaw));
+  if(!Number.isSafeInteger(fee)||fee<0){showStatus('dataStatus','هزینه ارسال باید عدد صحیح و غیرمنفی باشد.');return}
+  const note=prompt('توضیح برای مشتری (اختیاری):','')||'';
+  try{const result=await request('/api/admin/orders/'+shippingButton.dataset.shippingQuote+'/shipping-quote',{method:'PATCH',body:JSON.stringify({shipping_fee_toman:fee,note})});showStatus('dataStatus',result.message||'هزینه ارسال ثبت شد.');$('refreshButton').click()}
+  catch(err){showStatus('dataStatus','ثبت هزینه ارسال ناموفق بود: '+err.message)}
+  return;
+ }
+  const receiveButton=e.target.closest('[data-return-receive]');
+  if(receiveButton){const resolution=prompt('تعیین تکلیف کالا را وارد کن: refund (بازپرداخت)، replacement (تعویض)، store_credit (اعتبار فروشگاه)','refund');if(!resolution)return;if(!['refund','replacement','store_credit'].includes(resolution)){showStatus('dataStatus','نوع تعیین تکلیف معتبر نیست.');return}const restock=confirm('آیا کالا پس از بررسی سالم و قابل فروش است و باید به موجودی انبار برگردد؟');if(!confirm('ثبت دریافت فیزیکی کالا و '+(restock?'افزایش موجودی انبار':'عدم افزایش موجودی')+' انجام شود؟'))return;try{const result=await request('/api/admin/returns/'+receiveButton.dataset.returnId+'/receive',{method:'PATCH',body:JSON.stringify({resolution,restock})});showStatus('dataStatus',result.message||'دریافت کالا ثبت شد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','ثبت دریافت کالا ناموفق بود: '+err.message)}return;}
+  const closeReturnButton=e.target.closest('[data-return-close]');
+  if(closeReturnButton){const reference=prompt('شماره پیگیری واقعی سفارش جایگزین یا اعتبار صادرشده را وارد کن:','');if(!reference||!reference.trim())return;if(!confirm('آیا تعویض کالا یا صدور اعتبار واقعاً انجام شده است؟ این ثبت فقط سابقه را تکمیل می‌کند.'))return;try{const result=await request('/api/admin/returns/'+closeReturnButton.dataset.returnId+'/close',{method:'POST',body:JSON.stringify({resolution_reference:reference.trim()})});showStatus('dataStatus',result.message||'درخواست مرجوعی بسته شد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','بستن مرجوعی ناموفق بود: '+err.message)}return;}
+  const refundButton=e.target.closest('[data-return-refund]');
+  if(refundButton){const max=Number(refundButton.dataset.returnMax),raw=prompt('مبلغی که واقعاً به مشتری بازپرداخت شده (تومان)؛ حداکثر '+max,max);if(raw===null)return;const amount=Number(importDigits(raw));if(!Number.isSafeInteger(amount)||amount<1||amount>max){showStatus('dataStatus','مبلغ بازپرداخت معتبر نیست.');return}const reference=prompt('شماره پیگیری واقعی انتقال وجه:','');if(!reference||!reference.trim())return;if(!confirm('آیا وجه واقعاً به مشتری منتقل شده و شماره پیگیری درست است؟ این ثبت فقط سابقه حسابداری است و پولی منتقل نمی‌کند.'))return;try{const result=await request('/api/admin/returns/'+refundButton.dataset.returnId+'/refund',{method:'POST',body:JSON.stringify({refund_amount_toman:amount,refund_reference:reference.trim()})});showStatus('dataStatus',result.message||'سابقه بازپرداخت ثبت شد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','ثبت بازپرداخت ناموفق بود: '+err.message)}return;}
+  const returnButton=e.target.closest('[data-return-review]');
+  if(returnButton){const decision=returnButton.dataset.returnReview;if(!confirm(decision==='approved'?'درخواست مرجوعی تأیید اولیه شود؟ این کار به معنی بازپرداخت وجه یا افزایش موجودی نیست.':'این درخواست مرجوعی رد شود؟'))return;const admin_note=prompt('توضیح مدیر (اختیاری):','')||'';try{const result=await request('/api/admin/returns/'+returnButton.dataset.returnId+'/review',{method:'PATCH',body:JSON.stringify({decision,admin_note})});showStatus('dataStatus',result.message||'بررسی مرجوعی ثبت شد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','بررسی مرجوعی ناموفق بود: '+err.message)}return;}
+  const reviewButton=e.target.closest('[data-review-status]');
+  if(reviewButton){
+   const decision=reviewButton.dataset.reviewStatus;
+   if(!confirm(decision==='approved'?'این دیدگاه منتشر شود؟':'این دیدگاه رد شود؟'))return;
+   try{await request('/api/admin/reviews/'+reviewButton.dataset.reviewId+'/moderate',{method:'PATCH',body:JSON.stringify({status:decision})});showStatus('dataStatus',decision==='approved'?'دیدگاه تأیید و برای مشتریان نمایش داده شد.':'دیدگاه رد شد.');$('refreshButton').click()}
+   catch(err){showStatus('dataStatus','بررسی دیدگاه ناموفق بود: '+err.message)}
+   return;
+  }
  const paymentButton=e.target.closest('[data-pay-review]');
  if(paymentButton){
   const decision=paymentButton.dataset.payReview;
@@ -153,6 +1110,49 @@ $('tableBody').addEventListener('click',async e=>{
   if(!confirm(question))return;
   try{const result=await request('/api/admin/payments/'+paymentButton.dataset.payId+'/review',{method:'PATCH',body:JSON.stringify({decision})});showStatus('dataStatus',result.message||'نتیجه بررسی ثبت شد.');$('refreshButton').click()}
   catch(err){showStatus('dataStatus','بررسی پرداخت انجام نشد: '+err.message)}
+  return;
+ }
+ const productEdit=e.target.closest('[data-product-edit]'),productDisable=e.target.closest('[data-product-disable]');
+ if(productEdit){
+   try{
+    await loadProductMeta();const item=productItems.find(p=>String(p.id)===productEdit.dataset.productEdit);if(!item)return;
+    editingProductId=item.id;$('productName').value=item.name||'';$('productSlug').value=item.slug||'';$('productSku').value=item.sku||'';$('productCategory').value=item.category_id||'';$('productBrand').value=item.brand_id||'';$('productCountry').value=item.country_of_origin||'';$('productPrice').value=item.price_toman;$('productStock').value=item.stock_quantity;$('productImage').value=item.image_url||'';$('productDescription').value=item.description||'';
+    try{const specs=await request('/api/products/'+item.id+'/attributes');$('productAttributes').value=JSON.stringify(Object.fromEntries((specs.items||[]).map(x=>[x.name,x.value])),null,2)}catch{$('productAttributes').value='{}'}
+    const detail=await request('/api/admin/products/'+item.id+'/detail');
+    $('productOriginalPrice').value=detail.item.original_price_toman??'';$('productTechnicalCode').value=detail.item.technical_code||'';
+    $('productSimilarIds').value=(detail.relations||[]).filter(x=>x.type==='similar').map(x=>x.product_id).join(', ');
+    $('productComplementaryIds').value=(detail.relations||[]).filter(x=>x.type==='complementary').map(x=>x.product_id).join(', ');
+    const imgs=detail.images||[];$('productDetailExisting').textContent='تصاویر ثبت‌شده: '+imgs.length+' مورد'+(imgs.length?'؛ '+imgs.map(x=>x.image_url).join(' | '):'')+'. تصاویر قبلی حذف نمی‌شوند؛ نشانی‌های جدید را در کادر تصاویر بیشتر وارد کن.';
+    $('saveProductButton').textContent='ذخیره تغییرات';$('cancelProductButton').classList.remove('hidden');$('productTools').scrollIntoView({behavior:'smooth',block:'start'})
+   }
+  catch(err){showStatus('dataStatus','دریافت اطلاعات محصول ناموفق بود: '+err.message)}
+ }
+ if(productDisable){if(!confirm('محصول غیرفعال شود؟ اطلاعات، سفارش‌ها و سوابق آن حذف نمی‌شوند.'))return;try{await request('/api/admin/products/'+productDisable.dataset.productDisable,{method:'DELETE'});showStatus('dataStatus','محصول غیرفعال شد؛ اطلاعات حذف نشد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','غیرفعال‌سازی محصول ناموفق بود: '+err.message)}return}
+ const variantHistory=e.target.closest('[data-variant-history]');
+ if(variantHistory){
+  try{
+   const data=await request('/api/admin/variants/'+variantHistory.dataset.variantHistory+'/history');
+   const variant=data.variant||{},moves=data.movements||[];
+   const lines=moves.map(m=>(m.movement_type||'')+' | تغییر: '+m.quantity_change+' | '+(m.note||'بدون توضیح')+' | '+(m.admin_name||'مدیر')+' | '+(m.created_at||'')).join('\\n');
+   showStatus('dataStatus','گردش موجودی تنوع '+JSON.stringify(variant.option_values||{})+' | موجودی فعلی: '+Number(variant.stock_quantity||0)+'\\n'+(lines||'برای این تنوع سابقه‌ای ثبت نشده است.'));
+  }catch(err){showStatus('dataStatus','دریافت گردش موجودی تنوع ناموفق بود: '+err.message)}
+  return;
+ }
+ const variantEdit=e.target.closest('[data-variant-edit]'),variantDisable=e.target.closest('[data-variant-disable]');
+ if(variantEdit){
+  try{
+   const data=await request('/api/admin/products/'+$('variantProduct').value+'/variants');
+   const item=(data.items||[]).find(v=>String(v.id)===variantEdit.dataset.variantEdit);if(!item)return;
+   editingVariantId=item.id;window.__variantCurrentStock=Number(item.stock_quantity);$('variantSku').value=item.sku||'';fillVariantOptions(item.option_values||{});
+   $('variantPrice').value=item.price_toman;$('variantStock').value=item.stock_quantity;$('variantImage').value=item.image_url||'';$('variantCostPrice').value='';
+   $('saveVariantButton').textContent='ذخیره تغییرات';$('cancelVariantButton').classList.remove('hidden');
+   $('variantTools').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){showStatus('dataStatus','دریافت تنوع ناموفق بود: '+err.message)}
+ }
+ if(variantDisable){
+  if(!confirm('این تنوع غیرفعال شود؟ اطلاعات و سابقه آن حذف نمی‌شوند.'))return;
+  try{await request('/api/admin/variants/'+variantDisable.dataset.variantDisable,{method:'DELETE'});showStatus('dataStatus','تنوع غیرفعال شد؛ اطلاعات حذف نشد.');await loadVariants()}
+  catch(err){showStatus('dataStatus','غیرفعال‌سازی ناموفق بود: '+err.message)}
   return;
  }
  const edit=e.target.closest('[data-cat-edit]'),disable=e.target.closest('[data-cat-disable]');
@@ -170,6 +1170,583 @@ $('tableBody').addEventListener('click',async e=>{
   catch(err){showStatus('dataStatus','غیرفعال‌سازی ناموفق بود: '+err.message)}
  }
 });
+
+async function refreshCatalogBrands(){
+ const d=await request('/api/admin/brands'),items=d.items||[];
+ $('catalogBrandList').innerHTML=items.map(b=>'<div>'+escapeHtml(b.name)+' · '+(b.is_active?'فعال':'غیرفعال')+' '+(b.is_active?'<button class="danger" data-brand-disable="'+b.id+'">غیرفعال‌سازی</button>':'')+'</div>').join('')||'برندی ثبت نشده است.';
+}
+async function refreshCatalogAttributes(){
+ const d=await request('/api/admin/product-attributes'),items=d.items||[];
+ $('catalogAttributeList').innerHTML=items.map(a=>'<div>'+escapeHtml(a.name)+(a.unit?' ('+escapeHtml(a.unit)+')':'')+'</div>').join('')||'ویژگی ثبت نشده است.';
+}
+$('saveCatalogBrandButton').addEventListener('click',async()=>{
+ const name=$('catalogBrandName').value.trim(),slug=$('catalogBrandSlug').value.trim(),logo=$('catalogBrandLogo').value.trim();
+ if(!name||!slug||(logo&&!/^https:\/\//i.test(logo))){showStatus('dataStatus','نام و شناسه برند لازم است؛ لوگو باید HTTPS باشد.');return}
+ try{await request('/api/admin/brands',{method:'POST',body:JSON.stringify({name,slug,description:$('catalogBrandDescription').value.trim()||null,logo_url:logo||null})});await refreshCatalogBrands();await loadProductMeta();showStatus('dataStatus','برند ثبت شد.')}
+ catch(e){showStatus('dataStatus','ثبت برند ناموفق بود: '+e.message)}
+});
+$('refreshCatalogBrandsButton').addEventListener('click',()=>refreshCatalogBrands().catch(e=>showStatus('dataStatus',e.message)));
+$('saveCatalogAttributeButton').addEventListener('click',async()=>{
+ const name=$('catalogAttributeName').value.trim(),unit=$('catalogAttributeUnit').value.trim();
+ if(!name){showStatus('dataStatus','نام ویژگی را وارد کن.');return}
+ try{await request('/api/admin/product-attributes',{method:'POST',body:JSON.stringify({name,unit:unit||null,is_filterable:true,sort_order:0})});await refreshCatalogAttributes();showStatus('dataStatus','ویژگی ثبت شد.')}
+ catch(e){showStatus('dataStatus','ثبت ویژگی ناموفق بود: '+e.message)}
+});
+$('refreshCatalogAttributesButton').addEventListener('click',()=>refreshCatalogAttributes().catch(e=>showStatus('dataStatus',e.message)));
+$('catalogBrandList').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-brand-disable]');if(!b)return;
+ if(!confirm('برند غیرفعال شود؟ اطلاعات محصولات حذف نمی‌شود.'))return;
+ try{await request('/api/admin/brands/'+b.dataset.brandDisable,{method:'DELETE'});await refreshCatalogBrands();await loadProductMeta()}
+ catch(err){showStatus('dataStatus',err.message)}
+});
+$('tableBody').addEventListener('change',e=>{if(e.target.matches('.catalog-product-select'))$('selectedProductsCount').textContent=document.querySelectorAll('.catalog-product-select:checked').length+' محصول انتخاب شده'});
+$('exportProductsButton').addEventListener('click',async()=>{
+ const button=$('exportProductsButton');button.disabled=true;
+ try{
+  if(!token)throw new Error('ابتدا وارد حساب مدیر شو.');
+  await loadImportLibrary();let all=[],offset=0,limit=100;
+  while(true){
+   const page=await request('/api/admin/products?limit='+limit+'&offset='+offset),items=page.items||[];
+   all=all.concat(items);offset+=items.length;
+   showStatus('dataStatus','در حال دریافت همه محصولات برای خروجی: '+all.length+' مورد...');
+   if(items.length<limit)break;
+   if(offset>=100000)throw new Error('برای جلوگیری از دریافت نامحدود، سقف خروجی ۱۰۰ هزار محصول است.');
+  }
+  if(!all.length)throw new Error('محصولی برای خروجی پیدا نشد.');
+  const rows=all.map(p=>({شناسه:p.id,نام:p.name,کدکالا:p.sku||'',نشانی:p.slug,دسته:p.category_id||'',برند:p.brand_id||'',قیمت_تومان:p.price_toman,موجودی:p.stock_quantity,کشورسازنده:p.country_of_origin||'',تصویر:p.image_url||'',وضعیت:p.is_active?'فعال':'غیرفعال'}));
+  const ws=window.XLSX.utils.json_to_sheet(rows),wb=window.XLSX.utils.book_new();window.XLSX.utils.book_append_sheet(wb,ws,'محصولات');window.XLSX.writeFile(wb,'products-export-all.xlsx');
+  showStatus('dataStatus','خروجی Excel کامل آماده شد: '+rows.length+' محصول. اطلاعات بهای خرید و سود در این فایل وجود ندارد.');
+ }catch(e){showStatus('dataStatus','خروجی Excel ناموفق بود: '+e.message)}
+ finally{button.disabled=false}
+});
+$('applyBulkPriceButton').addEventListener('click',async()=>{
+ const ids=Array.from(document.querySelectorAll('.catalog-product-select:checked')).map(x=>Number(x.dataset.productId)),amount=Number(importDigits($('bulkPriceAmount').value)),operation=$('bulkPriceOperation').value;
+ if(!ids.length||!Number.isSafeInteger(amount)||amount<0){showStatus('dataStatus','محصول انتخاب کن و مقدار معتبر وارد کن.');return}
+ if(!confirm('قیمت پایه '+ids.length+' محصول تغییر کند؟ قیمت تنوع‌ها جداگانه است.'))return;
+ try{const r=await request('/api/admin/products/bulk-price',{method:'POST',body:JSON.stringify({product_ids:ids,operation,amount})});showStatus('dataStatus',r.updated_count+' قیمت به‌روزرسانی شد.');$('refreshButton').click()}
+ catch(e){showStatus('dataStatus','تغییر قیمت ناموفق بود: '+e.message)}
+});
+
+
+const adminRoleNames={owner:'مدیر اصلی',manager:'مدیر مجموعه',catalog:'مدیر کالا',orders:'مدیر سفارش‌ها',warehouse:'انباردار',support:'پشتیبانی'};
+async function loadAdminAccounts(){
+ showStatus('adminManagementStatus','در حال دریافت فهرست کارکنان...');
+ try{
+  const data=await request('/api/admin/admins');
+  $('adminsList').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');
+   card.style.cssText='border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px';
+   const title=document.createElement('strong');title.textContent=item.full_name+' · '+(adminRoleNames[item.role]||item.role);
+   const meta=document.createElement('div');meta.className='muted';meta.textContent=item.phone+' · '+(item.is_active?'فعال':'غیرفعال')+' · شناسه '+item.id;
+   const actions=document.createElement('div');actions.className='actions';
+   const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='ویرایش نام و نقش';
+   edit.addEventListener('click',async()=>{
+    const name=prompt('نام و نام خانوادگی:',item.full_name);if(name===null)return;
+    const phone=prompt('شماره موبایل:',item.phone);if(phone===null)return;
+    const role=prompt('نقش را وارد کن: owner, manager, catalog, orders, warehouse, support',item.role);if(role===null)return;
+    try{await request('/api/admin/admins/'+item.id,{method:'PATCH',body:JSON.stringify({full_name:name,phone,role})});await loadAdminAccounts();showStatus('adminManagementStatus','اطلاعات کارمند ذخیره شد.')}
+    catch(e){showStatus('adminManagementStatus','ویرایش ناموفق بود: '+e.message)}
+   });
+   const password=document.createElement('button');password.type='button';password.className='secondary';password.textContent='تغییر رمز';
+   password.addEventListener('click',async()=>{
+    const value=prompt('رمز جدید را وارد کن (حداقل ۱۲ نویسه):');if(value===null)return;
+    try{await request('/api/admin/admins/'+item.id,{method:'PATCH',body:JSON.stringify({password:value})});showStatus('adminManagementStatus','رمز عبور تغییر کرد.')}
+    catch(e){showStatus('adminManagementStatus','تغییر رمز ناموفق بود: '+e.message)}
+   });
+   const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';toggle.textContent=item.is_active?'غیرفعال‌کردن':'فعال‌کردن';
+   toggle.addEventListener('click',async()=>{
+    if(!confirm((item.is_active?'حساب این کارمند غیرفعال':'حساب این کارمند فعال')+' شود؟'))return;
+    try{await request('/api/admin/admins/'+item.id,{method:'PATCH',body:JSON.stringify({is_active:!item.is_active})});await loadAdminAccounts();showStatus('adminManagementStatus','وضعیت حساب تغییر کرد.')}
+    catch(e){showStatus('adminManagementStatus','تغییر وضعیت ناموفق بود: '+e.message)}
+   });
+   actions.append(edit,password,toggle);card.append(title,meta,actions);$('adminsList').append(card);
+  });
+  showStatus('adminManagementStatus',(data.items||[]).length+' حساب کاربری دریافت شد.');
+ }catch(e){showStatus('adminManagementStatus','دریافت کارکنان ناموفق بود: '+e.message)}
+}
+$('createAdminButton').addEventListener('click',async()=>{
+ const body={full_name:$('newAdminName').value.trim(),phone:$('newAdminPhone').value.trim(),role:$('newAdminRole').value,password:$('newAdminPassword').value};
+ if(!body.full_name||!body.phone||body.password.length<12){showStatus('adminManagementStatus','نام، شماره موبایل و رمز حداقل ۱۲ نویسه‌ای را وارد کن.');return}
+ if(!confirm('حساب کارمند با نقش «'+(adminRoleNames[body.role]||body.role)+'» ایجاد شود؟'))return;
+ try{await request('/api/admin/admins',{method:'POST',body:JSON.stringify(body)});$('newAdminName').value='';$('newAdminPhone').value='';$('newAdminPassword').value='';await loadAdminAccounts();showStatus('adminManagementStatus','حساب کارمند ساخته شد.')}
+ catch(e){showStatus('adminManagementStatus','ساخت حساب ناموفق بود: '+e.message)}
+});
+$('reloadAdminsButton').addEventListener('click',loadAdminAccounts);
+let adminActivityOffset=0;
+const auditActivityOptions=$('activityAction').innerHTML;
+function configureActivityActions(){
+ if($('activitySource').value==='inventory')$('activityAction').innerHTML='<option value="">همه گردش‌ها</option><option value="initial">موجودی اولیه</option><option value="purchase">ورود از خرید</option><option value="adjustment">اصلاح دستی</option><option value="return">بازگشت مرجوعی</option>';
+ else $('activityAction').innerHTML=auditActivityOptions;
+}
+$('activitySource').addEventListener('change',()=>{configureActivityActions();loadAdminActivity(true)});
+async function loadAdminActivity(reset=true){
+ if(reset)adminActivityOffset=0;
+ showStatus('adminActivityStatus','در حال دریافت سوابق...');
+ try{
+  const params=new URLSearchParams({limit:'50',offset:String(adminActivityOffset),source:$('activitySource').value});
+  if($('activityFrom').value)params.set('from',$('activityFrom').value);
+  if($('activityTo').value)params.set('to',$('activityTo').value);
+  if($('activityStaff').value.trim())params.set('staff',$('activityStaff').value.trim());
+  if($('activityAction').value)params.set('action',$('activityAction').value);
+  const data=await request('/api/admin/admin-activity?'+params.toString());
+  if(reset)$('adminActivityList').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
+   const title=document.createElement('strong');title.textContent=($('activitySource').value==='inventory'?{'initial':'موجودی اولیه','purchase':'ورود از خرید','adjustment':'اصلاح موجودی','return':'بازگشت مرجوعی'}:{ 'product.create':'ثبت محصول','product.update':'ویرایش محصول','product.deactivate':'غیرفعال‌سازی محصول','variant.update':'ویرایش تنوع','variant.stock_adjustment':'اصلاح موجودی تنوع','variant.initial_stock':'ثبت موجودی اولیه تنوع','variant.deactivate':'غیرفعال‌سازی تنوع','order.status_change':'تغییر وضعیت سفارش','order.shipping_quote':'تعیین هزینه ارسال','order.shipment_update':'ثبت یا اصلاح رهگیری مرسوله','return.review':'بررسی مرجوعی','return.receive':'دریافت فیزیکی مرجوعی','return.refund.record':'ثبت بازپرداخت مرجوعی','return.close':'بستن مرجوعی','inventory.adjustment':'اصلاح دستی موجودی','purchase_order.receive':'دریافت سفارش خرید','product.bulk_import_update':'به‌روزرسانی گروهی محصول','admin.create':'ایجاد کارمند','admin.update':'ویرایش کارمند','admin.password_change':'تغییر رمز کارمند' })[item.action]||item.action;
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'کارمند نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
+   const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';
+   if($('activitySource').value==='inventory'){
+    const movement=item.after_data||{};
+    const quantity=Number(movement.quantity_change||0);
+    const variant=movement.option_values&&Object.keys(movement.option_values).length?' · ویژگی‌ها: '+JSON.stringify(movement.option_values):'';
+    detail.textContent='کالا: '+(movement.item_name||'—')+' · کد: '+(movement.sku||'—')+variant+'\nمقدار تغییر: '+(quantity>0?'+':'')+quantity+' عدد\nدلیل: '+(movement.note||'ثبت نشده');
+   }else detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
+   card.append(title,meta,detail);$('adminActivityList').append(card);
+  });
+  const count=(data.items||[]).length;
+  adminActivityOffset+=count;
+  $('nextAdminActivityButton').disabled=adminActivityOffset>=data.total;
+  showStatus('adminActivityStatus',(data.total||0)+' سابقه در کل؛ '+count+' مورد در این صفحه نمایش داده شد.');
+ }catch(e){showStatus('adminActivityStatus','دریافت سوابق ناموفق بود: '+e.message)}
+}
+$('loadAdminActivityButton').addEventListener('click',()=>loadAdminActivity(true));
+$('nextAdminActivityButton').addEventListener('click',()=>loadAdminActivity(false));
+$('resetAdminActivityButton').addEventListener('click',()=>{['activityFrom','activityTo','activityStaff'].forEach(id=>$(id).value='');$('activitySource').value='audit';configureActivityActions();$('activityAction').value='';loadAdminActivity(true)});
+
+let inventorySummaryOffset=0;
+function renderInventorySummaryTotals(summary){
+ const labels=[['موجودی ابتدای دوره',summary.opening_stock],['ورودی دوره',summary.incoming],['خروجی دوره',summary.outgoing],['خالص اصلاحات',summary.adjustment_net],['موجودی پایان دوره',summary.closing_stock]];
+ $('inventorySummaryTotals').innerHTML='';
+ labels.forEach(([label,value])=>{
+  const card=document.createElement('div');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
+  const name=document.createElement('small');name.className='muted';name.textContent=label;
+  const number=document.createElement('strong');number.textContent=Number(value||0).toLocaleString('fa-IR')+' عدد';
+  card.append(name,number);$('inventorySummaryTotals').append(card);
+ });
+}
+async function loadInventorySummary(reset=true){
+ if(reset)inventorySummaryOffset=0;
+ const from=$('inventorySummaryFrom').value,to=$('inventorySummaryTo').value;
+ if(!from||!to||to<from){showStatus('inventorySummaryStatus','تاریخ شروع و پایان معتبر را انتخاب کن.');return}
+ showStatus('inventorySummaryStatus','در حال محاسبه موجودی...');
+ try{
+  const params=new URLSearchParams({from,to,limit:'50',offset:String(inventorySummaryOffset)});
+  if($('inventorySummarySearch').value.trim())params.set('q',$('inventorySummarySearch').value.trim());
+  const data=await request('/api/admin/inventory-summary?'+params.toString());
+  renderInventorySummaryTotals(data.summary||{});
+  if(reset)$('inventorySummaryList').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
+   const title=document.createElement('strong');title.textContent=(item.product_name||'کالای بدون نام')+(item.item_type==='variant'?' · تنوع':' · محصول');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent='کد: '+(item.sku||'—')+' · '+(item.is_active?'فعال':'غیرفعال');
+   const numbers=document.createElement('div');numbers.style.cssText='display:flex;flex-wrap:wrap;gap:8px;font-size:12px';
+   [['ابتدا',item.opening_stock],['ورود',item.incoming],['خروج',item.outgoing],['اصلاح خالص',item.adjustment_net],['پایان',item.closing_stock]].forEach(([label,value])=>{
+    const span=document.createElement('span');span.textContent=label+': '+Number(value||0).toLocaleString('fa-IR');numbers.append(span);
+   });
+   card.append(title,meta,numbers);$('inventorySummaryList').append(card);
+  });
+  inventorySummaryOffset+=(data.items||[]).length;
+  $('nextInventorySummaryButton').disabled=inventorySummaryOffset>=Number(data.summary?.item_count||0);
+  showStatus('inventorySummaryStatus','گزارش '+Number(data.summary?.item_count||0).toLocaleString('fa-IR')+' کالا و تنوع؛ '+(data.items||[]).length+' مورد در این صفحه. مبنا: '+data.basis);
+ }catch(e){showStatus('inventorySummaryStatus','محاسبه گزارش ناموفق بود: '+e.message)}
+}
+$('loadInventorySummaryButton').addEventListener('click',()=>loadInventorySummary(true));
+$('nextInventorySummaryButton').addEventListener('click',()=>loadInventorySummary(false));
+$('resetInventorySummaryButton').addEventListener('click',()=>{['inventorySummaryFrom','inventorySummaryTo','inventorySummarySearch'].forEach(id=>$(id).value='');inventorySummaryOffset=0;$('inventorySummaryTotals').innerHTML='';$('inventorySummaryList').innerHTML='';$('nextInventorySummaryButton').disabled=true;showStatus('inventorySummaryStatus','فیلترها پاک شدند.');});
+
+let physicalCountId=null,physicalCountOffset=0,physicalCountTotal=0,physicalCountFinalized=false;
+async function loadPhysicalCountSessions(){
+ showStatus('physicalCountStatus','در حال دریافت برگه‌های شمارش...');
+ try{
+  const data=await request('/api/admin/inventory-counts');
+  $('physicalCountSessions').innerHTML='';
+  (data.items||[]).forEach(s=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
+   const info=document.createElement('div');info.style.cssText='display:grid;gap:4px';
+   const title=document.createElement('strong');title.textContent='برگه شماره '+s.id+' · '+(s.status==='finalized'?'نهایی‌شده':'پیش‌نویس');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=[s.category_name||'همه دسته‌بندی‌ها',s.brand_name||'همه برندها',(s.warehouse_location_name?(s.warehouse_location_code+' · '+s.warehouse_location_name):'همه محل‌ها'),s.location_label||'بدون توضیح محل',s.assigned_to_name?'مسئول: '+s.assigned_to_name:'بدون مسئول',s.note||'بدون توضیح','ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0)].join(' · ');
+   info.append(title,meta);
+   const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='بازکردن';open.addEventListener('click',()=>openPhysicalCount(s.id));
+   card.append(info,open);$('physicalCountSessions').append(card);
+  });
+  showStatus('physicalCountStatus','تعداد برگه‌ها: '+(data.items||[]).length+' · برگه‌های اخیر نمایش داده شدند.');
+ }catch(e){showStatus('physicalCountStatus','دریافت برگه‌ها ناموفق بود: '+e.message)}
+}
+async function openPhysicalCount(id,reset=true){
+ physicalCountId=id;if(reset)physicalCountOffset=0;
+ $('physicalCountWorkspace').classList.remove('hidden');
+ await loadPhysicalCountPage(true);
+}
+async function loadPhysicalCountPage(reset=false){
+ if(!physicalCountId)return;
+ if(reset)physicalCountOffset=0;
+ showStatus('physicalCountItemsStatus','در حال دریافت ردیف‌ها...');
+ try{
+  const q=$('physicalCountSearch').value.trim();
+  const params=new URLSearchParams({limit:'50',offset:String(physicalCountOffset)});
+  if(q)params.set('q',q);
+  const data=await request('/api/admin/inventory-counts/'+physicalCountId+'?'+params.toString());
+  physicalCountFinalized=data.item.status==='finalized';physicalCountTotal=Number(data.total||0);
+  $('physicalCountTitle').textContent='برگه شماره '+data.item.id+' · '+(physicalCountFinalized?'نهایی‌شده':'پیش‌نویس');
+  if(reset)$('physicalCountItems').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:7px';
+   const name=document.createElement('strong');name.textContent=(item.product_name||'کالای بدون نام')+(item.item_type==='variant'?' · تنوع':' · محصول');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent='کد: '+(item.sku||'—')+(item.option_values?' · '+JSON.stringify(item.option_values):'')+' · موجودی سیستم: '+Number(item.system_quantity).toLocaleString('fa-IR');
+   const fields=document.createElement('div');fields.className='grid';
+   const qtyLabel=document.createElement('label');qtyLabel.className='field';qtyLabel.textContent='تعداد شمارش‌شده';
+   const qty=document.createElement('input');qty.type='number';qty.min='0';qty.step='1';qty.max='2147483647';qty.value=item.counted_quantity===null?'':String(item.counted_quantity);qty.disabled=physicalCountFinalized;qtyLabel.append(qty);
+   const noteLabel=document.createElement('label');noteLabel.className='field';noteLabel.textContent='دلیل اختلاف (در صورت اختلاف اجباری)';
+   const note=document.createElement('input');note.maxLength=500;note.value=item.note||'';note.placeholder='مثلاً کسری یا اضافه‌شدن کالا';note.disabled=physicalCountFinalized;noteLabel.append(note);
+   fields.append(qtyLabel,noteLabel);
+   const actions=document.createElement('div');actions.className='actions';
+   const save=document.createElement('button');save.type='button';save.className='secondary';save.textContent=physicalCountFinalized?'ثبت‌شده':'ذخیره شمارش';save.disabled=physicalCountFinalized;
+   save.addEventListener('click',async()=>{
+    if(!/^\d+$/.test(qty.value)||Number(qty.value)>2147483647){showStatus('physicalCountItemsStatus','تعداد باید عدد صحیح صفر یا بیشتر باشد.');return}
+    try{await request('/api/admin/inventory-counts/'+physicalCountId+'/items/'+item.id,{method:'PATCH',body:JSON.stringify({counted_quantity:Number(qty.value),note:note.value})});showStatus('physicalCountItemsStatus','شمارش ذخیره شد. موجودی اصلی تغییر نکرده است.');save.textContent='ذخیره شد';}
+    catch(e){showStatus('physicalCountItemsStatus','ذخیره ناموفق: '+e.message)}
+   });
+   actions.append(save);card.append(name,meta,fields,actions);$('physicalCountItems').append(card);
+  });
+  physicalCountOffset+=(data.items||[]).length;
+  $('nextPhysicalCountPageButton').disabled=physicalCountOffset>=physicalCountTotal;
+  $('finalizePhysicalCountButton').disabled=physicalCountFinalized;
+  showStatus('physicalCountItemsStatus','نمایش '+(data.items||[]).length+' ردیف از '+physicalCountTotal+' مورد. ثبت تعدادها به‌تنهایی موجودی را تغییر نمی‌دهد.');
+ }catch(e){showStatus('physicalCountItemsStatus','دریافت ردیف‌ها ناموفق بود: '+e.message)}
+}
+let warehouseLocations=[];
+function renderWarehouseLocations(items){
+ warehouseLocations=items;
+ const type=$('warehouseLocationType').value;
+ const parents={zone:'warehouse',aisle:'zone',shelf:'aisle',bin:'shelf'};
+ $('warehouseLocationParent').innerHTML=type==='warehouse'?'<option value="">بدون والد</option>':'<option value="">انتخاب والد</option>';
+ items.filter(x=>x.is_active&&x.location_type===parents[type]).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.code+' · '+x.name;$('warehouseLocationParent').append(o)});
+ $('warehouseLocationList').innerHTML='';
+ items.forEach(x=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:8px';
+  const label=document.createElement('span');label.textContent=[x.code,x.name,x.parent_name||'ریشه',x.is_active?'فعال':'غیرفعال'].join(' · ');
+  row.append(label);
+  if(x.is_active){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='غیرفعال‌سازی';b.addEventListener('click',async()=>{if(!confirm('این محل فقط غیرفعال شود؟ سوابق و انتساب کالاها حذف نمی‌شوند.'))return;try{await request('/api/admin/warehouse-locations/'+x.id,{method:'PATCH',body:JSON.stringify({is_active:false})});await loadPhysicalCountPlanningOptions();}catch(e){showStatus('warehouseLocationStatus',e.message)}});row.append(b)}
+  $('warehouseLocationList').append(row);
+ });
+}
+$('warehouseLocationType').addEventListener('change',()=>renderWarehouseLocations(warehouseLocations));
+$('createWarehouseLocationButton').addEventListener('click',async()=>{
+ const type=$('warehouseLocationType').value,parent=$('warehouseLocationParent').value;
+ const body={location_type:type,parent_id:type==='warehouse'?null:Number(parent),code:$('warehouseLocationCode').value.trim(),name:$('warehouseLocationName').value.trim()};
+ if(type!=='warehouse'&&!parent){showStatus('warehouseLocationStatus','برای این نوع محل باید والد انتخاب کنی.');return}
+ try{await request('/api/admin/warehouse-locations',{method:'POST',body:JSON.stringify(body)});$('warehouseLocationCode').value='';$('warehouseLocationName').value='';showStatus('warehouseLocationStatus','محل جدید ثبت شد.');await loadPhysicalCountPlanningOptions()}catch(e){showStatus('warehouseLocationStatus','ثبت محل ناموفق بود: '+e.message)}
+});
+$('refreshWarehouseLocationsButton').addEventListener('click',()=>loadPhysicalCountPlanningOptions());
+async function loadPhysicalCountPlanningOptions(){
+ try{
+  const [categories,brands,staff,locations]=await Promise.all([request('/api/admin/categories'),request('/api/admin/inventory-counts/assignable-brands'),request('/api/admin/inventory-counts/assignable-staff'),request('/api/admin/warehouse-locations')]);
+  const categorySelect=$('physicalCountCategory'),brandSelect=$('physicalCountBrand'),staffSelect=$('physicalCountAssignee');
+  const selectedCategory=categorySelect.value,selectedBrand=brandSelect.value,selectedStaff=staffSelect.value;
+  categorySelect.innerHTML='<option value="">همه دسته‌بندی‌ها</option>';
+  (categories.items||[]).filter(x=>x.is_active).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.name;categorySelect.append(option)});
+  staffSelect.innerHTML='<option value="">بدون تخصیص</option>';
+  (staff.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.full_name;staffSelect.append(option)});
+  categorySelect.value=selectedCategory;
+  const locationSelect=$('physicalCountLocationId'),selectedLocation=locationSelect.value;
+  locationSelect.innerHTML='<option value="">همه محل‌ها</option>';
+  (locations.items||[]).filter(x=>x.is_active).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.code+' · '+item.name;locationSelect.append(option)});
+  locationSelect.value=selectedLocation;
+  renderWarehouseLocations(locations.items||[]);
+  brandSelect.innerHTML='<option value="">همه برندها</option>';
+  (brands.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.name;brandSelect.append(option)});
+  brandSelect.value=selectedBrand;staffSelect.value=selectedStaff;
+ }catch(e){showStatus('physicalCountStatus','دریافت دسته‌بندی یا کارکنان ناموفق بود: '+e.message)}
+}
+function applyPhysicalCountRole(){
+ const manager=['owner','manager'].includes(currentAdmin?.role);
+ $('warehouseLocationManager').classList.toggle('hidden',!manager);
+ $('physicalCountCreateFields').classList.toggle('hidden',!manager);
+ $('createPhysicalCountButton').classList.toggle('hidden',!manager);
+ $('finalizePhysicalCountButton').classList.toggle('hidden',!manager);
+}
+$('createPhysicalCountButton').addEventListener('click',async()=>{
+ const category=$('physicalCountCategory').value,brand=$('physicalCountBrand').value,assignee=$('physicalCountAssignee').value;
+ try{
+  const selectedLocation=$('physicalCountLocationId').value;
+  const body={note:$('physicalCountNote').value,location_label:$('physicalCountLocation').value,location_id:selectedLocation?Number(selectedLocation):null,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,assigned_to:assignee?Number(assignee):null};
+  const data=await request('/api/admin/inventory-counts',{method:'POST',body:JSON.stringify(body)});
+  $('physicalCountNote').value='';$('physicalCountLocation').value='';
+  showStatus('physicalCountStatus','برنامه شمارش شماره '+data.item.id+' ایجاد شد؛ موجودی سیستم هنوز تغییر نکرده است.');
+  await loadPhysicalCountSessions();await openPhysicalCount(data.item.id);
+ }catch(e){showStatus('physicalCountStatus','ایجاد برنامه ناموفق بود: '+e.message)}
+});
+$('refreshPhysicalCountsButton').addEventListener('click',loadPhysicalCountSessions);
+$('searchPhysicalCountButton').addEventListener('click',()=>{physicalCountOffset=0;$('physicalCountItems').innerHTML='';loadPhysicalCountPage(true)});
+$('nextPhysicalCountPageButton').addEventListener('click',()=>loadPhysicalCountPage(false));
+$('exportPhysicalCountCsvButton').addEventListener('click',async()=>{
+ if(!physicalCountId)return;
+ try{
+  const response=await fetch(base()+'/api/admin/inventory-counts/'+physicalCountId+'/export.csv',{headers:{Accept:'text/csv',Authorization:'Bearer '+token}});
+  if(!response.ok){let d={};try{d=await response.json()}catch{}throw new Error(d.error||'دریافت فایل ناموفق بود.')}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='inventory-count-'+physicalCountId+'.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+  showStatus('physicalCountItemsStatus','فایل شمارش دریافت شد. آن را با Excel باز کن و ستون counted_quantity و در صورت اختلاف ستون note را تکمیل کن.');
+ }catch(e){showStatus('physicalCountItemsStatus','خروجی فایل ناموفق بود: '+e.message)}
+});
+$('importPhysicalCountCsvButton').addEventListener('click',async()=>{
+ if(!physicalCountId)return;
+ const file=$('physicalCountCsvFile').files[0];
+ if(!file){showStatus('physicalCountItemsStatus','ابتدا فایل CSV تکمیل‌شده را انتخاب کن.');return}
+ const form=new FormData();form.append('file',file);
+ try{
+  const response=await fetch(base()+'/api/admin/inventory-counts/'+physicalCountId+'/import.csv',{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json'},body:form});
+  let data={};try{data=await response.json()}catch{}
+  if(!response.ok)throw new Error(data.error||'ورود فایل ناموفق بود.');
+  $('physicalCountCsvFile').value='';
+  showStatus('physicalCountItemsStatus',data.message+' · ردیف‌های واردشده: '+Number(data.imported_count||0).toLocaleString('fa-IR'));
+  await loadPhysicalCountPage(true);await loadPhysicalCountSessions();
+ }catch(e){showStatus('physicalCountItemsStatus','ورود فایل ناموفق بود: '+e.message)}
+});
+$('finalizePhysicalCountButton').addEventListener('click',async()=>{
+ if(!physicalCountId||physicalCountFinalized)return;
+ if(!confirm('آیا همه ردیف‌های این برگه شمارش شده‌اند؟ پس از تأیید، اختلاف‌ها به موجودی اصلی اعمال می‌شوند و برگه قابل ویرایش نخواهد بود.'))return;
+ try{const data=await request('/api/admin/inventory-counts/'+physicalCountId+'/finalize',{method:'POST',body:'{}'});showStatus('physicalCountItemsStatus',data.message+' · اختلاف اصلاح‌شده: '+Number(data.adjusted_count||0).toLocaleString('fa-IR'));await loadPhysicalCountSessions();await openPhysicalCount(physicalCountId);}
+ catch(e){showStatus('physicalCountItemsStatus','نهایی‌سازی انجام نشد: '+e.message+' · هیچ تغییر ناقصی ثبت نشد.')}
+});
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+let warehouseTransferDraft=[];
+function renderWarehouseTransferDraft(){
+ const box=$('transferDraftItems');box.innerHTML='';
+ if(!warehouseTransferDraft.length){box.textContent='هنوز کالایی اضافه نشده است.';return}
+ warehouseTransferDraft.forEach((item,index)=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-radius:8px';
+  const label=document.createElement('span');label.textContent=item.label+' · '+item.quantity+' عدد';
+  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:5px;align-items:center';
+  const minus=document.createElement('button');minus.type='button';minus.className='secondary';minus.textContent='−';minus.onclick=()=>{item.quantity--;if(item.quantity<=0)warehouseTransferDraft.splice(index,1);renderWarehouseTransferDraft()};
+  const plus=document.createElement('button');plus.type='button';plus.className='secondary';plus.textContent='+';plus.onclick=()=>{if(item.quantity<1000000)item.quantity++;renderWarehouseTransferDraft()};
+  const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='حذف ردیف';remove.onclick=()=>{warehouseTransferDraft.splice(index,1);renderWarehouseTransferDraft()};
+  controls.append(minus,plus,remove);row.append(label,controls);box.append(row);
+ });
+}
+async function loadWarehouseTransferLocations(){
+ const data=await request('/api/admin/warehouse-locations');
+ const locations=(data.items||[]).filter(x=>x.is_active);
+ for(const id of ['transferSource','transferDestination']){
+  const select=$(id),selected=select.value;select.innerHTML='<option value="">انتخاب محل</option>';
+  locations.forEach(x=>{const option=document.createElement('option');option.value=x.id;option.textContent=x.code+' · '+x.name;select.append(option)});
+  select.value=selected;
+ }
+}
+async function searchWarehouseTransferItems(){
+ const q=$('transferItemSearch').value.trim(),box=$('transferSearchResults');box.innerHTML='';
+ if(q.length<2)return;
+ try{
+  const data=await request('/api/admin/warehouse-transfer-items?q='+encodeURIComponent(q));
+  (data.items||[]).forEach(item=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px';
+   const label=document.createElement('span');label.textContent=item.label+' · '+(item.sku||'بدون کد')+' · موجودی کل '+Number(item.stock_quantity).toLocaleString('fa-IR');
+   const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='افزودن';
+   add.onclick=()=>{
+    const key=item.item_type+':'+item.item_id,existing=warehouseTransferDraft.find(x=>x.key===key);
+    if(existing){if(existing.quantity<1000000)existing.quantity++}
+    else warehouseTransferDraft.push({key,item_type:item.item_type,item_id:Number(item.item_id),quantity:1,label:item.label});
+    renderWarehouseTransferDraft();
+   };
+   row.append(label,add);box.append(row);
+  });
+  if(!data.items?.length)box.textContent='کالایی با این عبارت پیدا نشد.';
+ }catch(e){showStatus('warehouseTransferStatus','جست‌وجو ناموفق بود: '+e.message)}
+}
+async function loadWarehouseTransferHistory(){
+ const box=$('warehouseTransferHistory');box.textContent='در حال دریافت سوابق...';
+ try{
+  const data=await request('/api/admin/warehouse-transfers');box.innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const row=document.createElement('div');row.className='sub-card';
+   const title=document.createElement('strong');title.textContent='انتقال #'+item.id+' · '+item.source_code+' به '+item.destination_code;
+   const details=document.createElement('div');details.className='muted';details.textContent=(item.source_name||'')+' ← '+(item.destination_name||'')+' · '+item.item_count+' ردیف · '+item.total_quantity+' عدد · '+(item.created_by_name||'')+' · '+item.note;
+   const state=document.createElement('div');state.className='status';state.textContent=item.status==='completed'?'تکمیل‌شده':item.status==='cancelled'?'لغوشده':'در انتظار تأیید مدیر';
+   row.append(title,details,state);
+   if(item.status==='draft'&&['owner','manager'].includes(currentAdmin?.role)){
+    const complete=document.createElement('button');complete.type='button';complete.className='danger';complete.textContent='تأیید و انتقال واقعی موجودی';
+    complete.onclick=async()=>{if(!confirm('پس از تأیید، موجودی مکانی مبدأ و مقصد تغییر می‌کند. ادامه می‌دهی؟'))return;try{await request('/api/admin/warehouse-transfers/'+item.id+'/complete',{method:'POST',body:JSON.stringify({})});showStatus('warehouseTransferStatus','انتقال با موفقیت تکمیل شد.');await loadWarehouseTransferHistory()}catch(e){showStatus('warehouseTransferStatus','انتقال انجام نشد: '+e.message)}};
+    row.append(complete);
+   }
+   box.append(row);
+  });
+  if(!data.items?.length)box.textContent='هنوز انتقالی ثبت نشده است.';
+ }catch(e){box.textContent='دریافت سوابق ناموفق بود: '+e.message}
+}
+$('transferItemSearch').addEventListener('input',()=>searchWarehouseTransferItems());
+$('createWarehouseTransferButton').addEventListener('click',async()=>{
+ const source=$('transferSource').value,destination=$('transferDestination').value,note=$('transferNote').value.trim();
+ if(!source||!destination||source===destination){showStatus('warehouseTransferStatus','مبدأ و مقصد متفاوت را انتخاب کن.');return}
+ if(!warehouseTransferDraft.length){showStatus('warehouseTransferStatus','حداقل یک کالا به درخواست اضافه کن.');return}
+ try{
+  const items=warehouseTransferDraft.map(x=>x.item_type==='product'?{product_id:x.item_id,quantity:x.quantity}:{variant_id:x.item_id,quantity:x.quantity});
+  const data=await request('/api/admin/warehouse-transfers',{method:'POST',body:JSON.stringify({source_location_id:Number(source),destination_location_id:Number(destination),note,items})});
+  warehouseTransferDraft=[];renderWarehouseTransferDraft();$('transferNote').value='';
+  showStatus('warehouseTransferStatus',data.message||'درخواست انتقال ثبت شد.');await loadWarehouseTransferHistory();
+ }catch(e){showStatus('warehouseTransferStatus','ثبت درخواست ناموفق بود: '+e.message)}
+});
+$('clearWarehouseTransferButton').addEventListener('click',()=>{warehouseTransferDraft=[];renderWarehouseTransferDraft()});
+$('refreshWarehouseTransfersButton').addEventListener('click',async()=>{try{await loadWarehouseTransferLocations();await loadWarehouseTransferHistory()}catch(e){showStatus('warehouseTransferStatus',e.message)}});
+
+
+let purchaseSuppliers=[],purchaseProducts=[],purchaseLocations=[];
+function purchaseStatusText(status){return ({ordered:'در انتظار دریافت',partially_received:'دریافت‌شده به‌صورت جزئی',received:'دریافت کامل'})[status]||status}
+function purchaseOptionsText(values){if(!values||typeof values!=='object')return '';return Object.entries(values).map(([k,v])=>k+': '+v).join('، ')}
+function refreshPurchaseProductChoices(){
+ document.querySelectorAll('.purchase-line-product').forEach(select=>{
+  const selected=select.value;select.innerHTML='<option value="">انتخاب محصول</option>';
+  purchaseProducts.filter(x=>x.is_active!==false).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;select.append(o)});
+  if(purchaseProducts.some(p=>String(p.id)===selected))select.value=selected;
+ });
+}
+function addPurchaseOrderLine(){
+ const host=$('purchaseOrderLines'),row=document.createElement('div');row.className='sub-card purchase-order-line';row.style.cssText='display:grid;gap:8px;padding:10px';
+ const grid=document.createElement('div');grid.className='grid';
+ const productLabel=document.createElement('label');productLabel.className='field';productLabel.textContent='محصول اصلی';
+ const product=document.createElement('select');product.className='purchase-line-product';product.innerHTML='<option value="">انتخاب محصول</option>';
+ purchaseProducts.filter(x=>x.is_active!==false).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;product.append(o)});
+ productLabel.append(product);
+ const variantLabel=document.createElement('label');variantLabel.className='field';variantLabel.textContent='تنوع (در صورت وجود)';
+ const variant=document.createElement('select');variant.className='purchase-line-variant';variant.innerHTML='<option value="">خود محصول / بدون تنوع</option>';variant.disabled=true;variantLabel.append(variant);
+ const quantityLabel=document.createElement('label');quantityLabel.className='field';quantityLabel.textContent='تعداد سفارش';
+ const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.max='1000000';quantity.step='1';quantity.value='1';quantity.className='purchase-line-quantity';quantityLabel.append(quantity);
+ const costLabel=document.createElement('label');costLabel.className='field';costLabel.textContent='بهای خرید هر واحد (تومان، محرمانه)';
+ const cost=document.createElement('input');cost.type='number';cost.min='0';cost.step='1';cost.className='purchase-line-cost';costLabel.append(cost);
+ grid.append(productLabel,variantLabel,quantityLabel,costLabel);row.append(grid);
+ const actions=document.createElement('div');actions.className='actions';const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='حذف این قلم';remove.addEventListener('click',()=>{if(host.children.length>1)row.remove();else showStatus('purchaseOrderCreateStatus','سفارش باید حداقل یک قلم داشته باشد.')});actions.append(remove);row.append(actions);host.append(row);
+ product.addEventListener('change',async()=>{
+  variant.innerHTML='<option value="">خود محصول / بدون تنوع</option>';variant.disabled=true;
+  if(!product.value)return;
+  try{
+   const result=await request('/api/admin/products/'+product.value+'/variants');
+   const variants=(result.items||result.variants||[]).filter(v=>v.is_active);
+   variants.forEach(v=>{const option=document.createElement('option');option.value=String(v.id);option.textContent=(v.sku?v.sku+' · ':'')+purchaseOptionsText(v.option_values);variant.append(option)});
+   variant.disabled=variants.length===0;
+   if(variants.length)showStatus('purchaseOrderCreateStatus','این محصول '+variants.length+' تنوع فعال دارد؛ می‌توانی خود محصول یا یک تنوع مشخص را انتخاب کنی.');
+  }catch(e){showStatus('purchaseOrderCreateStatus','دریافت تنوع‌های محصول ناموفق بود: '+e.message)}
+ });
+}
+async function loadPurchaseWorkspace(){
+ const manager=['owner','manager'].includes(currentAdmin?.role);
+ $('purchaseManagerFields').classList.toggle('hidden',!manager);
+ $('supplierPayablesPanel').classList.toggle('hidden',!manager);
+ showStatus('purchaseOrdersStatus','در حال دریافت سفارش‌های خرید و محل‌های انبار...');
+ try{
+  const [orders,locations]=await Promise.all([request('/api/admin/purchase-orders'),request('/api/admin/warehouse-locations')]);
+  purchaseLocations=(locations.items||[]).filter(x=>x.is_active);
+  const selected=$('purchaseReceiveLocation').value;
+  $('purchaseReceiveLocation').innerHTML='<option value="">انتخاب محل فعال انبار</option>'+purchaseLocations.map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml(x.code+' · '+x.name)+'</option>').join('');
+  if(purchaseLocations.some(x=>String(x.id)===selected))$('purchaseReceiveLocation').value=selected;
+  if(manager){
+   const [suppliers,products]=await Promise.all([request('/api/admin/suppliers'),request('/api/admin/products?limit=100')]);
+   purchaseSuppliers=suppliers.items||[];purchaseProducts=products.items||[];
+   $('purchaseSupplierSelect').innerHTML='<option value="">انتخاب تأمین‌کننده</option>'+purchaseSuppliers.filter(x=>x.is_active).map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');
+   if(!$('purchaseOrderLines').children.length)addPurchaseOrderLine();
+   renderSupplierPayables(await request('/api/admin/supplier-payables'));
+   showStatus('purchaseSupplierStatus',purchaseSuppliers.length+' تأمین‌کننده دریافت شد.');
+  }
+  renderPurchaseOrders(orders.items||[]);
+  showStatus('purchaseOrdersStatus',(orders.items||[]).length+' سفارش خرید دریافت شد. مبالغ و بهای خرید فقط برای مدیران نمایش داده می‌شود.');
+ }catch(e){showStatus('purchaseOrdersStatus','دریافت اطلاعات خرید ناموفق بود: '+e.message)}
+}
+function renderSupplierPayables(data){
+ const host=$('supplierPayablesList');host.innerHTML='';
+ const items=data.items||[];
+ if(!items.length){host.textContent='در حال حاضر بدهی ثبت‌شده‌ای به تأمین‌کنندگان وجود ندارد.';showStatus('supplierPayablesStatus','گزارش بدهی تأمین‌کنندگان به‌روز است.');return}
+ for(const item of items){
+  const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0';
+  const name=document.createElement('strong');name.textContent=item.supplier_name+' · '+Number(item.orders_count)+' سفارش';
+  const amount=document.createElement('span');amount.textContent='مانده بدهی: '+toman(Number(item.payable_toman))+' تومان';
+  row.append(name,amount);host.append(row);
+ }
+ showStatus('supplierPayablesStatus',items.length+' تأمین‌کننده دارای مانده بدهی هستند.');
+}
+function renderPurchaseOrders(items){
+ const host=$('purchaseOrdersList');host.innerHTML='';
+ if(!items.length){host.textContent='هنوز سفارش خریدی ثبت نشده است.';return}
+ for(const order of items){
+  const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px';
+  const lines=order.items||[],manager=['owner','manager'].includes(currentAdmin?.role);
+  const heading=document.createElement('strong');heading.textContent=order.purchase_number+' · '+(order.supplier_name||'تأمین‌کننده نامشخص')+' · '+purchaseStatusText(order.status);
+  const summary=document.createElement('small');summary.className='muted';summary.textContent='ثبت: '+new Date(order.created_at).toLocaleString('fa-IR')+(manager?' · جمع سفارش: '+toman(Number(order.subtotal_toman))+' · پرداخت‌شده: '+toman(Number(order.paid_toman||0))+' · مانده: '+toman(Number(order.remaining_toman||0)):'');
+  card.append(heading,summary);
+  const list=document.createElement('div');list.style.cssText='display:grid;gap:7px';
+  lines.forEach(line=>{
+   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:7px';
+   const info=document.createElement('div');info.style.cssText='font-size:12px;overflow-wrap:anywhere';
+   info.textContent=(line.product_name||'محصول')+(line.variant_id?' · تنوع: '+purchaseOptionsText(line.option_values):'')+' · سفارش: '+Number(line.quantity_ordered)+' · دریافت‌شده: '+Number(line.quantity_received)+' · باقی‌مانده: '+Math.max(0,Number(line.quantity_ordered)-Number(line.quantity_received))+(manager&&line.unit_cost_toman!==null?' · بهای واحد: '+toman(Number(line.unit_cost_toman)):'');
+   const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(0,Number(line.quantity_ordered)-Number(line.quantity_received)));input.step='1';input.placeholder='تعداد دریافتی';input.dataset.receiveLine=String(line.id);input.style.cssText='width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px';input.disabled=order.status==='received'||Number(input.max)===0;
+   row.append(info,input);list.append(row);
+  });
+  card.append(list);
+  if(order.status!=='received'){
+   const button=document.createElement('button');button.type='button';button.textContent='ثبت دریافت انتخاب‌شده';button.dataset.receiveOrder=String(order.id);card.append(button);
+  }
+  if(manager&&Number(order.remaining_toman)>0&&order.status!=='cancelled'){
+   const payment=document.createElement('div');payment.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:8px';
+   const amountLabel=document.createElement('label');amountLabel.className='field';amountLabel.textContent='مبلغ پرداختی (تومان)';const amount=document.createElement('input');amount.type='number';amount.min='1';amount.max=String(order.remaining_toman);amount.step='1';amount.dataset.paymentAmount='';amountLabel.append(amount);
+   const refLabel=document.createElement('label');refLabel.className='field';refLabel.textContent='شماره پیگیری (اختیاری)';const ref=document.createElement('input');ref.maxLength=120;ref.dataset.paymentReference='';refLabel.append(ref);
+   const methodLabel=document.createElement('label');methodLabel.className='field';methodLabel.textContent='روش پرداخت';const method=document.createElement('select');method.dataset.paymentMethod='';[['bank_transfer','انتقال بانکی'],['cash','نقدی'],['card','کارت‌خوان'],['other','سایر']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;method.append(option)});methodLabel.append(method);const pay=document.createElement('button');pay.type='button';pay.textContent='ثبت پرداخت';pay.dataset.payOrder=String(order.id);payment.append(amountLabel,refLabel,methodLabel,pay);card.append(payment);
+  }
+  host.append(card);
+ }
+}
+$('searchPurchaseProductsButton').addEventListener('click',async()=>{
+ const q=$('purchaseProductSearch').value.trim();
+ if(q.length<2){showStatus('purchaseOrderCreateStatus','برای جست‌وجو حداقل دو حرف یا عدد وارد کن.');return}
+ try{const result=await request('/api/admin/products/search?q='+encodeURIComponent(q));purchaseProducts=result.items||[];refreshPurchaseProductChoices();showStatus('purchaseOrderCreateStatus',purchaseProducts.length+' نتیجه محصول پیدا شد؛ محصول موردنظر را در ردیف‌ها انتخاب کن.')}
+ catch(e){showStatus('purchaseOrderCreateStatus','جست‌وجوی محصول ناموفق بود: '+e.message)}
+});
+$('purchaseProductSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('searchPurchaseProductsButton').click()}});
+$('refreshPurchaseOrdersButton').addEventListener('click',loadPurchaseWorkspace);
+$('refreshPurchaseSuppliersButton').addEventListener('click',loadPurchaseWorkspace);
+$('addPurchaseOrderLineButton').addEventListener('click',()=>{if($('purchaseOrderLines').children.length>=100){showStatus('purchaseOrderCreateStatus','حداکثر ۱۰۰ قلم در هر سفارش مجاز است.');return}addPurchaseOrderLine()});
+$('createPurchaseSupplierButton').addEventListener('click',async()=>{
+ const payload={name:$('purchaseSupplierName').value.trim(),phone:$('purchaseSupplierPhone').value.trim(),contact_name:$('purchaseSupplierContact').value.trim(),email:$('purchaseSupplierEmail').value.trim()};
+ if(!payload.name){showStatus('purchaseSupplierStatus','نام تأمین‌کننده الزامی است.');return}
+ try{await request('/api/admin/suppliers',{method:'POST',body:JSON.stringify(payload)});['purchaseSupplierName','purchaseSupplierPhone','purchaseSupplierContact','purchaseSupplierEmail'].forEach(id=>$(id).value='');showStatus('purchaseSupplierStatus','تأمین‌کننده ثبت شد.');await loadPurchaseWorkspace()}
+ catch(e){showStatus('purchaseSupplierStatus','ثبت تأمین‌کننده ناموفق بود: '+e.message)}
+});
+$('createPurchaseOrderButton').addEventListener('click',async()=>{
+ const supplier_id=Number($('purchaseSupplierSelect').value),rows=[...$('purchaseOrderLines').querySelectorAll('.purchase-order-line')];
+ if(!Number.isSafeInteger(supplier_id)||supplier_id<1||!rows.length){showStatus('purchaseOrderCreateStatus','تأمین‌کننده و حداقل یک قلم لازم است.');return}
+ const items=[];
+ for(const row of rows){
+  const product_id=Number(row.querySelector('.purchase-line-product').value),variant_id=Number(row.querySelector('.purchase-line-variant').value)||null;
+  const quantity_ordered=Number(importDigits(row.querySelector('.purchase-line-quantity').value)),unit_cost_toman=Number(importDigits(row.querySelector('.purchase-line-cost').value));
+  if(!Number.isSafeInteger(product_id)||product_id<1||!Number.isSafeInteger(quantity_ordered)||quantity_ordered<1||quantity_ordered>1000000||!Number.isSafeInteger(unit_cost_toman)||unit_cost_toman<0){showStatus('purchaseOrderCreateStatus','در هر قلم محصول، تعداد و بهای خرید معتبر را تکمیل کن.');return}
+  items.push({...(variant_id?{variant_id}:{product_id}),quantity_ordered,unit_cost_toman});
+ }
+ if(items.length>100){showStatus('purchaseOrderCreateStatus','حداکثر ۱۰۰ قلم مجاز است.');return}
+ const identities=items.map(item=>item.variant_id?'v:'+item.variant_id:'p:'+item.product_id);if(new Set(identities).size!==identities.length){showStatus('purchaseOrderCreateStatus','یک محصول یا تنوع در سفارش تکراری انتخاب شده است.');return}
+ if(!confirm('سفارش خرید با '+items.length+' قلم و بهای داخلی ثبت شود؟ بهای خرید فقط برای مدیران قابل مشاهده خواهد بود.'))return;
+ try{const r=await request('/api/admin/purchase-orders',{method:'POST',body:JSON.stringify({supplier_id,items,notes:$('purchaseOrderNote').value.trim()})});showStatus('purchaseOrderCreateStatus','سفارش '+r.item.purchase_number+' با '+items.length+' قلم ثبت شد.');$('purchaseOrderNote').value='';$('purchaseOrderLines').innerHTML='';addPurchaseOrderLine();await loadPurchaseWorkspace()}
+ catch(e){showStatus('purchaseOrderCreateStatus','ثبت سفارش خرید ناموفق بود: '+e.message)}
+});
+$('purchaseOrdersList').addEventListener('click',async e=>{
+ const pay=e.target.closest('[data-pay-order]');
+ if(pay){
+  const card=pay.closest('article'),amount=Number(importDigits(card.querySelector('[data-payment-amount]').value)),reference=card.querySelector('[data-payment-reference]').value.trim();
+  if(!Number.isSafeInteger(amount)||amount<1){showStatus('purchaseOrdersStatus','مبلغ پرداخت معتبر را وارد کن.');return}
+  if(!confirm('پرداخت '+toman(amount)+' تومان برای این سفارش ثبت شود؟'))return;
+  pay.disabled=true;
+  try{const result=await request('/api/admin/purchase-orders/'+pay.dataset.payOrder+'/payments',{method:'POST',body:JSON.stringify({amount_toman:amount,payment_method:card.querySelector('[data-payment-method]').value,reference})});showStatus('purchaseOrdersStatus','پرداخت ثبت شد. مانده این سفارش: '+toman(Number(result.remaining_toman))+' تومان.');await loadPurchaseWorkspace()}
+  catch(error){showStatus('purchaseOrdersStatus','ثبت پرداخت ناموفق بود: '+error.message);pay.disabled=false}
+  return;
+ }
+ const button=e.target.closest('[data-receive-order]');if(!button)return;
+ const card=button.closest('article'),items=[...card.querySelectorAll('[data-receive-line]')].map(input=>({id:Number(input.dataset.receiveLine),quantity_received:Number(importDigits(input.value))})).filter(x=>x.quantity_received>0);
+ const location_id=Number($('purchaseReceiveLocation').value);
+ if(!Number.isSafeInteger(location_id)||location_id<1){showStatus('purchaseOrdersStatus','ابتدا محل دریافت کالا را انتخاب کن.');return}
+ if(!items.length||items.some(x=>!Number.isSafeInteger(x.quantity_received)||x.quantity_received<1)){showStatus('purchaseOrdersStatus','حداقل تعداد دریافتی یک قلم را وارد کن.');return}
+ if(!confirm('مقدارهای واردشده به محل انتخابی انبار افزوده و رسید ثبت شود؟'))return;
+ button.disabled=true;
+ try{const result=await request('/api/admin/purchase-orders/'+button.dataset.receiveOrder+'/receive',{method:'POST',body:JSON.stringify({location_id,items,supplier_delivery_note:$('purchaseDeliveryNote').value.trim(),note:$('purchaseReceiptNote').value.trim()})});showStatus('purchaseOrdersStatus',result.message+' شماره رسید: '+result.receipt_id);$('purchaseDeliveryNote').value='';$('purchaseReceiptNote').value='';await loadPurchaseWorkspace()}
+ catch(error){showStatus('purchaseOrdersStatus','ثبت رسید انجام نشد: '+error.message);button.disabled=false}
+});
+
+
 </script>
 </body></html>

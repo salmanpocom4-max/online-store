@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت تنوع محصولات | پیش‌نمایش فروشگاه</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f6f8f5;--green:#246447;--line:#e4ebe4;--muted:#78847b}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}.top{background:#183f2d;color:white;padding:13px max(16px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;gap:12px}.top a{color:white;text-decoration:none;font-size:12px}.wrap{max-width:1080px;margin:26px auto;padding:0 16px}.intro{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px}.intro h1{font-size:22px;margin:0 0 5px}.intro p,.hint{font-size:11px;color:var(--muted);line-height:1.9;margin:0}.demo{background:#fff5df;color:#805b16;border:1px solid #f1dfb8;padding:10px 13px;border-radius:10px;font-size:11px;line-height:1.9}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:14px}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px}.panel h2{font-size:15px;margin:0 0 13px}.field{display:block;margin:11px 0}.field span{display:block;font-size:11px;margin-bottom:6px;color:#59675d}.field input,.field select{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:white;font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btn{border:0;border-radius:9px;padding:10px 14px;font-size:12px}.primary{background:var(--green);color:white}.secondary{background:#edf4ee;color:var(--green)}.danger{background:#fff0ef;color:#a33d38}.notice{font-size:11px;color:var(--green);min-height:20px;margin-top:9px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:right;padding:10px 7px;border-bottom:1px solid var(--line);font-size:11px}th{color:var(--muted)}.empty{text-align:center;padding:20px;color:var(--muted);font-size:12px}.status{background:#edf5ee;color:#286344;border-radius:20px;padding:4px 8px;font-size:10px}@media(max-width:720px){.layout{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}.wrap{margin:18px auto}}
+
+/* Responsive overflow safeguards */
+.top,.wrap,.intro,.layout,.panel,.field,.two,.actions,.table-wrap{min-width:0;max-width:100%}
+.layout{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field input,.field select{min-width:0;max-width:100%}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:720px){
+ .top{padding:12px 14px;flex-wrap:wrap}
+ .top strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .top a{max-width:100%;white-space:normal}
+ .wrap{padding-inline:12px}
+ .panel{padding:13px}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .two{grid-template-columns:minmax(0,1fr)}
+ .actions>*{min-width:0;max-width:100%;white-space:normal}
+ table{min-width:520px}
+}
+
+
+/* Second-pass narrow viewport refinements */
+.panel>*{min-width:0;max-width:100%}
+.field{min-width:0;overflow-wrap:anywhere}
+.field input,.field select{width:100%;box-sizing:border-box}
+.intro>div{min-width:0;max-width:100%}
+.intro h1,.intro p,.demo,.hint{overflow-wrap:anywhere}
+.actions .btn{overflow-wrap:anywhere;line-height:1.6}
+@media(max-width:420px){
+ .top{align-items:flex-start}
+ .top strong{font-size:13px;overflow-wrap:anywhere}
+ .top a{font-size:11px;line-height:1.7}
+ .actions{align-items:stretch}
+ .actions .btn{flex:1 1 120px}
+}
+
+</style></head>
+<body>
+<header class="top"><strong>فروشگاه من | مدیریت تنوع محصولات</strong><a href="admin-model-2.html">بازگشت به پنل مدیریت ←</a></header>
+<main class="wrap">
+<div class="intro"><div><h1>تنوع محصولات</h1><p>برای هر محصول رنگ، سایز، مدل یا هر ویژگی دلخواه تعریف کن.</p></div><div class="demo">این صفحه فعلاً پیش‌نمایش است و اطلاعات را فقط در همین مرورگر ذخیره می‌کند؛ هنوز به پایگاه داده و انبار واقعی متصل نشده است.</div></div>
+<div class="layout">
+<section class="panel">
+<h2>ثبت یا ویرایش تنوع</h2>
+<label class="field"><span>محصول</span><select id="productSelect"><option value="">انتخاب محصول</option></select></label>
+<div class="two">
+<label class="field"><span>نام ویژگی اول</span><input id="key1" maxlength="40" value="رنگ" placeholder="مثلاً رنگ"></label>
+<label class="field"><span>مقدار ویژگی اول</span><input id="value1" maxlength="60" placeholder="مثلاً مشکی"></label>
+<label class="field"><span>نام ویژگی دوم (اختیاری)</span><input id="key2" maxlength="40" value="سایز" placeholder="مثلاً سایز"></label>
+<label class="field"><span>مقدار ویژگی دوم (اختیاری)</span><input id="value2" maxlength="60" placeholder="مثلاً بزرگ"></label>
+<label class="field"><span>نام ویژگی سوم (اختیاری)</span><input id="key3" maxlength="40" value="مدل" placeholder="مثلاً مدل"></label>
+<label class="field"><span>مقدار ویژگی سوم (اختیاری)</span><input id="value3" maxlength="60" placeholder="مثلاً نسل ۲"></label>
+<label class="field"><span>کد فنی / SKU مستقل</span><input id="sku" maxlength="80" placeholder="مثلاً ITEM-BLK-L"></label>
+<label class="field"><span>قیمت این تنوع (تومان)</span><input id="price" type="number" min="0" step="1" placeholder="مثلاً 1250000"></label>
+<label class="field"><span>موجودی همین تنوع</span><input id="stock" type="number" min="0" step="1" placeholder="مثلاً 12"></label>
+</div>
+<div class="actions"><button class="btn primary" id="save" type="button">ثبت تنوع</button><button class="btn secondary" id="cancel" type="button" hidden>لغو ویرایش</button></div>
+<div class="notice" id="notice" role="status"></div>
+<p class="hint">هر ترکیب ویژگی باید یکتا باشد. قیمت، موجودی و کد فنی هر ترکیب جداگانه نگهداری می‌شود. برای غیرفعال‌کردن از عملیات جدول استفاده کن؛ سابقه حذف نمی‌شود.</p>
+</section>
+<section class="panel">
+<h2>تنوع‌های ثبت‌شده</h2>
+<label class="field"><span>فیلتر بر اساس محصول</span><select id="filterProduct"><option value="">همه محصولات</option></select></label>
+<div class="table-wrap"><table><thead><tr><th>محصول</th><th>ویژگی‌ها</th><th>کد فنی</th><th>قیمت</th><th>موجودی</th><th>وضعیت / عملیات</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty">هنوز تنوعی ثبت نشده است.</div></div>
+</section>
+</div>
+</main>
+<script>
+const PRODUCTS_KEY='store_demo_products_v1', VARIANTS_KEY='store_demo_product_variants_v1';
+const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0);
+let products=[],variants=[],editingId=null;
+function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(v)?v:fallback}catch{return fallback}}
+function persist(){localStorage.setItem(VARIANTS_KEY,JSON.stringify(variants));render()}
+function productName(id){return products.find(p=>String(p.id)===String(id))?.name||'محصول نامشخص'}
+function refreshProducts(){
+ products=read(PRODUCTS_KEY,[]);
+ const options=products.map(p=>'<option value="'+String(p.id)+'">'+escapeHtml(p.name)+'</option>').join('');
+ $('productSelect').innerHTML='<option value="">انتخاب محصول</option>'+options;
+ const old=$('filterProduct').value;
+ $('filterProduct').innerHTML='<option value="">همه محصولات</option>'+options;
+ if(products.some(p=>String(p.id)===old))$('filterProduct').value=old;
+}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function reset(){editingId=null;['key1','value1','key2','value2','key3','value3','sku','price','stock'].forEach(id=>$(id).value='');$('key1').value='رنگ';$('key2').value='سایز';$('key3').value='مدل';$('save').textContent='ثبت تنوع';$('cancel').hidden=true}
+function render(){
+ const filter=$('filterProduct').value;
+ const list=variants.filter(v=>!filter||String(v.productId)===filter);
+ $('rows').innerHTML=list.map(v=>{
+  const attrs=Object.entries(v.options||{}).map(([k,val])=>escapeHtml(k)+': '+escapeHtml(val)).join('، ');
+  return '<tr><td>'+escapeHtml(productName(v.productId))+'</td><td>'+attrs+'</td><td>'+escapeHtml(v.sku||'—')+'</td><td>'+money(v.price)+' تومان</td><td>'+money(v.stock)+'</td><td><span class="status">'+(v.active?'فعال':'غیرفعال')+'</span><br><button class="btn secondary" data-edit="'+v.id+'">ویرایش</button> <button class="btn danger" data-toggle="'+v.id+'">'+(v.active?'غیرفعال‌کردن':'فعال‌کردن')+'</button></td></tr>';
+ }).join('');
+ $('empty').hidden=list.length>0;
+ $('empty').textContent=products.length?'برای این فیلتر تنوعی ثبت نشده است.':'ابتدا در پنل مدیریت یک محصول نمونه ثبت کن.';
+}
+$('save').addEventListener('click',()=>{
+ const productId=$('productSelect').value,price=Number($('price').value),stock=Number($('stock').value),sku=$('sku').value.trim();
+ const options={};
+ for(let i=1;i<=3;i++){const key=$('key'+i).value.trim(),value=$('value'+i).value.trim();if(key&&value)options[key]=value;else if(key||value){$('notice').textContent='برای هر ویژگی باید نام و مقدار هر دو تکمیل شوند.';return}}
+ if(!productId||!Object.keys(options).length||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){$('notice').textContent='محصول، حداقل یک ویژگی، قیمت و موجودی معتبر را وارد کن.';return}
+ const signature=JSON.stringify(Object.entries(options).sort((a,b)=>a[0].localeCompare(b[0])));
+ const duplicate=variants.find(v=>v.id!==editingId&&String(v.productId)===productId&&JSON.stringify(Object.entries(v.options||{}).sort((a,b)=>a[0].localeCompare(b[0])))===signature);
+ if(duplicate){$('notice').textContent='این ترکیب ویژگی برای محصول انتخابی قبلاً ثبت شده است.';return}
+ if(sku&&variants.some(v=>v.id!==editingId&&v.sku.toLowerCase()===sku.toLowerCase())){$('notice').textContent='این کد فنی قبلاً استفاده شده است.';return}
+ const item={id:editingId||Date.now(),productId:Number(productId),options,sku,price,stock,active:true};
+ if(editingId){variants=variants.map(v=>v.id===editingId?{...v,...item,active:v.active}:v);$('notice').textContent='تنوع ویرایش شد.'}
+ else{variants.push(item);$('notice').textContent='تنوع به پیش‌نمایش اضافه شد.'}
+ persist();reset();
+});
+$('rows').addEventListener('click',e=>{
+ const edit=e.target.closest('[data-edit]'),toggle=e.target.closest('[data-toggle]');
+ if(edit){const v=variants.find(x=>x.id===Number(edit.dataset.edit));if(!v)return;editingId=v.id;$('productSelect').value=String(v.productId);const entries=Object.entries(v.options||{});for(let i=1;i<=3;i++){$('key'+i).value=entries[i-1]?.[0]||'';$('value'+i).value=entries[i-1]?.[1]||''}$('sku').value=v.sku||'';$('price').value=v.price;$('stock').value=v.stock;$('save').textContent='ذخیره تغییرات';$('cancel').hidden=false;$('notice').textContent='';window.scrollTo({top:0,behavior:'smooth'})}
+ if(toggle){const id=Number(toggle.dataset.toggle);variants=variants.map(v=>v.id===id?{...v,active:!v.active}:v);persist();$('notice').textContent='وضعیت تنوع تغییر کرد؛ اطلاعات آن حذف نشد.'}
+});
+$('cancel').addEventListener('click',reset);$('filterProduct').addEventListener('change',render);
+refreshProducts();variants=read(VARIANTS_KEY,[]);render();
+window.addEventListener('storage',e=>{if(e.key===PRODUCTS_KEY){refreshProducts();render()}});
+</script></body></html>

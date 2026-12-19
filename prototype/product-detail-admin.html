@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت جزئیات محصول</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#20372a;font-family:Vazirmatn,Tahoma,sans-serif}
+.top{background:#183f2d;color:white;padding:14px max(16px,calc((100% - 900px)/2));font-size:15px;font-weight:600;line-height:1.7}
+.wrap{max-width:900px;margin:22px auto;padding:0 14px}
+.card{background:white;border:1px solid #e1e9e1;border-radius:16px;padding:22px;margin:14px 0;box-shadow:0 3px 14px rgba(24,63,45,.035)}
+.section-card{padding:20px;margin:14px 0;border:1px solid #e5ece6;border-radius:14px;background:#fff}
+.section-head{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.section-number{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#eaf3ec;color:#246447;font-weight:700;font-size:13px}
+.section-head h2{margin:0;font-size:15px}
+.section-help{margin:-6px 0 12px}
+.product-picker{background:#f5faf6;border:1px solid #dce9df;border-radius:13px;padding:14px}
+.product-picker .field{margin:0}
+.sub-card{background:#f8faf8;border:1px solid #e6ece7;border-radius:12px;padding:14px;margin:12px 0}
+.action-row{display:flex;gap:10px;flex-wrap:wrap}
+.action-row .btn{flex:1}
+.save-bar{position:sticky;bottom:8px;z-index:5;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid #dce7de;border-radius:14px;padding:10px;box-shadow:0 6px 24px rgba(24,63,45,.12)}
+.save-bar .btn{min-width:170px}
+.save-bar .status{flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:block;margin:10px 0}
+.field span{display:block;font-size:12px;margin-bottom:6px;color:#58675d}
+.field input,.field select,.field textarea{width:100%;min-width:0;padding:12px;border:1px solid #dce5dc;border-radius:10px;font:inherit;font-size:13px;background:white;color:#20372a}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid rgba(36,100,71,.16);border-color:#246447}
+#api,#phone{direction:ltr;text-align:left;unicode-bidi:plaintext}
+.field textarea{min-height:90px;direction:ltr;text-align:left}
+.btn{border:0;border-radius:10px;padding:12px 18px;background:#246447;color:white;font:inherit;cursor:pointer;min-height:46px}
+.btn:disabled{opacity:.65;cursor:wait}
+.muted{color:#718076;font-size:12px;line-height:1.9}
+.status{white-space:pre-wrap;color:#246447;font-size:12px;min-height:22px}
+.hidden{display:none!important}
+h1{font-size:21px;line-height:1.7;margin:4px 0 10px}
+h2{font-size:16px;margin-top:0}
+.image-preview{width:90px;height:90px;object-fit:contain;background:#f5f7f5;border-radius:8px;cursor:zoom-in;border:1px solid #e4ebe5}.relation-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 10px;margin:7px 0;border:1px solid #e1e9e1;border-radius:10px;background:#fff}.relation-item button{padding:7px 10px;min-height:36px;font-size:12px}.lightbox{position:fixed;inset:0;z-index:20;background:rgba(12,24,17,.88);display:flex;align-items:center;justify-content:center;padding:18px}.lightbox[hidden]{display:none}.lightbox-inner{width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:12px}.lightbox img{max-width:100%;max-height:78vh;object-fit:contain;background:#fff;border-radius:12px}.lightbox button{min-width:120px}
+@media(max-width:600px){
+ .top{padding:11px 16px;font-size:14px}
+ .wrap{margin:12px auto;padding:0 12px}
+ .card{padding:18px 16px;border-radius:14px}
+ .grid{grid-template-columns:minmax(0,1fr);gap:4px}
+ #login{width:100%;display:block}
+ h1{font-size:19px}
+ .field{margin:8px 0 12px}
+ .field input,.field select,.field textarea{padding:11px;font-size:14px}
+}
+</style></head>
+<body><header class="top">فروشگاه من | مدیریت جزئیات محصول</header><main class="wrap">
+<div class="card"><h1>تکمیل صفحه اختصاصی محصول</h1><p class="muted">این ابزار به API فروشگاه وصل می‌شود. هنوز برای استفاده واقعی باید سرور و مهاجرت دیتابیس فعال باشند.</p>
+<div class="grid"><label class="field"><span>نشانی API (مثلاً https://api.example.com)</span><input id="api" type="url" placeholder="https://"></label><label class="field"><span>شماره موبایل مدیر</span><input id="phone" inputmode="tel"></label></div>
+<label class="field"><span>رمز عبور</span><input id="password" type="password"></label><button class="btn" id="login">ورود واقعی و دریافت محصولات</button>
+<button class="btn" id="demoLogin" type="button" style="background:#64766b;margin-top:10px;width:100%">ورود نمایشی بدون سرور</button>
+<div class="status" id="loginStatus"></div>
+<p class="muted">ورود نمایشی فقط برای دیدن و آزمایش محیط پنل است؛ اطلاعات آن در سرور ذخیره نمی‌شود.</p></div>
+<section class="card hidden" id="workspace">
+<div id="demoNotice" class="hidden" style="padding:12px;border-radius:10px;background:#fff6df;color:#76551a;margin-bottom:14px;font-size:13px">حالت نمایشی فعال است؛ تغییرات فقط در همین صفحه و تا زمان بستن آن باقی می‌مانند و به فروشگاه واقعی ارسال نمی‌شوند.</div>
+<div class="product-picker">
+ <div class="section-head"><span class="section-number">۱</span><h2>انتخاب محصول</h2></div>
+ <label class="field"><span>محصولی که می‌خواهی ویرایش کنی</span><select id="product"></select></label>
+</div>
+<div class="section-card" id="warehouseAssignments">
+ <div class="section-head"><span class="section-number">۲</span><h2>محل نگهداری در انبار</h2></div>
+ <p class="muted">محل پیش‌فرض کالا یا هر تنوع را مشخص کن. این تنظیم فقط آدرس نگهداری را ثبت می‌کند و تعداد موجودی را تغییر نمی‌دهد.</p>
+ <div id="productWarehouseAssignment"><label class="field"><span>محل نگهداری محصول (برای کالای بدون تنوع)</span><select id="productWarehouseLocation"><option value="">بدون محل مشخص</option></select></label>
+ <button class="btn" id="saveProductWarehouseLocation" type="button">ذخیره محل محصول</button></div>
+ <div class="status" id="productWarehouseStatus"></div>
+ <h3 style="font-size:14px;margin-top:18px">محل نگهداری تنوع‌ها</h3>
+ <div id="variantWarehouseLocations" class="muted">در حال دریافت تنوع‌ها...</div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۳</span><h2>اطلاعات اصلی محصول</h2></div>
+ <p class="muted section-help">این موارد اختیاری هستند؛ اگر خالی بمانند، در صفحه محصول نمایش داده نمی‌شوند.</p>
+ <div class="grid">
+  <label class="field"><span>قیمت قبل از تخفیف (تومان)</span><input id="original" type="number" min="0" step="1"></label>
+  <label class="field"><span>کد فنی محصول</span><input id="technical" maxlength="100"></label>
+ </div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۳</span><h2>افزودن تصویر محصول</h2></div>
+ <div class="grid">
+  <label class="field"><span>نشانی تصویر HTTPS</span><input id="imageUrl" type="url" placeholder="https://"></label>
+  <label class="field"><span>متن جایگزین تصویر</span><input id="imageAlt" maxlength="240"></label>
+ </div>
+ <div class="grid">
+  <label class="field"><span>صفحه منبع عکس (HTTPS)</span><input id="imageSource" type="url" placeholder="https://"></label>
+  <label class="field"><span>وضعیت اجازه استفاده</span><select id="imageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label>
+ </div>
+ <label class="field"><span>یادداشت مجوز / مالک عکس</span><input id="imageRightsNote" maxlength="500"></label>
+ <div class="sub-card">
+  <h2>آپلود عکس از گوشی یا کامپیوتر</h2><p class="muted">فایل JPG، PNG یا WebP؛ حداکثر ۸ مگابایت برای هر عکس. امکان انتخاب چند عکس وجود دارد.</p>
+  <label class="field"><span>انتخاب عکس‌ها</span><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+  <button class="btn" id="uploadImages" type="button" style="width:100%">آپلود عکس‌های انتخاب‌شده</button><div class="status" id="uploadStatus"></div>
+ </div>
+ <div class="grid">
+  <label class="field"><span>ترتیب نمایش</span><input id="imageOrder" type="number" min="0" value="0"></label>
+  <label class="field"><span>تصویر اصلی؟</span><select id="imagePrimary"><option value="false">خیر</option><option value="true">بله</option></select></label>
+ </div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۴</span><h2>گالری تصاویر ثبت‌شده</h2></div>
+ <p class="muted section-help">تصویر اصلی را انتخاب کن، ترتیب و وضعیت مجوز را تغییر بده یا تصویر را بدون حذف سابقه از نمایش خارج کن.</p>
+ <div id="imageList" class="muted">ابتدا یک محصول انتخاب کن.</div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۵</span><h2>تصاویر خارج‌شده از نمایش</h2></div>
+ <p class="muted section-help">تصاویر آرشیوشده حذف نشده‌اند؛ در صورت نیاز می‌توانی آن‌ها را دوباره به گالری برگردانی.</p>
+ <div id="archivedImageList" class="muted">تصویر آرشیوشده‌ای وجود ندارد.</div>
+</div>
+<div class="section-card">
+ <div class="section-head"><span class="section-number">۶</span><h2>محصولات مرتبط</h2></div>
+ <p class="muted section-help">نام یا کد کالا را جست‌وجو کن، محصول را از نتایج انتخاب کن و نوع ارتباط را مشخص کن.</p>
+ <div class="grid">
+  <label class="field"><span>جست‌وجوی محصول بر اساس نام یا کد کالا</span><input id="relatedSearch" type="search" autocomplete="off" placeholder="حداقل ۲ حرف از نام یا کد کالا"></label><label class="field"><span>نتایج جست‌وجو</span><select id="relatedResults" size="4" style="width:100%;padding:10px;border:1px solid #dce5dc;border-radius:10px;font:inherit"><option value="">ابتدا جست‌وجو کن</option></select><small class="muted" id="relatedSearchStatus">برای انتخاب، روی محصول موردنظر بزن.</small></label><input id="relatedId" type="hidden">
+  <label class="field"><span>نوع ارتباط</span><select id="relationType"><option value="similar">محصول مشابه</option><option value="complementary">قطعه یا محصول مکمل</option></select></label>
+ </div>
+ <div class="grid">
+  <label class="field"><span>ترتیب نمایش ارتباط</span><input id="relationOrder" type="number" min="0" value="0"></label>
+  <div class="field"><span>افزودن به فهرست</span><button class="btn" id="addRelation" type="button" style="width:100%">افزودن محصول مرتبط</button></div>
+ </div>
+ <p class="muted" id="relationList">هنوز ارتباطی برای ذخیره اضافه نشده است.</p>
+</div>
+<div class="lightbox" id="imageLightbox" role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر" hidden><div class="lightbox-inner"><img id="lightboxImage" alt=""><div id="lightboxCaption" class="muted" style="color:white"></div><button class="btn" id="closeLightbox" type="button">بستن تصویر</button></div></div>
+<div class="save-bar">
+ <button class="btn" id="save">ذخیره اطلاعات تکمیلی</button>
+ <div class="status" id="saveStatus">تغییرات فقط پس از ذخیره ثبت می‌شوند.</div>
+</div>
+<p class="muted">نکته ایمنی: این صفحه اطلاعات قبلی را حذف نمی‌کند. در حالت نمایشی، تغییرات فقط تا زمان بستن صفحه باقی می‌مانند و به فروشگاه واقعی ارسال نمی‌شوند.</p>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);let token='',products=[],relations=[],images=[],archivedImages=[],demoMode=false;
+const demoStore={
+  101:{original_price_toman:185000,technical_code:'BP-125-A',images:[{id:'D1',image_url:'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=600',alt_text:'نمونه تصویر قطعه ترمز',sort_order:0,is_primary:true,rights_status:'unverified'}],relations:[{product_id:102,type:'similar',sort_order:0}]},
+  102:{original_price_toman:0,technical_code:'HL-204',images:[],relations:[]},
+  103:{original_price_toman:420000,technical_code:'MTR-330',images:[],relations:[]}
+};
+const base=()=> $('api').value.trim().replace(/\/+$/,'');
+async function req(path,options={}){if(demoMode)throw Error('این عملیات در حالت نمایشی به سرور ارسال نمی‌شود.');const headers={'Accept':'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};const r=await fetch(base()+path,{...options,headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'خطای سرور '+r.status);return d}
+function status(id,msg){$(id).textContent=msg}
+function renderWarehouseAssignmentOptions(locations,selected){
+ const select=$('productWarehouseLocation');select.innerHTML='<option value="">بدون محل مشخص</option>';
+ (locations||[]).filter(x=>x.is_active).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.code+' · '+x.name;select.append(o)});
+ select.value=selected||'';
+}
+async function loadWarehouseAssignments(product){
+ if(demoMode){$('warehouseAssignments').classList.add('hidden');return}
+ $('warehouseAssignments').classList.remove('hidden');
+ const [locData,varData]=await Promise.all([req('/api/admin/warehouse-locations'),req('/api/admin/products/'+product+'/variants')]);
+ const locations=locData.items||[];
+ renderWarehouseAssignmentOptions(locations,window.currentProductLocationId);
+ const box=$('variantWarehouseLocations');box.innerHTML='';
+ if(!(varData.items||[]).length){$('productWarehouseAssignment').classList.remove('hidden');box.textContent='این محصول تنوع ثبت‌شده ندارد.';return}
+ $('productWarehouseAssignment').classList.add('hidden');
+ varData.items.forEach(v=>{
+  const row=document.createElement('div');row.className='sub-card';
+  const label=document.createElement('div');label.style.fontSize='13px';label.style.fontWeight='600';
+  const opts=v.option_values&&typeof v.option_values==='object'?Object.entries(v.option_values).map(([k,val])=>k+': '+val).join('، '):'تنوع شماره '+v.id;
+  label.textContent='تنوع #'+v.id+' · '+opts;
+  const select=document.createElement('select');select.className='variant-location-select';select.style.cssText='width:100%;padding:10px;border:1px solid #dce5dc;border-radius:10px;font:inherit;margin:8px 0';
+  const empty=document.createElement('option');empty.value='';empty.textContent='بدون محل مشخص';select.append(empty);
+  locations.filter(x=>x.is_active).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.code+' · '+x.name;select.append(o)});
+  select.value=v.default_location_id||'';
+  const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='ذخیره محل این تنوع';
+  const msg=document.createElement('div');msg.className='status';
+  save.addEventListener('click',async()=>{try{await req('/api/admin/variants/'+v.id+'/warehouse-location',{method:'PATCH',body:JSON.stringify({location_id:select.value?Number(select.value):null})});msg.textContent='محل تنوع ذخیره شد؛ موجودی تغییر نکرد.'}catch(e){msg.textContent='ذخیره ناموفق: '+e.message}});
+  row.append(label,select,save,msg);box.append(row);
+ });
+}
+$('saveProductWarehouseLocation').onclick=async()=>{
+ if(!token||demoMode)return;
+ try{await req('/api/admin/products/'+$('product').value+'/warehouse-location',{method:'PATCH',body:JSON.stringify({location_id:$('productWarehouseLocation').value?Number($('productWarehouseLocation').value):null})});status('productWarehouseStatus','محل نگهداری محصول ذخیره شد؛ موجودی تغییر نکرد.')}
+ catch(e){status('productWarehouseStatus','ذخیره ناموفق: '+e.message)}
+};
+
+$('demoLogin').onclick=()=>{
+ demoMode=true;token='';relations=[];products=[
+  {id:101,name:'لنت ترمز موتورسیکلت — نمونه'},
+  {id:102,name:'چراغ جلو موتورسیکلت — نمونه'},
+  {id:103,name:'فیلتر هوا — نمونه'}
+ ];
+ $('product').innerHTML=products.map(p=>'<option value="'+p.id+'">#'+p.id+' — '+esc(p.name)+'</option>').join('');
+ $('workspace').classList.remove('hidden');$('demoNotice').classList.remove('hidden');
+ $('api').disabled=true;$('phone').disabled=true;$('password').disabled=true;
+ $('login').disabled=true;status('loginStatus','وارد محیط نمایشی شدی؛ این حساب مدیر واقعی نیست.');
+ loadDetail();
+};
+$('login').onclick=async()=>{try{if(!base())throw Error('نشانی API را وارد کن.');status('loginStatus','در حال ورود...');const d=await req('/api/admin/login',{method:'POST',body:JSON.stringify({phone:$('phone').value.trim(),password:$('password').value})});token=d.token;$('password').value='';const list=await req('/api/admin/products?limit=100');products=list.items||[];$('product').innerHTML=products.map(p=>'<option value="'+p.id+'">#'+p.id+' — '+esc(p.name)+'</option>').join('');$('workspace').classList.remove('hidden');status('loginStatus','ورود موفق؛ '+products.length+' محصول دریافت شد.');if(products.length)await loadDetail()}catch(e){token='';status('loginStatus','ورود ناموفق: '+e.message)}};
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadDetail(){
+ relations=[];archivedImages=[];renderRelations();
+ if(demoMode){$('warehouseAssignments').classList.add('hidden');const d=demoStore[$('product').value];$('original').value=d.original_price_toman||'';$('technical').value=d.technical_code||'';images=d.images.map(x=>({...x}));archivedImages=(d.archivedImages||[]).map(x=>({...x}));relations=d.relations.map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات نمونه بارگذاری شد؛ این داده‌ها واقعی نیستند.');return}
+ const d=await req('/api/admin/products/'+$('product').value+'/detail');window.currentProductLocationId=d.item.default_location_id||'';await loadWarehouseAssignments($('product').value);$('original').value=d.item.original_price_toman??'';$('technical').value=d.item.technical_code??'';images=d.images||[];archivedImages=d.archivedImages||[];relations=(d.relations||[]).map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات فعلی بارگذاری شد. '+images.length+' تصویر فعال، '+archivedImages.length+' تصویر آرشیوشده و '+relations.length+' ارتباط فعال وجود دارد.')
+}
+$('product').onchange=()=>loadDetail().catch(e=>status('saveStatus',e.message));
+
+$('uploadImages').onclick=async()=>{
+ const files=[...($('imageFiles').files||[])];if(!files.length){status('uploadStatus','ابتدا یک یا چند عکس انتخاب کن.');return}
+ if((!token&&!demoMode)||!$('product').value){status('uploadStatus','ابتدا وارد شو و محصول را انتخاب کن.');return}
+ const source=$('imageSource').value.trim(),rights=$('imageRights').value,note=$('imageRightsNote').value.trim(),alt=$('imageAlt').value.trim();
+ if(source&&!/^https:\/\//i.test(source)){status('uploadStatus','نشانی صفحه منبع باید با HTTPS شروع شود.');return}
+ if(demoMode){
+  let added=0;for(const file of files){if(file.size>8*1024*1024){status('uploadStatus','حجم '+file.name+' بیشتر از ۸ مگابایت است.');return}const url=URL.createObjectURL(file);images.push({id:'D'+Date.now()+added,image_url:url,alt_text:alt||file.name,sort_order:images.length,is_primary:images.length===0,rights_status:rights,rights_note:note});added++}
+  demoStore[$('product').value].images=images.map(x=>({...x}));renderImages();$('imageFiles').value='';status('uploadStatus',added+' تصویر فقط برای پیش‌نمایش اضافه شد؛ در سرور ذخیره نشده است.');return
+ }
+ if(images.length+files.length>30){status('uploadStatus','با این انتخاب، تعداد عکس‌های فعال از سقف ۳۰ عدد بیشتر می‌شود.');return}
+ $('uploadImages').disabled=true;let done=0;
+ try{
+  for(const file of files){
+   if(file.size>8*1024*1024)throw Error('حجم فایل '+file.name+' بیشتر از ۸ مگابایت است.');
+   const form=new FormData();form.append('image',file);form.append('alt_text',alt||file.name);form.append('source_url',source);form.append('rights_status',rights);form.append('rights_note',note);form.append('sort_order',String(images.length+done));form.append('is_primary',String(images.length===0&&done===0));
+   const response=await fetch(base()+'/api/admin/products/'+$('product').value+'/images/upload',{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json'},body:form});
+   let data={};try{data=await response.json()}catch{}
+   if(!response.ok)throw Error(data.error||'آپلود '+file.name+' ناموفق بود.');
+   done++;status('uploadStatus',done+' از '+files.length+' عکس آپلود شد...');
+  }
+  $('imageFiles').value='';await loadDetail();status('uploadStatus',done+' عکس با موفقیت به گالری محصول اضافه شد.');
+ }catch(error){await loadDetail().catch(()=>{});status('uploadStatus','آپلود متوقف شد: '+error.message+'؛ عکس‌های موفق قبلی باقی مانده‌اند.')}
+ finally{$('uploadImages').disabled=false}
+};
+
+function renderImages(){
+ const host=$('imageList');
+ if(!images.length){host.textContent='برای این محصول هنوز تصویری ثبت نشده است.'}else{
+ const ordered=[...images].sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+ host.innerHTML=ordered.map((img,index)=>'<article style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;padding:10px;border:1px solid #e1e9e1;border-radius:10px;margin:8px 0"><button type="button" data-image-preview="'+esc(img.id)+'" aria-label="بزرگ‌نمایی تصویر '+esc(img.id)+'" style="padding:0;border:0;background:transparent"><img class="image-preview" src="'+esc(img.image_url)+'" alt="'+esc(img.alt_text||'پیش‌نمایش تصویر')+'"></button><div><b>تصویر #'+esc(img.id)+(img.is_primary?' · تصویر اصلی':'')+'</b><p>'+esc(img.alt_text||'بدون متن جایگزین')+' · جایگاه '+(index+1)+' · '+esc(({unverified:'بررسی‌نشده',permission_granted:'اجازه کتبی',own_photo:'عکس خودمان',licensed:'دارای مجوز'})[img.rights_status]||'بررسی‌نشده')+'</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" data-image-move="up" data-image-id="'+esc(img.id)+'" '+(index===0?'disabled':'')+'>یک پله بالا</button><button class="btn" type="button" data-image-move="down" data-image-id="'+esc(img.id)+'" '+(index===ordered.length-1?'disabled':'')+'>یک پله پایین</button><button class="btn" type="button" data-image-primary="'+esc(img.id)+'">انتخاب تصویر اصلی</button><button class="btn" type="button" data-image-edit="'+esc(img.id)+'">ویرایش مجوز/ترتیب</button><button class="btn" type="button" data-image-archive="'+esc(img.id)+'" style="background:#a53e36">خارج‌کردن از نمایش</button></div></div></article>').join('')}
+ const archived=$('archivedImageList');
+ if(!archivedImages.length){archived.textContent='تصویر آرشیوشده‌ای وجود ندارد.';return}
+ archived.innerHTML=archivedImages.map(img=>'<article class="relation-item"><span><b>تصویر #'+esc(img.id)+'</b><br><small>'+esc(img.alt_text||'بدون متن جایگزین')+'</small></span><button class="btn" type="button" data-image-restore="'+esc(img.id)+'">بازیابی تصویر</button></article>').join('');
+}
+$('relationList').addEventListener('click',async e=>{const orderButton=e.target.closest('[data-relation-order]'),archiveButton=e.target.closest('[data-relation-archive]');if(!orderButton&&!archiveButton)return;const index=Number((orderButton||archiveButton).dataset[orderButton?'relationOrder':'relationArchive']);const item=relations[index];if(!item)return;if(orderButton){const next=prompt('ترتیب نمایش این ارتباط را وارد کن',String(item.sort_order??0));if(next===null)return;const order=Number(next);if(!Number.isInteger(order)||order<0||order>100000){status('saveStatus','ترتیب باید عدد صحیح بین صفر تا ۱۰۰۰۰۰ باشد.');return}item.sort_order=order;renderRelations();if(demoMode)demoStore[$('product').value].relations=relations.map(x=>({...x}));status('saveStatus','ترتیب جدید آماده است؛ برای ثبت نهایی دکمه ذخیره را بزن.');return}if(!confirm('این ارتباط فقط غیرفعال می‌شود و سابقه آن برای بازیابی باقی می‌ماند. ادامه می‌دهی؟'))return;try{if(demoMode){relations.splice(index,1);demoStore[$('product').value].relations=relations.map(x=>({...x}));renderRelations();status('saveStatus','ارتباط در پیش‌نمایش غیرفعال شد؛ در سرور ذخیره نشده است.');return}await req('/api/admin/products/'+$('product').value+'/relations/'+item.product_id+'/'+item.type,{method:'DELETE'});await loadDetail();status('saveStatus','ارتباط از نمایش خارج شد؛ سابقه آن حفظ شده است.')}catch(error){status('saveStatus','غیرفعال‌سازی ارتباط ناموفق بود: '+error.message)}});
+$('imageList').addEventListener('click',async e=>{const preview=e.target.closest('[data-image-preview]');if(preview){const item=images.find(x=>String(x.id)===String(preview.dataset.imagePreview));if(item){$('lightboxImage').src=item.image_url;$('lightboxImage').alt=item.alt_text||'تصویر محصول';$('lightboxCaption').textContent=item.alt_text||('تصویر محصول شماره '+item.id);$('imageLightbox').hidden=false;$('closeLightbox').focus()}return}
+ const move=e.target.closest('[data-image-move]');
+ const primary=e.target.closest('[data-image-primary]'),edit=e.target.closest('[data-image-edit]'),archive=e.target.closest('[data-image-archive]');
+ const id=move?.dataset.imageId||primary?.dataset.imagePrimary||edit?.dataset.imageEdit||archive?.dataset.imageArchive;if(!id)return;
+ try{
+  if(move){
+   const ordered=[...images].sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+   const index=ordered.findIndex(x=>String(x.id)===String(id)),target=index+(move.dataset.imageMove==='up'?-1:1);
+   if(index<0||target<0||target>=ordered.length)return;
+   [ordered[index],ordered[target]]=[ordered[target],ordered[index]];
+   ordered.forEach((item,position)=>item.sort_order=position);
+   if(demoMode){images=ordered.map(x=>({...x}));demoStore[$('product').value].images=images.map(x=>({...x}));renderImages();status('saveStatus','ترتیب تصاویر در پیش‌نمایش تغییر کرد؛ در سرور ذخیره نشده است.');return}
+   await req('/api/admin/products/'+$('product').value+'/images/reorder',{method:'PATCH',body:JSON.stringify({image_ids:ordered.map(x=>Number(x.id))})});
+   await loadDetail();status('saveStatus','ترتیب تصاویر ذخیره شد.');return;
+  }
+  if(demoMode){
+   const item=images.find(x=>String(x.id)===String(id));
+   if(primary)images=images.map(x=>({...x,is_primary:String(x.id)===String(id)}));
+   if(edit){const alt=prompt('متن جایگزین تصویر',item?.alt_text||'');if(alt===null)return;const order=Number(prompt('ترتیب نمایش',String(item?.sort_order??0)));if(!Number.isInteger(order)||order<0)throw Error('ترتیب باید عدد صحیح و غیرمنفی باشد.');item.alt_text=alt;item.sort_order=order}
+   if(archive){if(!confirm('تصویر از پیش‌نمایش خارج شود؟ سابقه آن حفظ می‌شود و بعداً قابل بازیابی است.'))return;const archived=images.find(x=>String(x.id)===String(id));if(archived)archivedImages.unshift({...archived,is_primary:false});images=images.filter(x=>String(x.id)!==String(id))}
+   demoStore[$('product').value].images=images.map(x=>({...x}));demoStore[$('product').value].archivedImages=archivedImages.map(x=>({...x}));renderImages();status('saveStatus','تغییر فقط در پیش‌نمایش اعمال شد؛ در سرور ذخیره نشده است.');return
+  }
+  if(primary)await req('/api/admin/products/'+$('product').value+'/images/'+id,{method:'PATCH',body:JSON.stringify({is_primary:true})});
+  if(edit){const item=images.find(x=>String(x.id)===String(id));const alt=prompt('متن جایگزین تصویر',item?.alt_text||'');if(alt===null)return;const order=Number(prompt('ترتیب نمایش',String(item?.sort_order??0)));if(!Number.isInteger(order)||order<0)throw Error('ترتیب باید عدد صحیح و غیرمنفی باشد.');const rights=prompt('وضعیت مجوز: unverified / permission_granted / own_photo / licensed',item?.rights_status||'unverified');if(rights===null)return;const note=prompt('یادداشت مجوز یا مالک عکس',item?.rights_note||'');if(note===null)return;await req('/api/admin/products/'+$('product').value+'/images/'+id,{method:'PATCH',body:JSON.stringify({alt_text:alt,sort_order:order,rights_status:rights,rights_note:note})})}
+  if(archive){if(!confirm('این تصویر فقط از نمایش خارج می‌شود و بعداً قابل بازیابی است. ادامه می‌دهی؟'))return;await req('/api/admin/products/'+$('product').value+'/images/'+id,{method:'DELETE'})}
+  await loadDetail();status('saveStatus','تغییرات گالری ذخیره شد.');
+ }catch(err){status('saveStatus','عملیات تصویر ناموفق: '+err.message)}
+});
+$('archivedImageList').addEventListener('click',async e=>{const button=e.target.closest('[data-image-restore]');if(!button)return;const id=button.dataset.imageRestore;if(!confirm('این تصویر دوباره در گالری فعال شود؟'))return;try{if(demoMode){const item=archivedImages.find(x=>String(x.id)===String(id));if(!item)return;archivedImages=archivedImages.filter(x=>String(x.id)!==String(id));images.push({...item,is_primary:images.length===0});demoStore[$('product').value].archivedImages=archivedImages.map(x=>({...x}));demoStore[$('product').value].images=images.map(x=>({...x}));renderImages();status('saveStatus','تصویر در پیش‌نمایش بازیابی شد؛ در سرور ذخیره نشده است.');return}await req('/api/admin/products/'+$('product').value+'/images/'+id+'/restore',{method:'POST'});await loadDetail();status('saveStatus','تصویر بازیابی شد و به گالری برگشت.')}catch(error){status('saveStatus','بازیابی تصویر ناموفق بود: '+error.message)}});
+$('closeLightbox').onclick=()=>{$('imageLightbox').hidden=true;$('lightboxImage').removeAttribute('src')};$('imageLightbox').addEventListener('click',e=>{if(e.target===$('imageLightbox'))$('closeLightbox').click()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('imageLightbox').hidden)$('closeLightbox').click()});
+function renderRelations(){const host=$('relationList');if(!relations.length){host.textContent='هنوز ارتباط فعالی برای این محصول ثبت نشده است.';return}host.innerHTML=relations.map((x,i)=>'<div class="relation-item"><span><b>'+esc(x.name||('محصول #'+x.product_id))+'</b><br><small>'+ (x.type==='similar'?'محصول مشابه':'محصول مکمل')+' · ترتیب '+esc(x.sort_order??0)+'</small></span><div class="action-row"><button class="btn" type="button" data-relation-order="'+i+'">تغییر ترتیب</button><button class="btn" type="button" data-relation-archive="'+i+'" style="background:#a53e36">خارج‌کردن از نمایش</button></div></div>').join('')}
+let relationSearchTimer=null,relationSearchRequest=0,selectedRelatedProduct=null;
+function showRelationSearch(items,message){const select=$('relatedResults');select.innerHTML=items.length?items.map(p=>'<option value="'+esc(p.id)+'">#'+esc(p.id)+' — '+esc(p.name)+(p.sku?' · کد '+esc(p.sku):'')+'</option>').join(''):'<option value="">نتیجه‌ای پیدا نشد</option>';status('relatedSearchStatus',message||items.length+' محصول پیدا شد؛ یکی را انتخاب کن.');}
+$('relatedSearch').addEventListener('input',()=>{clearTimeout(relationSearchTimer);const q=$('relatedSearch').value.trim();selectedRelatedProduct=null;$('relatedId').value='';if(q.length<2){showRelationSearch([],'برای جست‌وجو حداقل ۲ حرف وارد کن.');return}status('relatedSearchStatus','در حال جست‌وجو...');relationSearchTimer=setTimeout(async()=>{const request=++relationSearchRequest;try{let items;if(demoMode){items=products.filter(p=>Number(p.id)!==Number($('product').value)&&(String(p.name||'').toLocaleLowerCase().includes(q.toLocaleLowerCase())||String(p.sku||'').toLocaleLowerCase().includes(q.toLocaleLowerCase())))}else{const data=await req('/api/admin/products/search?q='+encodeURIComponent(q));items=data.items||[]}if(request!==relationSearchRequest)return;showRelationSearch(items,items.length?'محصول را از فهرست انتخاب کن.':'محصولی با این نام یا کد پیدا نشد.')}catch(error){if(request===relationSearchRequest)status('relatedSearchStatus','جست‌وجو ناموفق بود: '+error.message)}},250)});
+$('relatedResults').addEventListener('change',()=>{const id=Number($('relatedResults').value);if(!id){selectedRelatedProduct=null;$('relatedId').value='';return}const option=$('relatedResults').selectedOptions[0];selectedRelatedProduct={id,name:option.textContent.replace(/^#\d+ — /,'').split(' · کد ')[0]};$('relatedId').value=String(id);status('relatedSearchStatus','انتخاب شد: '+option.textContent)});
+$('addRelation').onclick=()=>{const product_id=Number($('relatedId').value),sort_order=Number($('relationOrder').value),type=$('relationType').value;if(!Number.isSafeInteger(product_id)||product_id<1||!Number.isInteger(sort_order)||sort_order<0){status('saveStatus','شناسه و ترتیب باید عدد معتبر باشند.');return}if(product_id===Number($('product').value)){status('saveStatus','محصول نمی‌تواند مرتبط با خودش باشد.');return}if(relations.some(x=>Number(x.product_id)===product_id&&x.type===type)){status('saveStatus','این محصول با همین نوع ارتباط قبلاً در فهرست وجود دارد.');return}relations.push({product_id,type,sort_order,name:selectedRelatedProduct?.name||('محصول #'+product_id)});renderRelations();$('relatedId').value='';$('relatedSearch').value='';selectedRelatedProduct=null;showRelationSearch([],'برای جست‌وجوی بعدی نام یا کد کالا را وارد کن.');if(demoMode)demoStore[$('product').value].relations=relations.map(x=>({...x}));}
+$('save').onclick=async()=>{try{
+ if(demoMode){const d=demoStore[$('product').value];d.original_price_toman=Number($('original').value)||0;d.technical_code=$('technical').value.trim();d.relations=relations.map(x=>({...x}));const url=$('imageUrl').value.trim();if(url){if(!/^https:\/\//i.test(url))throw Error('نشانی تصویر باید HTTPS باشد.');d.images.push({id:'D'+Date.now(),image_url:url,alt_text:$('imageAlt').value.trim(),sort_order:Number($('imageOrder').value)||0,is_primary:$('imagePrimary').value==='true',rights_status:$('imageRights').value});images=d.images.map(x=>({...x}));renderImages();$('imageUrl').value=''}status('saveStatus','نمونه تغییرات در همین صفحه اعمال شد؛ چیزی در فروشگاه واقعی ذخیره نشده است.');return}
+ const body={};const original=$('original').value.trim(),technical=$('technical').value.trim(),url=$('imageUrl').value.trim();if(original!=='')body.original_price_toman=Number(original);else body.original_price_toman=null;body.technical_code=technical||null;if(url){body.images=[{url,alt_text:$('imageAlt').value.trim()||null,source_url:$('imageSource').value.trim()||null,rights_status:$('imageRights').value,rights_note:$('imageRightsNote').value.trim()||null,sort_order:Number($('imageOrder').value)||0,is_primary:$('imagePrimary').value==='true'}]}if(relations.length)body.relations=relations.map(({product_id,type,sort_order})=>({product_id,type,sort_order}));status('saveStatus','در حال ذخیره...');const d=await req('/api/admin/products/'+$('product').value+'/detail',{method:'PATCH',body:JSON.stringify(body)});relations=[];renderRelations();$('imageUrl').value='';$('imageAlt').value='';$('imageSource').value='';$('imageRightsNote').value='';await loadDetail();status('saveStatus',d.message+' اکنون صفحه محصول می‌تواند این اطلاعات را نمایش دهد.')}catch(e){status('saveStatus','ذخیره ناموفق: '+e.message)}};
+</script></body></html>

@@ -2,7 +2,7 @@ name: Validate project code
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/product-variants-smart-search]
   pull_request:
     branches: [main]
 
@@ -19,27 +19,115 @@ jobs:
       - name: Check backend JavaScript
         run: |
           node --check server/src/index.js
+          node --check server/src/admin-management.js
+          node --check server/src/inventory-counts.js
+          node --check server/src/warehouse-locations.js
+          node --check server/src/warehouse-transfers.js
           node --check server/src/catalog-extra.js
           node --check server/src/operations-extra.js
           node --check server/src/growth.js
           node --check server/src/growth-admin.js
           node --check server/src/variants.js
           node --check server/src/search.js
+          node --check server/src/customer-commerce.js
+          node --check server/src/shipping-quotes.js
+          node --check server/src/product-detail.js
+          node --check server/src/product-detail-admin.js
+          node --check server/src/notification-worker.js
+          node --check server/src/notification-queue.js
           node --check server/src/pool.js
           node --check server/scripts/create-owner.js
+      - name: Check admin permissions and stock safeguards
+        run: node server/scripts/check-admin-permissions.js
       - name: Check storefront JavaScript
-        run: node --check prototype/app.js
+        run: |
+          node --check prototype/app.js
+          node --check prototype/service-worker.js
+          node --check prototype/product-detail.js
+          node -e "JSON.parse(require('node:fs').readFileSync('prototype/manifest.webmanifest','utf8'))"
       - name: Check inline admin JavaScript
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
-          const files = ['prototype/admin-live.html', 'prototype/admin-model-2.html'];
+          const files = ['prototype/admin-live.html', 'prototype/admin-model-2.html', 'prototype/product-detail-admin.html'];
           for (const file of files) {
-          const html = fs.readFileSync(file, 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
-          if (!scripts.length) throw new Error('No inline script found in file');
-          scripts.forEach((match, index) => new vm.Script(match[1], { filename: file + ':inline-' + index }));
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+            if (!scripts.length) throw new Error('No inline script found in file');
+            scripts.forEach((match, index) => new vm.Script(match[1], { filename: file + ':inline-' + index }));
           }
           console.log('Inline admin JavaScript syntax is valid.');
           NODE
+
+  database-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: online_store_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d online_store_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          # The hosted Ubuntu runner may include a Microsoft package source that
+          # returns HTTP 403. It is not needed for PostgreSQL client installation.
+          # Remove only that source from this disposable CI runner, not the repository
+          # or any production machine.
+          for source in $(grep -rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true); do
+            sudo rm -f "$source"
+          done
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply base schema to disposable test database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -f database/schema.sql
+      - name: Apply all additive migrations in filename order
+        env:
+          PGPASSWORD: postgres
+        run: |
+          shopt -s nullglob
+          migrations=(database/migrations/*.sql)
+          if [ ${#migrations[@]} -eq 0 ]; then
+            echo "No migration files found."
+            exit 1
+          fi
+          for migration in "${migrations[@]}"; do
+            echo "Applying ${migration}"
+            psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -f "${migration}"
+          done
+      - name: Verify customer, order, variant and shipping schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.customer_otp_challenges'), to_regclass('public.order_stock_reservations'), to_regclass('public.product_variants'), to_regclass('public.notification_outbox'), to_regclass('public.exchange_rate_snapshots');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT 1 FROM pg_trigger WHERE tgname='trg_order_stock_reservation_status' AND NOT tgisinternal;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.gateway_payment_attempts'), to_regclass('public.return_requests');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.inventory_count_sessions'), to_regclass('public.inventory_count_items');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='inventory_count_sessions' AND column_name IN ('scope_category_id','scope_brand_id','assigned_to','location_label') ORDER BY column_name;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.warehouse_locations');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT table_name,column_name FROM information_schema.columns WHERE (table_name='products' AND column_name='default_location_id') OR (table_name='product_variants' AND column_name='default_location_id') OR (table_name='inventory_count_sessions' AND column_name='location_id') ORDER BY table_name,column_name;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.warehouse_location_stock'),to_regclass('public.warehouse_transfers'),to_regclass('public.warehouse_transfer_items');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT tgname FROM pg_trigger WHERE tgname IN ('trg_sync_product_location_stock','trg_sync_variant_location_stock') AND NOT tgisinternal ORDER BY tgname;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.purchase_order_receipts'),to_regclass('public.purchase_order_receipt_items');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.purchase_order_payments'),to_regclass('public.purchase_order_items');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name IN ('stock_movements','variant_stock_movements') AND column_name='transfer_id' ORDER BY table_name;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='admins' AND column_name='token_version';"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='orders' AND column_name='checkout_type';"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='return_request_items' AND column_name='received_quantity';"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_relations' AND column_name='is_active';"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_images' AND column_name IN ('is_active','source_url','rights_status','rights_note') ORDER BY column_name;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF to_regclass('public.notification_templates') IS NULL OR to_regclass('public.notification_outbox') IS NULL OR to_regclass('public.notification_preferences') IS NULL THEN RAISE EXCEPTION 'Notification schema is incomplete'; END IF; IF NOT EXISTS (SELECT 1 FROM notification_templates WHERE event_key='order.created' AND channel='sms' AND is_active=FALSE) THEN RAISE EXCEPTION 'Safe inactive order-created SMS template was not seeded'; END IF; END \$\$;"
