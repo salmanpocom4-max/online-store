@@ -513,7 +513,7 @@ app.patch('/api/admin/products/import-by-sku', requireAdmin, allowRoles('owner',
     await client.query('BEGIN');
     const updatedItems = [];
     for (const item of items) {
-      const current = await client.query('SELECT id, stock_quantity FROM products WHERE sku=$1 AND is_active=TRUE FOR UPDATE', [item.sku.trim()]);
+      const current = await client.query('SELECT id, sku, name, slug, category_id, brand_id, price_toman, stock_quantity, image_url, country_of_origin, description FROM products WHERE sku=$1 AND is_active=TRUE FOR UPDATE', [item.sku.trim()]);
       if (!current.rowCount) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'محصول فعال با کد کالا ' + item.sku.trim() + ' پیدا نشد؛ هیچ محصولی از این بسته تغییر نکرد.' });
@@ -1605,6 +1605,11 @@ app.listen(port, () => {
  + values.length +
         ' RETURNING id, sku, name, slug, category_id, brand_id, price_toman, stock_quantity, image_url, country_of_origin',
         values
+      );
+      await client.query(
+        `INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent)
+         VALUES ($1,'product.bulk_import_update','product',$2,$3::jsonb,$4::jsonb,$5,$6)`,
+        [req.admin.sub, String(current.rows[0].id), JSON.stringify(current.rows[0]), JSON.stringify(updated.rows[0]), req.ip, req.get('user-agent') || null]
       );
       if (keys.includes('stock_quantity') && item.stock_quantity !== current.rows[0].stock_quantity) {
         await client.query(
