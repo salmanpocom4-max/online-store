@@ -248,7 +248,7 @@
 <script>
 const $=id=>document.getElementById(id);
 let token='',currentAdmin=null,kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
-const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها',notifications:'پیام‌ها',admins:'کارکنان'};
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',counting:'شمارش و برنامه‌ریزی انبار',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها',notifications:'پیام‌ها',admins:'کارکنان'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',returns:'/api/admin/returns',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory',reviews:'/api/admin/reviews'};
 const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
 const returnStatuses={requested:'در انتظار بررسی',approved:'تأیید اولیه',rejected:'ردشده',received:'دریافت‌شده',refunded:'بازپرداخت‌شده',closed:'بسته‌شده'};
