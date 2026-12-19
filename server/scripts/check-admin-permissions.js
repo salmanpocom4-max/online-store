@@ -69,4 +69,25 @@ assert.match(adminUi, /activityStaff/);
 assert.match(adminUi, /activityAction/);
 assert.match(adminUi, /nextAdminActivityButton/);
 
-console.log('Admin role and stock-safety assertions passed.');
+
+const inventoryCounts = fs.readFileSync('server/src/inventory-counts.js', 'utf8');
+const inventoryCountMigration = fs.readFileSync('database/migrations/20270102_physical_inventory_counts.sql', 'utf8');
+assert.match(index, /createInventoryCountsRouter/);
+assert.match(index, /app\.use\(createInventoryCountsRouter/);
+assert.match(inventoryCounts, /allowRoles\('owner', 'manager'\)/);
+assert.match(inventoryCounts, /\/api\/admin\/inventory-counts/);
+assert.match(inventoryCounts, /counted_quantity/);
+assert.match(inventoryCounts, /status='draft'/);
+assert.match(inventoryCounts, /inventory\.count_finalize/);
+assert.match(inventoryCounts, /stock_movements/);
+assert.match(inventoryCounts, /variant_stock_movements/);
+assert.match(inventoryCounts, /موجودی یکی از کالاها بعد از شروع شمارش تغییر کرده است/);
+assert.doesNotMatch(inventoryCounts, /cost_price_toman|cost_unit_price|profit/);
+assert.match(inventoryCountMigration, /CREATE TABLE IF NOT EXISTS inventory_count_sessions/);
+assert.match(inventoryCountMigration, /CREATE TABLE IF NOT EXISTS inventory_count_items/);
+assert.match(adminUi, /physicalInventoryCountPanel/);
+assert.match(adminUi, /createPhysicalCountButton/);
+assert.match(adminUi, /finalizePhysicalCountButton/);
+assert.match(adminUi, /تأیید نهایی و اعمال اختلاف‌ها/);
+
+console.log('Admin role, stock safeguards and physical count assertions passed.');
