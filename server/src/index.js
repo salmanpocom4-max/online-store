@@ -999,6 +999,13 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
       [nextStatus, approved, req.admin.sub, req.params.id]
     );
     await client.query('INSERT INTO order_status_history(order_id,from_status,to_status,changed_by,actor_type,note) VALUES($1,$2,$3,$4,\'admin\',$5)',[req.params.id,previousStatus,nextStatus,req.admin.sub,typeof req.body.note==='string'?req.body.note.trim().slice(0,500)||null:null]);
+    await client.query(
+      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+      [req.admin.sub,'order.status_change','order',String(req.params.id),
+       JSON.stringify({status:previousStatus}),
+       JSON.stringify({status:nextStatus,note:typeof req.body.note==='string'?req.body.note.trim().slice(0,500)||null:null}),
+       req.ip || null,req.get('user-agent') || null]
+    );
     await enqueueOrderNotification(client,req.params.id,'order.status.'+nextStatus,{status:nextStatus});
     await client.query('COMMIT');
     res.json({ ok: true, item: updated.rows[0] });
