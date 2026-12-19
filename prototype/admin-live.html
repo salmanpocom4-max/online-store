@@ -432,6 +432,7 @@ $('dataNav').addEventListener('click',e=>{
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
+ if(kind==='products'&&token)loadSupplierSyncConnections();
  if(kind==='inventory'&&token){loadWarehouseTransferLocations().then(loadWarehouseTransferHistory).catch(e=>showStatus('warehouseTransferStatus','دریافت محل‌ها و سوابق انتقال ناموفق بود: '+e.message));}
  if(kind==='purchases'&&token)loadPurchaseWorkspace();
 });
