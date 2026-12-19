@@ -33,6 +33,18 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext('inventory_count_plan'),hashtext(COALESCE($1::text,'all') || ':' || COALESCE($2,'')))",
+        [categoryId, locationLabel || null]
+      );
+      const overlapping = await client.query(
+        'SELECT id FROM inventory_count_sessions WHERE status=\'draft\' AND scope_category_id IS NOT DISTINCT FROM $1::bigint AND location_label IS NOT DISTINCT FROM $2 LIMIT 1',
+        [categoryId, locationLabel || null]
+      );
+      if (overlapping.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'برای این دسته‌بندی و محل، یک برنامه شمارش باز وجود دارد؛ همان برنامه را ادامه بده تا شمارش تکراری ایجاد نشود.' });
+      }
       if (categoryId !== null) {
         const category = await client.query('SELECT id FROM categories WHERE id=$1 AND is_active=TRUE', [categoryId]);
         if (!category.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'دسته‌بندی فعال پیدا نشد.' }); }
