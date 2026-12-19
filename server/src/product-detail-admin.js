@@ -137,13 +137,10 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       const sets = [], values = [];
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(body, key)) {
         values.push(key === 'alt_text' || key === 'rights_note' ? (body[key] || null) : body[key]);
-        sets.push(key + '=};
- + values.length);
+        sets.push(key + '=$' + values.length);
       }
       values.push(req.params.imageId, req.params.id);
-      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=};
- + (values.length - 1) + ' AND product_id=};
- + values.length, values);
+      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=$' + (values.length - 1) + ' AND product_id=$' + values.length, values);
       await client.query('COMMIT');
       res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
     } catch (error) {
