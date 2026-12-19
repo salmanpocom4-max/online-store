@@ -241,6 +241,32 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
       } finally { client.release(); }
     });
 
+  router.get('/api/admin/variants/:variantId/history', requireAdmin,
+    allowRoles('owner', 'manager', 'catalog', 'warehouse'), async (req, res) => {
+      if (!validPositiveId(req.params.variantId)) return res.status(400).json({ error: 'شناسه تنوع معتبر نیست.' });
+      const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
+      try {
+        const variant = await pool.query(
+          `SELECT id, product_id, sku, option_values, stock_quantity
+           FROM product_variants WHERE id=$1`,
+          [req.params.variantId]
+        );
+        if (!variant.rowCount) return res.status(404).json({ error: 'تنوع پیدا نشد.' });
+        const movements = await pool.query(
+          `SELECT m.id, m.movement_type, m.quantity_change, m.note, m.created_at,
+                  a.full_name AS admin_name
+           FROM variant_stock_movements m
+           LEFT JOIN admins a ON a.id=m.admin_id
+           WHERE m.variant_id=$1
+           ORDER BY m.created_at DESC, m.id DESC LIMIT $2`,
+          [req.params.variantId, limit]
+        );
+        res.json({ variant: variant.rows[0], movements: movements.rows });
+      } catch (_error) {
+        res.status(500).json({ error: 'دریافت سابقه موجودی تنوع ناموفق بود.' });
+      }
+    });
+
   router.delete('/api/admin/variants/:variantId', requireAdmin,
     allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
       if (!validPositiveId(req.params.variantId)) return res.status(400).json({ error: 'شناسه تنوع معتبر نیست.' });
