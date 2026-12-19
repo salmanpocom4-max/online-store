@@ -241,7 +241,7 @@ function ensureCustomerModal(){
     await refreshWishlist();
     if(pendingWishlistProductId){const pending=pendingWishlistProductId;pendingWishlistProductId=0;await customerRequest('/api/customer/wishlist',{method:'POST',body:JSON.stringify({product_id:pending})});wishlistIds.add(pending);showToast('محصول به علاقه‌مندی‌های حساب شما اضافه شد.');}
     customerModal.querySelector('.customer-modal-note').textContent='ورود با موفقیت انجام شد.';
-    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button><button type="button" class="customer-secondary" data-customer-orders>سفارش‌های من</button><button type="button" class="customer-secondary" data-customer-support>پشتیبانی</button><button type="button" class="customer-secondary" data-customer-wholesale>درخواست همکاری عمده</button>';
+    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button><button type="button" class="customer-secondary" data-customer-wishlist>علاقه‌مندی‌های من</button><button type="button" class="customer-secondary" data-customer-orders>سفارش‌های من</button><button type="button" class="customer-secondary" data-customer-support>پشتیبانی</button><button type="button" class="customer-secondary" data-customer-wholesale>درخواست همکاری عمده</button>';
     showToast('ورود مشتری با موفقیت انجام شد.');
     if(customerAfterLogin==='checkout')startCustomerCheckout();
    }else if(form.dataset.customerForm==='save-address'){
@@ -284,6 +284,8 @@ function ensureCustomerModal(){
   const newAddressButton=event.target.closest('[data-customer-new-address]');if(newAddressButton)showCustomerAddressForm(newAddressButton.dataset.customerNewAddress==='checkout');
   if(event.target.closest('[data-customer-logout]')){customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin();}
   if(event.target.closest('[data-customer-orders]'))showCustomerOrders();
+  if(event.target.closest('[data-customer-wishlist]'))showCustomerWishlist();
+  const wishlistRemove=event.target.closest('[data-wishlist-remove]');if(wishlistRemove){try{await customerRequest('/api/customer/wishlist/'+Number(wishlistRemove.dataset.wishlistRemove),{method:'DELETE'});wishlistIds.delete(Number(wishlistRemove.dataset.wishlistRemove));showCustomerWishlist();showToast('محصول از علاقه‌مندی‌ها حذف شد.')}catch(error){customerModal.querySelector('.customer-modal-error').textContent=error.message}}
   if(event.target.closest('[data-customer-support]'))showCustomerSupport();
   if(event.target.closest('[data-customer-wholesale]'))showWholesaleApplication();
   const ticketButton=event.target.closest('[data-customer-ticket]');if(ticketButton)showCustomerSupportMessages(ticketButton.dataset.customerTicket);
@@ -302,6 +304,14 @@ function showCustomerLogin(){
  customerModal.querySelector('.customer-modal-note').textContent='شماره موبایل ایران را وارد کن تا کد یک‌بارمصرف برایت ارسال شود.';
  customerModal.querySelector('.customer-modal-error').textContent='';
  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
+}
+async function showCustomerWishlist(){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='علاقه‌مندی‌های من';
+ customerModal.querySelector('.customer-modal-error').textContent='';
+ try{
+  const data=await customerRequest('/api/customer/wishlist'),items=data.items||[];
+  customerModal.querySelector('.customer-modal-body').innerHTML=items.length?items.map(item=>'<article class="customer-wishlist-item"><div><strong>'+escapeText(item.name)+'</strong><p>'+money(item.price_toman)+' تومان · '+(Number(item.stock_quantity)>0?'موجود':'ناموجود')+'</p><a href="product.html?id='+Number(item.id)+'">مشاهده محصول</a></div><button type="button" class="customer-secondary" data-wishlist-remove="'+Number(item.id)+'">حذف</button></article>').join(''):'<p>هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌ای.</p>';
+ }catch(error){customerModal.querySelector('.customer-modal-error').textContent=error.message}
 }
 async function showCustomerAddresses(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='نشانی‌های من';
