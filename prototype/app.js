@@ -449,12 +449,13 @@ async function fetchLiveCatalog(){
   const items=[...(data.items||[])],grid=document.getElementById('productGrid');
   const html=items.map(renderLiveProduct).join('');
   if(liveCatalogOffset===0)grid.innerHTML=html;else grid.insertAdjacentHTML('beforeend',html);
+  const previousCount=liveCatalogOffset===0?0:grid.querySelectorAll('.product-card').length-items.length;
   cards=[...grid.querySelectorAll('.product-card')];liveCatalogLoaded=true;
   liveCatalogTotal=Number(data.total||0);liveCatalogOffset=Number(data.offset||0)+items.length;
   const moreButton=document.getElementById('loadMoreProducts'),paginationStatus=document.getElementById('paginationStatus');
   if(moreButton){moreButton.hidden=liveCatalogOffset>=liveCatalogTotal||items.length===0;moreButton.disabled=false}
   if(paginationStatus)paginationStatus.textContent='نمایش '+money(cards.length)+' از '+money(liveCatalogTotal)+' محصول';
-  cards.forEach(card=>{
+  cards.slice(previousCount).forEach(card=>{
    attachVariantPicker(card);
    const add=card.querySelector('.add-button');if(add)add.addEventListener('click',()=>addCardToCart(card,add));
    const fav=card.querySelector('.favorite');if(fav)fav.addEventListener('click',()=>{fav.classList.toggle('liked');fav.textContent=fav.classList.contains('liked')?'♥':'♡'});
