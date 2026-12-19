@@ -52,7 +52,7 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
   const router = express.Router();
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 4, fieldSize: 4000 },
+    limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 4, fieldSize: 12000 },
     fileFilter: (_req, file, callback) => {
       if (!ALLOWED_IMAGE_TYPES.has(file.mimetype)) return callback(new Error('فقط عکس JPG، PNG یا WebP پذیرفته می‌شود.'));
       callback(null, true);
