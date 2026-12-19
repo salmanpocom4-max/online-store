@@ -229,7 +229,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
         items.push(original.item);
         draftItems.push(edited.item);
       }
-      const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
+      const existing = await pool.query('SELECT name,sku,slug,image_url FROM products WHERE name IS NOT NULL');
       const preview = buildImportPreview(items, existing.rows);
       const selectedRows = (Array.isArray(draft.selected_rows) ? draft.selected_rows : [])
         .filter(row => preview.some(item => item.row === row && !item.duplicate));
@@ -294,7 +294,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
       if (!secret || secret.length < 32) return res.status(503).json({ error: 'تنظیمات امنیتی ورود گروهی کامل نیست.' });
       const signature = crypto.createHmac('sha256', secret)
         .update(String(timestamp) + '.' + JSON.stringify(items)).digest('hex');
-      const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
+      const existing = await pool.query('SELECT name,sku,slug,image_url FROM products WHERE name IS NOT NULL');
       const preview = buildImportPreview(items, existing.rows);
       res.json({
         source: 'basalam', vendor: extracted.vendor, total: preview.length,
@@ -433,7 +433,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
       items.push(normalized.item);
     }
     try {
-      const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
+      const existing = await pool.query('SELECT name,sku,slug,image_url FROM products WHERE name IS NOT NULL');
       const preview = buildImportPreview(items, existing.rows);
       res.json({ source, total: preview.length, ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
         duplicate_count: preview.filter(x => x.duplicate).length,
