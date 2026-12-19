@@ -178,3 +178,16 @@ The generic worker posts JSON `{ "to": "...", "subject": "...", "message": "..."
 - `GET /api/admin/admin-activity` — owner/manager access to recent admin audit records, with `limit` and `offset` pagination.
 
 The last active owner cannot be demoted or deactivated; an owner cannot deactivate or demote their own account. Disabling an account takes effect on its next authenticated request because admin status and role are re-read for each request. `POST /api/admin/logout` increments the account's `token_version`, immediately invalidating all of that admin's active JWT sessions. The additive migration `20270101_admin_session_revocation.sql` adds the version field; after applying it, existing JWTs without a session version are treated as version 0 until revoked. The staff management UI is available under the owner-only «کارکنان و دسترسی‌ها» tab. These endpoints and UI are source-code additions only until deployed and tested against a staging database.
+
+## نقش‌ها و محدودیت‌های پنل کارکنان
+
+سطح دسترسی در API سمت سرور کنترل می‌شود؛ پنهان‌کردن دکمه‌ها در پنل فقط برای ساده‌ترشدن محیط کار است و جایگزین کنترل سمت سرور نیست.
+
+- `owner`: دسترسی کامل مدیریتی، کارکنان و گزارش‌های مالی.
+- `manager`: مدیریت روزمره، سفارش‌ها، کالاها، انبار و گزارش‌های مدیریتی؛ بدون مدیریت حساب کارکنان.
+- `catalog`: کالاها، تنوع‌ها، دسته‌بندی‌ها، برندها و دیدگاه‌ها؛ بدون سفارش‌ها، پرداخت‌ها، انبار و گزارش سود.
+- `orders`: سفارش‌ها، پرداخت‌های دستی، مرجوعی‌ها و اطلاعات لازم مشتری؛ بدون تغییر کالا یا گزارش مالی.
+- `warehouse`: فقط عملیات انبار و موجودی؛ در API تنوع‌ها فقط `stock_quantity` قابل تغییر است و قیمت تنوع از پاسخ مدیریتی انبار حذف می‌شود.
+- `support`: مشتریان، دیدگاه‌ها و مشاهده/پیگیری مرجوعی‌ها؛ بدون دسترسی به پرداخت‌ها و گزارش‌های مالی.
+
+قیمت خرید، بهای تمام‌شده و سود فقط در APIهای مالی مجاز برای مدیر اصلی و مدیر مجموعه باقی می‌مانند و در APIهای مشتری ارائه نمی‌شوند.
