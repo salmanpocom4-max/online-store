@@ -1783,7 +1783,7 @@ $('fetchBasalamBoothButton').addEventListener('click',async()=>{
   let note=' '+result.ready_count+' محصول آماده ثبت و '+result.duplicate_count+' مورد تکراری.';
   if(result.truncated)note+=' تعداد محصولات غرفه بیشتر از سقف فعلی ۵۰۰ مورد است؛ این نوبت فقط ۵۰۰ مورد اول را بررسی کرد.';
   if(result.detail_failures)note+=' جزئیات '+result.detail_failures+' محصول کامل دریافت نشد.';
-  if(result.variant_product_count)note+=' '+result.variant_product_count+' محصول دارای تنوع است؛ در این مرحله فقط محصول اصلی وارد می‌شود و تنوع‌ها هنوز ثبت نمی‌شوند.';
+  if(result.variant_product_count)note+=' '+result.variant_product_count+' محصول دارای تنوع است؛ تنوع‌های قابل‌شناسایی نیز ثبت می‌شوند؛ موجودی همه تنوع‌ها صفر می‌ماند.';
   showStatus('bulkImportStatus','دریافت تمام شد: '+note);
  }catch(error){bulkImportRows=[];bulkImportPreview=null;bulkImportImportToken=null;showStatus('bulkImportStatus','دریافت محصولات انجام نشد: '+error.message);}
  finally{button.disabled=false;}
