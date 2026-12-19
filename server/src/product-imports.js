@@ -57,6 +57,23 @@ function normalizeItem(item, index) {
   return { item: { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, variants } };
 }
 
+
+function applyEditedItems(items, rawEdits) {
+  if (rawEdits === undefined) return { items };
+  if (!Array.isArray(rawEdits) || rawEdits.length > items.length) {
+    return { error: 'فهرست ویرایش‌های پیش‌نمایش معتبر نیست.' };
+  }
+  const edits = new Map();
+  for (const edit of rawEdits) {
+    if (!edit || !Number.isInteger(edit.row) || edit.row < 1 || edit.row > items.length ||
+        edits.has(edit.row)) return { error: 'شماره ردیف ویرایش‌شده معتبر نیست.' };
+    const normalized = normalizeItem(edit.item, edit.row - 1);
+    if (normalized.error) return { error: normalized.error };
+    edits.set(edit.row, normalized.item);
+  }
+  return { items: items.map((item, index) => edits.get(index + 1) || item) };
+}
+
 function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
@@ -135,13 +152,16 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
     if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
       return res.status(400).json({ error: 'اطلاعات محصولات بعد از پیش‌نمایش تغییر کرده است؛ دوباره دریافت کنید.' });
     }
+    const edited = applyEditedItems(items, req.body?.edited_items);
+    if (edited.error) return res.status(400).json({ error: edited.error });
+    const finalItems = edited.items;
     const selectedRows = req.body?.selected_rows;
     if (selectedRows !== undefined && (!Array.isArray(selectedRows) || selectedRows.length < 1 ||
         selectedRows.length > items.length || selectedRows.some(row => !Number.isInteger(row) || row < 1 || row > items.length) ||
         new Set(selectedRows).size !== selectedRows.length)) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
-    const itemsToImport = selectedRows === undefined ? items : selectedRows.map(row => items[row - 1]);
+    const itemsToImport = selectedRows === undefined ? finalItems : selectedRows.map(row => finalItems[row - 1]);
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست؛ دوباره تلاش کنید.' }); }
@@ -237,13 +257,16 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       if (normalized.error) return res.status(400).json({ error: normalized.error });
       items.push(normalized.item);
     }
+    const edited = applyEditedItems(items, req.body?.edited_items);
+    if (edited.error) return res.status(400).json({ error: edited.error });
+    const finalItems = edited.items;
     const selectedRows = req.body?.selected_rows;
     if (selectedRows !== undefined && (!Array.isArray(selectedRows) || selectedRows.length < 1 ||
         selectedRows.length > items.length || selectedRows.some(row => !Number.isInteger(row) || row < 1 || row > items.length) ||
         new Set(selectedRows).size !== selectedRows.length)) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
-    const itemsToImport = selectedRows === undefined ? items : selectedRows.map(row => items[row - 1]);
+    const itemsToImport = selectedRows === undefined ? finalItems : selectedRows.map(row => finalItems[row - 1]);
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست؛ دوباره تلاش کنید.' }); }
