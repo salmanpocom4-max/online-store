@@ -235,6 +235,21 @@ $('healthButton').addEventListener('click',async()=>{
  try{const d=await request('/api/health');showStatus('connectionStatus',d.ok?'سرور و پایگاه داده متصل هستند.':'سرور پاسخ داد، اما پایگاه داده در دسترس نیست.')}
  catch(e){showStatus('connectionStatus','اتصال برقرار نشد: '+e.message+'\nاگر سرور هنوز منتشر نشده باشد، این پیام طبیعی است.')}
 });
+function applyRoleNavigation(role){
+ const access={
+  owner:['products','reviews','categories','orders','returns','payments','customers','inventory','reports','variants','notifications','admins'],
+  manager:['products','reviews','categories','orders','returns','payments','customers','inventory','reports','variants','notifications'],
+  catalog:['products','reviews','categories','variants'],
+  orders:['orders','returns','payments','customers'],
+  warehouse:['inventory'],
+  support:['reviews','returns','customers']
+ };
+ const allowed=new Set(access[role]||[]);
+ const buttons=[...document.querySelectorAll('#dataNav [data-kind]')];
+ buttons.forEach(button=>button.classList.toggle('hidden',!allowed.has(button.dataset.kind)));
+ const first=buttons.find(button=>allowed.has(button.dataset.kind));
+ if(first){kind=first.dataset.kind;first.click();}
+}
 $('loginButton').addEventListener('click',async()=>{
  if(!base()){showStatus('loginStatus','ابتدا نشانی API سرور را وارد کن.');return}
  const phone=$('phone').value.trim(),password=$('password').value;
@@ -242,7 +257,7 @@ $('loginButton').addEventListener('click',async()=>{
  showStatus('loginStatus','در حال بررسی اطلاعات ورود...');
  try{
   const d=await request('/api/admin/login',{method:'POST',body:JSON.stringify({phone,password})});
-  token=d.token; currentAdmin=d.admin||null; $('password').value='';$('workspace').classList.remove('hidden'); $('adminsNavButton').classList.toggle('hidden',currentAdmin?.role!=='owner');
+  token=d.token; currentAdmin=d.admin||null; $('password').value='';$('workspace').classList.remove('hidden'); applyRoleNavigation(currentAdmin?.role);
   $('productTools').classList.remove('hidden');loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
   showStatus('loginStatus','ورود موفق بود. خوش آمدید '+(d.admin?.full_name||'مدیر')+'؛ نقش: '+(d.admin?.role||'—'));
   $('refreshButton').click();
