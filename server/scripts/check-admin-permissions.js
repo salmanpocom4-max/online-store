@@ -177,3 +177,25 @@ assert.match(adminUi, /warehouseTransferPanel/);
 assert.match(adminUi, /createWarehouseTransferButton/);
 assert.match(adminUi, /complete.*انتقال واقعی موجودی/);
 assert.doesNotMatch(warehouseTransfersSource, /cost_price_toman|cost_unit_price|profit/);
+
+
+const purchaseOperations = fs.readFileSync('server/src/operations-extra.js', 'utf8');
+const purchaseReceiptMigration = fs.readFileSync('database/migrations/20270106_purchase_receipts.sql', 'utf8');
+assert.match(purchaseOperations, /const canManage = allowRoles\('owner','manager'\)/);
+assert.match(purchaseOperations, /const canReceivePurchases = allowRoles\('owner','manager','warehouse'\)/);
+assert.match(purchaseOperations, /router\.get\('\/api\/admin\/purchase-orders',requireAdmin,canReceivePurchases/);
+assert.match(purchaseOperations, /CASE WHEN \$1 THEN poi\.unit_cost_toman ELSE NULL END/);
+assert.match(purchaseOperations, /CASE WHEN \$1 THEN po\.subtotal_toman ELSE NULL END/);
+assert.match(purchaseOperations, /router\.post\('\/api\/admin\/purchase-orders',requireAdmin,canManage/);
+assert.match(purchaseOperations, /router\.post\('\/api\/admin\/purchase-orders\/:id\/receive',requireAdmin,canReceivePurchases/);
+assert.match(purchaseOperations, /purchase_order_receipts/);
+assert.match(purchaseOperations, /purchase_order_receipt_items/);
+assert.match(purchaseOperations, /warehouse_location_stock/);
+assert.match(purchaseOperations, /app\.skip_location_stock_sync/);
+assert.match(purchaseOperations, /جمع موجودی محل‌های انبار با موجودی کل کالا برابر نیست/);
+assert.match(purchaseOperations, /INSERT INTO admin_audit_logs/);
+assert.match(purchaseReceiptMigration, /CREATE TABLE IF NOT EXISTS purchase_order_receipts/);
+assert.match(purchaseReceiptMigration, /CREATE TABLE IF NOT EXISTS purchase_order_receipt_items/);
+assert.match(purchaseReceiptMigration, /ON DELETE RESTRICT/);
+assert.doesNotMatch(purchaseOperations.slice(purchaseOperations.indexOf("router.post('/api/admin/purchase-orders/:id/receive'"), purchaseOperations.indexOf("router.get('/api/admin/purchase-orders/:id/receipts'")), /unit_cost_toman|subtotal_toman|cost_price_toman|profit/);
+console.log('Purchase access, receipt ledger and cost confidentiality assertions passed.');
