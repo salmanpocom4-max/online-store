@@ -77,11 +77,11 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       }
       if (Array.isArray(req.body.images)) {
         for (const image of req.body.images) {
+          if (image.is_primary === true) {
+            await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+          }
           await client.query(
-            if (image.is_primary === true) await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
-          await client.query(
-            `INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+            'INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
             [req.params.id, image.url, image.alt_text || null, image.sort_order ?? 0, image.is_primary === true, image.source_url || null, image.rights_status || 'unverified', image.rights_note || null]
           );
         }
