@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
   next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_error VARCHAR(1000),
   provider_message_id VARCHAR(180),
+  dedupe_key VARCHAR(64) UNIQUE,
   sent_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -57,3 +58,20 @@ VALUES (
   FALSE
 )
 ON CONFLICT (event_key,channel) DO NOTHING;
+
+-- Idempotency for order events: repeated updates must not enqueue duplicate SMS messages.
+ALTER TABLE notification_outbox ADD COLUMN IF NOT EXISTS dedupe_key VARCHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notification_outbox_dedupe
+  ON notification_outbox(dedupe_key) WHERE dedupe_key IS NOT NULL;
+
+-- Independent, editable and initially disabled templates for order lifecycle events.
+INSERT INTO notification_templates(event_key,channel,subject,body,is_active) VALUES
+ ('order.status.awaiting_payment','sms',NULL,'سفارش {{order_number}} در انتظار پرداخت است. مبلغ: {{total_toman}} تومان.',FALSE),
+ ('order.status.paid','sms',NULL,'پرداخت سفارش {{order_number}} تأیید شد.',FALSE),
+ ('order.status.preparing','sms',NULL,'سفارش {{order_number}} در حال آماده‌سازی است.',FALSE),
+ ('order.status.shipped','sms',NULL,'سفارش {{order_number}} تحویل {{carrier}} شد. کد رهگیری: {{tracking_number}} {{tracking_url}}',FALSE),
+ ('order.status.delivered','sms',NULL,'سفارش {{order_number}} تحویل شما شد. از خریدتان سپاسگزاریم.',FALSE),
+ ('order.status.cancelled','sms',NULL,'سفارش {{order_number}} لغو شد.',FALSE),
+ ('order.status.returned','sms',NULL,'وضعیت سفارش {{order_number}} به مرجوع‌شده تغییر کرد.',FALSE),
+ ('order.tracking_updated','sms',NULL,'اطلاعات رهگیری سفارش {{order_number}} به‌روزرسانی شد. {{carrier}} کد: {{tracking_number}} {{tracking_url}}',FALSE)
+ON CONFLICT(event_key,channel) DO NOTHING;
