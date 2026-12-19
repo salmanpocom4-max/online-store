@@ -22,6 +22,11 @@ function normalizeItem(item, index) {
   const stock = item.stock_quantity === '' || item.stock_quantity == null ? 0 : Number(item.stock_quantity);
   const description = cleanText(item.description, 1000) || null;
   const image = cleanText(item.image_url, 2000) || null;
+  const sourceProductId = /^\d{1,20}$/.test(String(item.source_product_id || '')) ? String(item.source_product_id) : null;
+  const sourceName = cleanText(item.source_name ?? item.name, 240);
+  const sourcePrice = item.source_price_toman != null && Number.isSafeInteger(Number(item.source_price_toman)) ? Number(item.source_price_toman) : price;
+  const sourceDescription = cleanText(item.source_description ?? item.description, 1000) || null;
+  const sourceImage = cleanText(item.source_image_url ?? item.image_url, 2000) || null;
   if (!name) return { error: 'ردیف ' + (index + 1) + ': نام محصول الزامی است.' };
   if (!Number.isSafeInteger(price) || price < 0) return { error: 'ردیف ' + (index + 1) + ': قیمت فروش باید عدد صحیح و غیرمنفی باشد.' };
   if (!Number.isSafeInteger(stock) || stock < 0) return { error: 'ردیف ' + (index + 1) + ': موجودی باید عدد صحیح و غیرمنفی باشد.' };
@@ -55,7 +60,10 @@ function normalizeItem(item, index) {
         stock_quantity: 0, image_url: null });
     }
   }
-  return { item: { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, variants } };
+  const normalizedItem = { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, variants };
+  if (sourceProductId) Object.assign(normalizedItem, { source_product_id: sourceProductId, source_name: sourceName,
+    source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage });
+  return { item: normalizedItem };
 }
 
 
@@ -71,7 +79,12 @@ function applyEditedItems(items, rawEdits) {
         edits.has(edit.row)) return { error: 'شماره ردیف ویرایش‌شده معتبر نیست.' };
     const normalized = normalizeItem(edit.item, edit.row - 1);
     if (normalized.error) return { error: normalized.error };
-    edits.set(edit.row, normalized.item);
+    const source = items[edit.row - 1];
+    const editedItem = { ...normalized.item };
+    if (source.source_product_id) Object.assign(editedItem, { source_product_id: source.source_product_id,
+      source_name: source.source_name || source.name, source_price_toman: source.source_price_toman ?? source.price_toman,
+      source_description: source.source_description ?? source.description, source_image_url: source.source_image_url ?? source.image_url });
+    edits.set(edit.row, editedItem);
   }
   return { items: items.map((item, index) => edits.get(index + 1) || item) };
 }
@@ -79,6 +92,42 @@ function applyEditedItems(items, rawEdits) {
 function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth = fetchBasalamBooth }) {
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
+  router.post('/api/admin/product-imports/basalam/runs', ...access, async (req,res)=>{
+    const boothUrl=cleanText(req.body?.booth_url,500),total=Number(req.body?.booth_product_count);let identifier;
+    try{identifier=require('./basalam-public-import').parseBoothUrl(boothUrl)}catch(error){return res.status(error.status||400).json({error:error.message})}
+    if(!Number.isSafeInteger(total)||total<0||total>10000000)return res.status(400).json({error:'تعداد محصولات غرفه معتبر نیست.'});
+    try{const result=await pool.query('INSERT INTO basalam_import_runs (admin_id,booth_url,booth_identifier,booth_name,booth_product_count) VALUES ($1,$2,$3,$4,$5) RETURNING id,started_at,status',[req.admin.sub,boothUrl,identifier,cleanText(req.body?.booth_name,160)||identifier,total]);res.status(201).json({run:result.rows[0]})}
+    catch(_error){res.status(503).json({error:'ساخت سابقه انتقال انجام نشد.'})}
+  });
+  router.get('/api/admin/product-imports/basalam/runs', ...access, async (req,res)=>{
+    const limit=Math.min(100,Math.max(1,Number(req.query?.limit)||50));
+    try{const result=await pool.query('SELECT id,booth_url,booth_identifier,booth_name,booth_product_count,status,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures,started_at,completed_at,updated_at FROM basalam_import_runs WHERE admin_id=$1 ORDER BY started_at DESC LIMIT $2',[req.admin.sub,limit]);res.json({items:result.rows})}
+    catch(_error){res.status(503).json({error:'دریافت تاریخچه انتقال‌ها انجام نشد.'})}
+  });
+  router.get('/api/admin/product-imports/basalam/runs/:id', ...access, async (req,res)=>{
+    const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'شناسه انتقال معتبر نیست.'});
+    try{const run=await pool.query('SELECT id,booth_url,booth_identifier,booth_name,booth_product_count,status,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures,started_at,completed_at,updated_at FROM basalam_import_runs WHERE id=$1 AND admin_id=$2',[id,req.admin.sub]);if(!run.rowCount)return res.status(404).json({error:'سابقه انتقال پیدا نشد.'});const pages=await pool.query('SELECT page_offset,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures,report,committed_at FROM basalam_import_run_pages WHERE run_id=$1 ORDER BY page_offset',[id]);res.json({run:run.rows[0],pages:pages.rows})}
+    catch(_error){res.status(503).json({error:'دریافت جزئیات تاریخچه انجام نشد.'})}
+  });
+  router.post('/api/admin/product-imports/basalam/changes', ...access, async (req,res)=>{
+    const boothUrl=cleanText(req.body?.booth_url,500),offset=Number(req.body?.offset??0);
+    if(!Number.isSafeInteger(offset)||offset<0||offset>10000000)return res.status(400).json({error:'شماره صفحه بررسی تغییرات معتبر نیست.'});
+    let identifier;try{identifier=require('./basalam-public-import').parseBoothUrl(boothUrl)}catch(error){return res.status(error.status||400).json({error:error.message})}
+    try{const extracted=await fetchBooth(boothUrl,{limit:MAX_ITEMS,offset});
+      const ids=(extracted.items||[]).map(item=>String(item.source_product_id||'')).filter(id=>/^\d{1,20}$/.test(id));
+      const linked=ids.length?await pool.query('SELECT l.source_product_id,l.source_name,l.source_price_toman,l.source_description,l.source_image_url,p.id AS product_id,p.name AS store_name FROM basalam_product_links l JOIN products p ON p.id=l.product_id WHERE l.booth_identifier=$1 AND l.source_product_id=ANY($2::text[])',[identifier,ids]):{rows:[]};
+      const byId=new Map(linked.rows.map(row=>[String(row.source_product_id),row])),changes=[];
+      for(const item of extracted.items||[]){const old=byId.get(String(item.source_product_id));if(!old)continue;const fields=[];
+        if(old.source_price_toman!==null&&Number(old.source_price_toman)!==Number(item.price_toman))fields.push({field:'price',label:'قیمت منبع',before:Number(old.source_price_toman),after:Number(item.price_toman)});
+        if((old.source_image_url||null)!==(item.image_url||null))fields.push({field:'image',label:'تصویر',before:old.source_image_url||null,after:item.image_url||null});
+        if((old.source_description||'')!==(item.description||''))fields.push({field:'description',label:'توضیحات',before:old.source_description||'',after:item.description||''});
+        if((old.source_name||'')!==(item.name||''))fields.push({field:'name',label:'نام محصول',before:old.source_name||'',after:item.name||''});
+        if(fields.length)changes.push({source_product_id:String(item.source_product_id),product_id:old.product_id,store_name:old.store_name,source_name:item.name,fields});
+      }
+      const scanned=Number(extracted.scanned_count)||(extracted.items||[]).length,next=Math.min(Number(extracted.booth_product_count)||0,offset+scanned);
+      res.json({booth_identifier:identifier,booth_name:extracted.vendor?.name||identifier,booth_product_count:Number(extracted.booth_product_count)||0,offset,scanned_count:scanned,next_offset:next<Number(extracted.booth_product_count||0)?next:null,linked_count:linked.rowCount,changed_count:changes.length,changes,message:'این بررسی فقط تفاوت منبع باسلام با آخرین تصویر ذخیره‌شده را نشان می‌دهد؛ هیچ محصولی تغییر نکرده است.'});
+    }catch(error){res.status(error.status||502).json({error:error.message||'بررسی تغییرات باسلام ناموفق بود.'})}
+  });
 
   router.get('/api/admin/product-imports/drafts', ...access, async (req, res) => {
     try {
@@ -106,13 +155,14 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
       const offset = Number(rawSourceMetadata.offset);
       const nextOffset = rawSourceMetadata.next_offset == null ? null : Number(rawSourceMetadata.next_offset);
       const boothProductCount = Number(rawSourceMetadata.booth_product_count);
+      const runId = rawSourceMetadata.run_id == null ? null : Number(rawSourceMetadata.run_id);
       if (!boothUrl || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000000 ||
           (nextOffset !== null && (!Number.isSafeInteger(nextOffset) || nextOffset <= offset || nextOffset > 10000000)) ||
           !Number.isSafeInteger(boothProductCount) || boothProductCount < offset || boothProductCount > 10000000 ||
-          (nextOffset !== null && nextOffset > boothProductCount)) {
+          (nextOffset !== null && nextOffset > boothProductCount) || (runId !== null && (!Number.isSafeInteger(runId) || runId < 1))) {
         return res.status(400).json({ error: 'اطلاعات صفحه غرفه باسلام معتبر نیست.' });
       }
-      sourceMetadata = { booth_url: boothUrl, offset, next_offset: nextOffset, booth_product_count: boothProductCount };
+      sourceMetadata = { booth_url: boothUrl, offset, next_offset: nextOffset, booth_product_count: boothProductCount, ...(runId === null ? {} : { run_id: runId }) };
     }
     if (!SOURCES.has(source) || !Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > MAX_ITEMS) {
       return res.status(400).json({ error: 'اطلاعات پیش‌نویس ورود گروهی معتبر نیست.' });
@@ -298,6 +348,11 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
         new Set(selectedRows).size !== selectedRows.length)) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
+    const runId=req.body?.run_id==null?null:Number(req.body.run_id),pageOffset=Number(req.body?.page_offset??0);
+    const scannedCount=Number(req.body?.scanned_count??0),extractedCount=Number(req.body?.extracted_count??items.length),detailFailures=Number(req.body?.detail_failures??0);
+    const boothUrl=cleanText(req.body?.booth_url,500);let boothIdentifier=null;
+    if(boothUrl){try{boothIdentifier=require('./basalam-public-import').parseBoothUrl(boothUrl)}catch(error){return res.status(error.status||400).json({error:error.message})}}
+    if(runId!==null&&(!Number.isSafeInteger(runId)||runId<1||!Number.isSafeInteger(pageOffset)||pageOffset<0||!Number.isSafeInteger(scannedCount)||scannedCount<0||!Number.isSafeInteger(extractedCount)||extractedCount<0||!Number.isSafeInteger(detailFailures)||detailFailures<0||!boothIdentifier))return res.status(400).json({error:'اطلاعات سابقه انتقال معتبر نیست.'});
     const selectedEntries = selectedRows === undefined
       ? finalItems.map((item, index) => ({ item, row: index + 1 }))
       : selectedRows.map(row => ({ item: finalItems[row - 1], row }));
@@ -312,6 +367,8 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     const importedRows = [], skippedRows = [];
     try {
       await client.query('BEGIN');
+      if(runId!==null){const run=await client.query('SELECT id,booth_identifier FROM basalam_import_runs WHERE id=$1 AND admin_id=$2 FOR UPDATE',[runId,req.admin.sub]);if(!run.rowCount||run.rows[0].booth_identifier!==boothIdentifier)throw Object.assign(new Error('سابقه انتقال پیدا نشد یا متعلق به این غرفه نیست.'),{status:404});}
+      if(runId!==null){const previousPage=await client.query('SELECT id FROM basalam_import_run_pages WHERE run_id=$1 AND page_offset=$2 FOR UPDATE',[runId,pageOffset]);if(previousPage.rowCount)throw Object.assign(new Error('این صفحه قبلاً در همین انتقال ثبت شده است؛ برای جلوگیری از دوباره‌شماری، صفحه دیگری را ادامه بده.'),{status:409});}
       for (const { item, row } of selectedEntries) {
         const duplicate = await client.query(
           'SELECT id FROM products WHERE ($1::text IS NOT NULL AND sku=$1) OR slug=$2 LIMIT 1 FOR UPDATE',
@@ -339,15 +396,24 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
           [req.admin.sub,String(result.rows[0].id),JSON.stringify({source,bulk_import:true,sku:item.sku,name:item.name}),
             req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
         );
+        if(boothIdentifier&&item.source_product_id)await client.query('INSERT INTO basalam_product_links (booth_identifier,source_product_id,product_id,source_name,source_price_toman,source_description,source_image_url) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (booth_identifier,source_product_id) DO NOTHING',[boothIdentifier,item.source_product_id,result.rows[0].id,item.source_name,item.source_price_toman,item.source_description,item.source_image_url]);
         inserted++;
         importedRows.push({ row, name: item.name, sku: item.sku, variant_count: (item.variants || []).length });
       }
+      if(runId!==null){
+        const pageReport={selected_count:itemsToImport.length,imported:importedRows,skipped:skippedRows};
+        await client.query('INSERT INTO basalam_import_run_pages (run_id,page_offset,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures,report) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) ON CONFLICT (run_id,page_offset) DO UPDATE SET scanned_count=EXCLUDED.scanned_count,extracted_count=EXCLUDED.extracted_count,selected_count=EXCLUDED.selected_count,imported_count=EXCLUDED.imported_count,skipped_count=EXCLUDED.skipped_count,detail_failures=EXCLUDED.detail_failures,report=EXCLUDED.report,committed_at=NOW()',[runId,pageOffset,scannedCount,extractedCount,itemsToImport.length,inserted,skipped,detailFailures,JSON.stringify(pageReport)]);
+        await client.query("UPDATE basalam_import_runs r SET scanned_count=x.scanned,extracted_count=x.extracted,selected_count=x.selected,imported_count=x.imported,skipped_count=x.skipped,detail_failures=x.failures,status=CASE WHEN x.scanned>=r.booth_product_count THEN 'completed' ELSE 'running' END,completed_at=CASE WHEN x.scanned>=r.booth_product_count THEN COALESCE(r.completed_at,NOW()) ELSE NULL END,updated_at=NOW() FROM (SELECT COALESCE(SUM(scanned_count),0)::integer scanned,COALESCE(SUM(extracted_count),0)::integer extracted,COALESCE(SUM(selected_count),0)::integer selected,COALESCE(SUM(imported_count),0)::integer imported,COALESCE(SUM(skipped_count),0)::integer skipped,COALESCE(SUM(detail_failures),0)::integer failures FROM basalam_import_run_pages WHERE run_id=$1) x WHERE r.id=$1",[runId]);
+      }
+      let runSummary=null;
+      if(runId!==null){const summary=await client.query('SELECT id,status,booth_product_count,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures FROM basalam_import_runs WHERE id=$1 AND admin_id=$2',[runId,req.admin.sub]);runSummary=summary.rows[0]||null;}
       await client.query('COMMIT');
-      res.status(201).json({ ok:true, imported_count:inserted, skipped_count:skipped,
+      res.status(201).json({ ok:true, run:runSummary, imported_count:inserted, skipped_count:skipped,
         report: { selected_count: itemsToImport.length, imported: importedRows, skipped: skippedRows },
         message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده و ' + importedRows.reduce((sum, item) => sum + item.variant_count, 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
     } catch (error) {
       await client.query('ROLLBACK');
+      if (error.status) return res.status(error.status).json({ error: error.message });
       if (error.code === '23505') return res.status(409).json({ error: 'به دلیل تداخل کد کالا یا شناسه نشانی، ثبت گروهی انجام نشد؛ هیچ تغییر نیمه‌کاره‌ای ذخیره نشد.' });
       res.status(500).json({ error: 'ثبت گروهی محصولات ناموفق بود.' });
     } finally { client.release(); }
