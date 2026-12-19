@@ -75,11 +75,13 @@ module.exports = function createWarehouseLocationsRouter({ pool, requireAdmin, a
              EXISTS(SELECT 1 FROM warehouse_locations WHERE parent_id=$1 AND is_active=TRUE) AS has_children,
              EXISTS(SELECT 1 FROM products WHERE default_location_id=$1) AS has_products,
              EXISTS(SELECT 1 FROM product_variants WHERE default_location_id=$1) AS has_variants,
-             EXISTS(SELECT 1 FROM inventory_count_sessions WHERE location_id=$1 AND status='draft') AS has_open_counts`,
+             EXISTS(SELECT 1 FROM inventory_count_sessions WHERE location_id=$1 AND status='draft') AS has_open_counts,
+             EXISTS(SELECT 1 FROM warehouse_location_stock WHERE location_id=$1 AND quantity>0) AS has_stock,
+             EXISTS(SELECT 1 FROM warehouse_transfers WHERE (source_location_id=$1 OR destination_location_id=$1) AND status='draft') AS has_open_transfers`,
           [req.params.id]
         );
         const state=used.rows[0];
-        if(state.has_children||state.has_products||state.has_variants||state.has_open_counts)
+        if(state.has_children||state.has_products||state.has_variants||state.has_open_counts||state.has_stock||state.has_open_transfers)
           return res.status(409).json({error:'این محل هنوز زیرمجموعه، کالا/تنوع یا برنامه شمارش باز دارد. ابتدا موارد وابسته را به محل دیگری منتقل یا برنامه را نهایی کن.'});
       }
       const set=fields.map((key,i)=>key+'=$'+(i+1)).join(',');
