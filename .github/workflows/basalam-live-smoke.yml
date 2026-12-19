@@ -27,10 +27,10 @@ jobs:
           const assert = require('node:assert/strict');
           const { fetchBasalamBooth } = require('./server/src/basalam-public-import');
           (async () => {
-            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 90 });
-            const nextPage = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30, offset: 90 });
+            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 500 });
+            const nextPage = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30, offset: 500 });
             assert.equal(result.vendor.identifier, 'motortaybad');
-            assert.ok(result.items.length >= 90, 'The first three catalog pages were not fully extracted');
+            assert.ok(result.items.length >= 500, 'The first 500-product import page was not fully extracted');
             assert.ok(nextPage.items.length > 0, 'The next catalog page was empty');
             const firstIds = new Set(result.items.map(item => String(item.source_product_id)));
             assert.ok(nextPage.items.every(item => !firstIds.has(String(item.source_product_id))), 'Pagination returned duplicate products');
