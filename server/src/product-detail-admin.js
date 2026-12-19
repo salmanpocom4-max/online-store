@@ -95,6 +95,14 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
         await client.query('UPDATE products SET ' + fields.map((key, index) => key + '=$' + (index + 1)).join(', ') + ',updated_at=NOW() WHERE id=$' + values.length, values);
       }
       if (Array.isArray(req.body.images)) {
+        const activeImageCount = await client.query(
+          'SELECT COUNT(*)::integer AS count FROM product_images WHERE product_id=$1 AND is_active=TRUE',
+          [req.params.id]
+        );
+        if (activeImageCount.rows[0].count + req.body.images.length > 30) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'هر محصول حداکثر می‌تواند ۳۰ تصویر فعال داشته باشد؛ تصاویر قبلی حفظ شدند.' });
+        }
         for (const image of req.body.images) {
           if (image.is_primary === true) {
             await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
