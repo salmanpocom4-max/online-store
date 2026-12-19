@@ -44,6 +44,8 @@ jobs:
         run: node server/scripts/check-admin-permissions.js
       - name: Check supplier synchronization behavior in isolation
         run: node server/scripts/check-supplier-sync.js
+      - name: Check AI product suggestion validation in isolation
+        run: node server/scripts/check-product-ai.js
       - name: Check storefront JavaScript
         run: |
           node --check prototype/app.js

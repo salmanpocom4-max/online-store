@@ -306,6 +306,14 @@
 </section>
 </section>
 
+<section id="productAiAssist" class="sub-card" style="margin:14px 0;border:1px solid #dce9df;background:#f8fbf8">
+ <h3 style="font-size:15px;margin:0 0 8px">✨ ثبت محصول با کمک هوش مصنوعی</h3>
+ <p class="muted">از محصول عکس بگیر یا چند کلمه درباره‌اش بنویس. هوش مصنوعی اطلاعات پیشنهادی را آماده می‌کند؛ قبل از اعمال، آن‌ها را می‌بینی و ویرایش می‌کنی.</p>
+ <label class="field">عکس محصول (اختیاری؛ حداکثر ۵ مگابایت)<input id="productAiImage" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
+ <label class="field" style="margin-top:10px">توضیح کوتاه یا اطلاعاتی که درباره محصول می‌دانی<textarea id="productAiPrompt" rows="3" maxlength="1200" placeholder="مثلاً چراغ جلو موتورسیکلت هوندا ۱۲۵، برند ...؛ اگر مدل دقیق را نمی‌دانی خالی بگذار." style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
+ <div class="actions"><button type="button" id="generateProductAiButton">ساخت پیشنهاد با هوش مصنوعی</button><button type="button" id="applyProductAiButton" class="secondary" disabled>اعمال پیشنهادها به فرم محصول</button></div>
+ <div id="productAiPreview" class="status" aria-live="polite">پیشنهادها پس از بررسی اینجا نمایش داده می‌شوند. قیمت، موجودی و بهای خرید را خودت وارد می‌کنی.</div>
+</section>
 <h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
 <div class="grid">
 <label class="field">نام محصول<input id="productName" maxlength="240"></label>
@@ -379,7 +387,7 @@ try{const savedApiBase=localStorage.getItem('store_api_base_url');if(savedApiBas
 $('apiUrl').addEventListener('change',()=>{try{localStorage.setItem('store_api_base_url',base())}catch{}});
 async function request(path,options={}){
  const headers={'Accept':'application/json',...(options.headers||{})};
- if(options.body)headers['Content-Type']='application/json';
+ if(options.body && !(options.body instanceof FormData))headers['Content-Type']='application/json';
  if(token)headers.Authorization='Bearer '+token;
  const response=await fetch(base()+path,{...options,headers});
  let data={};try{data=await response.json()}catch{}
@@ -944,6 +952,37 @@ function resetProductForm(){
 $('productName').addEventListener('input',()=>{if(!$('productSlug').value.trim())$('productSlug').value=$('productName').value.trim().replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')});
 $('loadProductMetaButton').addEventListener('click',async()=>{try{await loadProductMeta();showStatus('dataStatus','فهرست دسته‌بندی‌ها و برندها به‌روز شد.')}catch(e){showStatus('dataStatus','دریافت اطلاعات پایه ناموفق بود: '+e.message)}});
 $('cancelProductButton').addEventListener('click',resetProductForm);
+let productAiDraft=null;
+$('generateProductAiButton').addEventListener('click',async()=>{
+ if(!token){showStatus('productAiPreview','ابتدا وارد حساب مدیر شو.');return}
+ const imageFile=$('productAiImage').files && $('productAiImage').files[0];
+ const prompt=$('productAiPrompt').value.trim();
+ if(!imageFile&&!prompt){showStatus('productAiPreview','یک عکس انتخاب کن یا توضیح کوتاهی درباره محصول بنویس.');return}
+ if(imageFile&&imageFile.size>5*1024*1024){showStatus('productAiPreview','حجم عکس باید حداکثر ۵ مگابایت باشد.');return}
+ const data=new FormData();if(imageFile)data.append('image',imageFile);data.append('prompt',prompt);
+ data.append('categories',JSON.stringify([...$('productCategory').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100)));
+ data.append('brands',JSON.stringify([...$('productBrand').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100)));
+ $('generateProductAiButton').disabled=true;$('applyProductAiButton').disabled=true;productAiDraft=null;
+ showStatus('productAiPreview','در حال بررسی عکس و آماده‌سازی پیشنهادها…');
+ try{
+  const result=await request('/api/admin/products/ai-suggest',{method:'POST',body:data});productAiDraft=result.suggestion;
+  const s=productAiDraft;const lines=['عنوان پیشنهادی: '+(s.name||'—'),'توضیحات: '+(s.description||'—'),'کشور سازنده: '+(s.country_of_origin||'نامشخص'),'کد فنی: '+(s.technical_code||'نامشخص'),'دسته‌بندی پیشنهادی: '+(s.category_name||'نیازمند انتخاب دستی'),'برند پیشنهادی: '+(s.brand_name||'نیازمند بررسی'),'مشخصات: '+(Object.keys(s.attributes||{}).length?JSON.stringify(s.attributes):'اطلاعات کافی نیست'),'موارد نیازمند بررسی: '+((s.missing_information||[]).join('، ')||'—'),'توجه: موارد نامشخص را حدس نزده‌ایم. قیمت و موجودی وارد نشده‌اند.'];
+  showStatus('productAiPreview',lines.join('\n'));$('applyProductAiButton').disabled=false;
+ }catch(error){showStatus('productAiPreview','ساخت پیشنهاد انجام نشد: '+error.message)}
+ finally{$('generateProductAiButton').disabled=false}
+});
+$('applyProductAiButton').addEventListener('click',()=>{
+ if(!productAiDraft)return;const s=productAiDraft;
+ const hasExisting=['productName','productDescription','productAttributes','productCountry','productTechnicalCode'].some(id=>$(id).value.trim());
+ if(hasExisting&&!confirm('اطلاعات متنی فعلی فرم با پیشنهادهای هوش مصنوعی جایگزین شود؟ قیمت و موجودی تغییر نمی‌کنند.'))return;
+ if(s.name)$('productName').value=s.name;if(s.description)$('productDescription').value=s.description.slice(0,1000);
+ if(s.country_of_origin)$('productCountry').value=s.country_of_origin;if(s.technical_code)$('productTechnicalCode').value=s.technical_code;if(s.slug)$('productSlug').value=s.slug;
+ if(s.attributes&&typeof s.attributes==='object')$('productAttributes').value=JSON.stringify(s.attributes,null,2);
+ if(s.category_name){const option=[...$('productCategory').options].find(o=>o.textContent.trim().toLocaleLowerCase('fa')===s.category_name.trim().toLocaleLowerCase('fa'));if(option)$('productCategory').value=option.value}
+ if(s.brand_name){const option=[...$('productBrand').options].find(o=>o.textContent.trim().toLocaleLowerCase('fa')===s.brand_name.trim().toLocaleLowerCase('fa'));if(option)$('productBrand').value=option.value}
+ if(!$('productSlug').value.trim()&&$('productName').value.trim())$('productSlug').value=$('productName').value.trim().replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+ showStatus('productAiPreview','پیشنهادها به فرم منتقل شدند. همه موارد را بررسی و در صورت نیاز اصلاح کن؛ سپس خودت دکمه ثبت محصول را بزن.');$('applyProductAiButton').disabled=true;
+});
 $('saveProductButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  const name=$('productName').value.trim(),slug=$('productSlug').value.trim(),price=Number($('productPrice').value),stock=Number($('productStock').value);
