@@ -108,12 +108,20 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
+      const session = await client.query('SELECT status FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
+      if (!session.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
+      }
+      if (session.rows[0].status !== 'draft') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'این برگه نهایی شده و قابل ویرایش نیست.' });
+      }
       const updated = await client.query(
-        `UPDATE inventory_count_items i SET counted_quantity=$1,note=$2,counted_by=$3,counted_at=NOW()
-         FROM inventory_count_sessions s
-         WHERE i.id=$4 AND i.session_id=$5 AND s.id=i.session_id AND s.status='draft'
-         RETURNING i.id,i.system_quantity,i.counted_quantity,i.note,i.counted_at`,
-        [counted, note || null, req.admin.sub, req.params.itemId, req.params.id]
+        `UPDATE inventory_count_items SET counted_quantity=$1,note=$2,counted_by=$3,counted_at=NOW()
+         WHERE id=$4 AND session_id=$5
+         RETURNING id,system_quantity,counted_quantity,note,counted_at`,
+        [counted, note || null, req.params.itemId, req.params.id]
       );
       if (!updated.rowCount) {
         const exists = await client.query('SELECT status FROM inventory_count_sessions WHERE id=$1', [req.params.id]);
