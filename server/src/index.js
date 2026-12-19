@@ -640,10 +640,15 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
       values
     );
     if (keys.includes('stock_quantity') && req.body.stock_quantity !== current.rows[0].stock_quantity) {
+      const stockNote = typeof req.body.stock_change_note === 'string' ? req.body.stock_change_note.trim() : '';
+      if (!stockNote || stockNote.length > 500) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'برای تغییر موجودی، دلیل تغییر را وارد کن (حداکثر ۵۰۰ نویسه).' });
+      }
       await client.query(
         `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
-         VALUES ($1,$2,'adjustment',$3,'اصلاح موجودی از پنل مدیریت')`,
-        [req.params.id, req.admin.sub, req.body.stock_quantity - current.rows[0].stock_quantity]
+         VALUES ($1,$2,'adjustment',$3,$4)`,
+        [req.params.id, req.admin.sub, req.body.stock_quantity - current.rows[0].stock_quantity, stockNote]
       );
     }
     await client.query('COMMIT');
