@@ -150,19 +150,23 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
         new Set(selectedRows).size !== selectedRows.length)) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
-    const itemsToImport = selectedRows === undefined ? finalItems : selectedRows.map(row => finalItems[row - 1]);
+    const selectedEntries = selectedRows === undefined
+      ? finalItems.map((item, index) => ({ item, row: index + 1 }))
+      : selectedRows.map(row => ({ item: finalItems[row - 1], row }));
+    const itemsToImport = selectedEntries.map(entry => entry.item);
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست؛ دوباره تلاش کنید.' }); }
     let inserted = 0, skipped = 0;
+    const importedRows = [], skippedRows = [];
     try {
       await client.query('BEGIN');
-      for (const item of itemsToImport) {
+      for (const { item, row } of selectedEntries) {
         const duplicate = await client.query(
           'SELECT id FROM products WHERE ($1::text IS NOT NULL AND sku=$1) OR slug=$2 LIMIT 1 FOR UPDATE',
           [item.sku, item.slug]
         );
-        if (duplicate.rowCount) { skipped++; continue; }
+        if (duplicate.rowCount) { skipped++; skippedRows.push({ row, name: item.name, sku: item.sku, reason: 'duplicate' }); continue; }
         const result = await client.query(
           `INSERT INTO products (name,sku,slug,description,price_toman,stock_quantity,image_url,created_by)
            VALUES ($1,$2,$3,$4,$5,0,$6,$7) RETURNING id`,
@@ -185,10 +189,12 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
             req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
         );
         inserted++;
+        importedRows.push({ row, name: item.name, sku: item.sku, variant_count: (item.variants || []).length });
       }
       await client.query('COMMIT');
       res.status(201).json({ ok:true, imported_count:inserted, skipped_count:skipped,
-        message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده و ' + itemsToImport.reduce((sum, item) => sum + (item.variants?.length || 0), 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
+        report: { selected_count: itemsToImport.length, imported: importedRows, skipped: skippedRows },
+        message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده و ' + importedRows.reduce((sum, item) => sum + item.variant_count, 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
     } catch (error) {
       await client.query('ROLLBACK');
       if (error.code === '23505') return res.status(409).json({ error: 'به دلیل تداخل کد کالا یا شناسه نشانی، ثبت گروهی انجام نشد؛ هیچ تغییر نیمه‌کاره‌ای ذخیره نشد.' });
@@ -242,19 +248,23 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
         new Set(selectedRows).size !== selectedRows.length)) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
-    const itemsToImport = selectedRows === undefined ? finalItems : selectedRows.map(row => finalItems[row - 1]);
+    const selectedEntries = selectedRows === undefined
+      ? finalItems.map((item, index) => ({ item, row: index + 1 }))
+      : selectedRows.map(row => ({ item: finalItems[row - 1], row }));
+    const itemsToImport = selectedEntries.map(entry => entry.item);
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست؛ دوباره تلاش کنید.' }); }
     let inserted = 0, skipped = 0;
+    const importedRows = [], skippedRows = [];
     try {
       await client.query('BEGIN');
-      for (const item of itemsToImport) {
+      for (const { item, row } of selectedEntries) {
         const duplicate = await client.query(
           'SELECT id FROM products WHERE ($1::text IS NOT NULL AND sku=$1) OR slug=$2 LIMIT 1 FOR UPDATE',
           [item.sku, item.slug]
         );
-        if (duplicate.rowCount) { skipped++; continue; }
+        if (duplicate.rowCount) { skipped++; skippedRows.push({ row, name: item.name, sku: item.sku, reason: 'duplicate' }); continue; }
         const result = await client.query(
           `INSERT INTO products (name,sku,slug,description,price_toman,stock_quantity,image_url,created_by)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
@@ -268,9 +278,11 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
             req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
         );
         inserted++;
+        importedRows.push({ row, name: item.name, sku: item.sku, variant_count: 0 });
       }
       await client.query('COMMIT');
       res.status(201).json({ ok:true, imported_count:inserted, skipped_count:skipped,
+        report: { selected_count: itemsToImport.length, imported: importedRows, skipped: skippedRows },
         message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده ثبت شد و ' + skipped + ' مورد تکراری نادیده گرفته شد.' });
     } catch (error) {
       await client.query('ROLLBACK');

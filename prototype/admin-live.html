@@ -283,6 +283,7 @@
 <div class="actions"><button type="button" id="previewBulkImportButton">بررسی و پیش‌نمایش</button><button type="button" id="commitBulkImportButton" class="secondary" disabled>ثبت محصولات تأییدشده</button></div>
 <div id="bulkImportSelectionControls" class="actions" style="display:none;margin-top:10px"><button type="button" id="selectAllBulkImportButton" class="secondary">انتخاب همه محصولات آماده</button><button type="button" id="clearBulkImportSelectionButton" class="secondary">لغو انتخاب همه</button><span id="bulkImportSelectionCount" class="muted" aria-live="polite"></span></div>
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
+<div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
 </section>
 
@@ -1837,7 +1838,7 @@ $('clearBulkImportSelectionButton').addEventListener('click',()=>{
 $('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 $('fetchBasalamBoothButton').addEventListener('click',async()=>{
- const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('commitBulkImportButton').disabled=true;
+ const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('commitBulkImportButton').disabled=true;
  try{
   showStatus('bulkImportStatus','در حال دریافت فهرست عمومی غرفه از باسلام؛ ممکن است کمی زمان ببرد...');
   const result=await request('/api/admin/product-imports/basalam/preview',{method:'POST',body:JSON.stringify({booth_url:$('basalamBoothUrl').value.trim()})});
@@ -1851,6 +1852,18 @@ $('fetchBasalamBoothButton').addEventListener('click',async()=>{
  }catch(error){bulkImportRows=[];bulkImportPreview=null;bulkImportImportToken=null;showStatus('bulkImportStatus','دریافت محصولات انجام نشد: '+error.message);}
  finally{button.disabled=false;}
 });
+function renderBulkImportResultReport(result){
+ const report=result.report;
+ if(!report)return '';
+ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const imported=Array.isArray(report.imported)?report.imported:[];
+ const skipped=Array.isArray(report.skipped)?report.skipped:[];
+ const rows=imported.map(item=>'<tr><td>ثبت شد</td><td>'+item.row+'</td><td>'+safe(item.name)+'</td><td>'+safe(item.sku||'—')+'</td><td>'+(item.variant_count||0)+' تنوع</td></tr>')
+  .concat(skipped.map(item=>'<tr><td>تکراری؛ ثبت نشد</td><td>'+item.row+'</td><td>'+safe(item.name)+'</td><td>'+safe(item.sku||'—')+'</td><td>محصولی با همین کد یا شناسه نشانی وجود دارد.</td></tr>')).join('');
+ return '<h3 style="margin:0;font-size:15px">گزارش این نوبت ورود</h3>'+
+  '<p class="muted" style="margin:0">انتخاب‌شده: '+(report.selected_count||0)+' | ثبت‌شده: '+imported.length+' | تکراری و ردشده: '+skipped.length+'</p>'+
+  '<div class="table-wrap"><table><thead><tr><th>نتیجه</th><th>ردیف</th><th>نام محصول</th><th>کد کالا</th><th>جزئیات</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">موردی برای گزارش وجود ندارد.</td></tr>')+'</tbody></table></div>';
+}
 function parseBulkCsv(text){
  const delimiter=text.includes('\t')&&!text.includes(',')?'\t':',', rows=[];let row=[],cell='',quoted=false;
  for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell='';}else cell+=ch;}
@@ -1865,7 +1878,7 @@ function parseBulkCsv(text){
 }
 $('bulkImportFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showStatus('bulkImportStatus','حجم فایل نباید بیشتر از ۲ مگابایت باشد.');e.target.value='';return;}$('bulkImportText').value=await file.text();showStatus('bulkImportStatus','فایل خوانده شد؛ اکنون پیش‌نمایش را اجرا کن.');});
 $('previewBulkImportButton').addEventListener('click',async()=>{
- bulkImportImportToken=null;
+ bulkImportImportToken=null;$('bulkImportReport').innerHTML='';
  try{bulkImportRows=parseBulkCsv($('bulkImportText').value);if(bulkImportRows.length>500)throw new Error('حداکثر ۵۰۰ محصول در هر نوبت مجاز است.');
  showStatus('bulkImportStatus','در حال بررسی '+bulkImportRows.length+' محصول از '+bulkImportSources[$('bulkImportSource').value]+'...');
  const result=await request('/api/admin/product-imports/preview',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
@@ -1880,7 +1893,7 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'+(reviewCount?'\nتوجه: '+reviewCount+' مورد مشابه پس از بررسی دستی انتخاب شده‌اند.':'')))return;
  $('commitBulkImportButton').disabled=true;
  try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows,edited_items:bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean)})});
- showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
+ showStatus('bulkImportStatus',result.message);const reportHtml=renderBulkImportResultReport(result);$('bulkImportReport').innerHTML=reportHtml;$('bulkImportReport').style.display=reportHtml?'grid':'none';bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
  catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
 });
 
