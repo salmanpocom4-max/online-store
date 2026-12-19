@@ -60,7 +60,10 @@ function normalizeItem(item, index) {
         stock_quantity: 0, image_url: null });
     }
   }
-  return { item: { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, source_product_id: sourceProductId, source_name: sourceName, source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage, variants } };
+  const normalizedItem = { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, variants };
+  if (sourceProductId) Object.assign(normalizedItem, { source_product_id: sourceProductId, source_name: sourceName,
+    source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage });
+  return { item: normalizedItem };
 }
 
 
@@ -77,9 +80,11 @@ function applyEditedItems(items, rawEdits) {
     const normalized = normalizeItem(edit.item, edit.row - 1);
     if (normalized.error) return { error: normalized.error };
     const source = items[edit.row - 1];
-    edits.set(edit.row, { ...normalized.item, source_product_id: source.source_product_id || null,
+    const editedItem = { ...normalized.item };
+    if (source.source_product_id) Object.assign(editedItem, { source_product_id: source.source_product_id,
       source_name: source.source_name || source.name, source_price_toman: source.source_price_toman ?? source.price_toman,
       source_description: source.source_description ?? source.description, source_image_url: source.source_image_url ?? source.image_url });
+    edits.set(edit.row, editedItem);
   }
   return { items: items.map((item, index) => edits.get(index + 1) || item) };
 }
