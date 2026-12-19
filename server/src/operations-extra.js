@@ -140,7 +140,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
         const itemTable=isProduct?'products':'product_variants',itemColumn=isProduct?'product_id':'variant_id';
         const selected=isProduct
           ? await client.query('SELECT stock_quantity,default_location_id FROM products WHERE id=$1 FOR UPDATE',[itemId])
-          : await client.query('SELECT v.stock_quantity,p.default_location_id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id=$1 AND v.is_active=TRUE FOR UPDATE OF v,p',[itemId]);
+          : await client.query('SELECT v.stock_quantity,COALESCE(v.default_location_id,p.default_location_id) AS default_location_id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id=$1 AND v.is_active=TRUE FOR UPDATE OF v,p',[itemId]);
         if(!selected.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محصول یا تنوع این ردیف دیگر فعال و در دسترس نیست.'});}
         const current=Number(selected.rows[0].stock_quantity),next=current+entry.quantity_received;
         if(!Number.isSafeInteger(next)||next>2147483647){await client.query('ROLLBACK');return res.status(409).json({error:'موجودی کالا از سقف مجاز بیشتر می‌شود.'});}
