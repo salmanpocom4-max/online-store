@@ -62,7 +62,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     const showCosts=['owner','manager'].includes(req.admin.role);
     try{
       const result=await pool.query(
-        'SELECT po.id,po.purchase_number,po.status,CASE WHEN $1 THEN po.subtotal_toman ELSE NULL END AS subtotal_toman,CASE WHEN $1 THEN po.notes ELSE NULL END AS notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\'id\',poi.id,\'product_id\',poi.product_id,\'product_name\',p.name,\'quantity_ordered\',poi.quantity_ordered,\'quantity_received\',poi.quantity_received,\'unit_cost_toman\',CASE WHEN $1 THEN poi.unit_cost_toman ELSE NULL END)) FILTER (WHERE poi.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100',
+        'SELECT po.id,po.purchase_number,po.status,CASE WHEN $1 THEN po.subtotal_toman ELSE NULL END AS subtotal_toman,CASE WHEN $1 THEN po.notes ELSE NULL END AS notes,po.created_at,po.received_at,s.name AS supplier_name,COALESCE(json_agg(json_build_object(\'id\',poi.id,\'product_id\',poi.product_id,\'variant_id\',poi.variant_id,\'product_name\',COALESCE(p.name,vp.name),\'variant_sku\',pv.sku,\'option_values\',pv.option_values,\'quantity_ordered\',poi.quantity_ordered,\'quantity_received\',poi.quantity_received,\'unit_cost_toman\',CASE WHEN $1 THEN poi.unit_cost_toman ELSE NULL END)) FILTER (WHERE poi.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id LEFT JOIN purchase_order_items poi ON poi.purchase_order_id=po.id LEFT JOIN products p ON p.id=poi.product_id LEFT JOIN product_variants pv ON pv.id=poi.variant_id LEFT JOIN products vp ON vp.id=pv.product_id GROUP BY po.id,s.name ORDER BY po.created_at DESC LIMIT 100',
         [showCosts]
       );
       res.json({items:result.rows});
@@ -74,8 +74,11 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     if(!validPositiveId(b.supplier_id)||!Array.isArray(b.items)||b.items.length<1||b.items.length>100)return res.status(400).json({error:'تأمین‌کننده و حداقل یک قلم کالای معتبر لازم است.'});
     const seen=new Set();let subtotal=0n;
     for(const item of b.items){
-      if(!item||!validPositiveId(item.product_id)||!Number.isSafeInteger(item.quantity_ordered)||item.quantity_ordered<1||item.quantity_ordered>1000000||!Number.isSafeInteger(item.unit_cost_toman)||item.unit_cost_toman<0||seen.has(String(item.product_id)))return res.status(400).json({error:'اقلام سفارش خرید نامعتبر یا تکراری هستند.'});
-      seen.add(String(item.product_id));subtotal+=BigInt(item.quantity_ordered)*BigInt(item.unit_cost_toman);
+      const isProduct=item&&validPositiveId(item.product_id)&&!item.variant_id;
+      const isVariant=item&&validPositiveId(item.variant_id)&&!item.product_id;
+      const identity=isProduct?'p:'+item.product_id:isVariant?'v:'+item.variant_id:null;
+      if(!identity||!Number.isSafeInteger(item.quantity_ordered)||item.quantity_ordered<1||item.quantity_ordered>1000000||!Number.isSafeInteger(item.unit_cost_toman)||item.unit_cost_toman<0||seen.has(identity))return res.status(400).json({error:'هر ردیف باید دقیقاً یک محصول یا تنوع معتبر، تعداد و بهای خرید داشته باشد؛ ردیف تکراری مجاز نیست.'});
+      seen.add(identity);subtotal+=BigInt(item.quantity_ordered)*BigInt(item.unit_cost_toman);
       if(subtotal>BigInt(Number.MAX_SAFE_INTEGER))return res.status(400).json({error:'مبلغ کل سفارش خرید بیش از حد مجاز است.'});
     }
     if(b.notes!==undefined&&b.notes!==null&&(typeof b.notes!=='string'||b.notes.length>2000))return res.status(400).json({error:'توضیحات سفارش خرید معتبر نیست.'});
@@ -84,10 +87,18 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       await client.query('BEGIN');
       const supplier=await client.query('SELECT id FROM suppliers WHERE id=$1 AND is_active=TRUE FOR UPDATE',[b.supplier_id]);
       if(!supplier.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'تأمین‌کننده فعال پیدا نشد.'});}
-      for(const item of b.items){const p=await client.query('SELECT id FROM products WHERE id=$1 FOR SHARE',[item.product_id]);if(!p.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از محصولات سفارش خرید پیدا نشد.'});}}
+      for(const item of b.items){
+        if(item.product_id){
+          const p=await client.query('SELECT id FROM products WHERE id=$1 AND is_active=TRUE FOR SHARE',[item.product_id]);
+          if(!p.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از محصولات فعال سفارش خرید پیدا نشد.'});}
+        }else{
+          const v=await client.query('SELECT id FROM product_variants WHERE id=$1 AND is_active=TRUE FOR SHARE',[item.variant_id]);
+          if(!v.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از تنوع‌های فعال سفارش خرید پیدا نشد.'});}
+        }
+      }
       const purchaseNumber='PUR-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();
       const po=await client.query('INSERT INTO purchase_orders (purchase_number,supplier_id,status,subtotal_toman,notes,created_by) VALUES ($1,$2,\'ordered\',$3,$4,$5) RETURNING id,purchase_number,status,subtotal_toman',[purchaseNumber,b.supplier_id,subtotal.toString(),b.notes||null,req.admin.sub]);
-      for(const item of b.items)await client.query('INSERT INTO purchase_order_items (purchase_order_id,product_id,quantity_ordered,unit_cost_toman) VALUES ($1,$2,$3,$4)',[po.rows[0].id,item.product_id,item.quantity_ordered,item.unit_cost_toman]);
+      for(const item of b.items)await client.query('INSERT INTO purchase_order_items (purchase_order_id,product_id,variant_id,quantity_ordered,unit_cost_toman) VALUES ($1,$2,$3,$4,$5)',[po.rows[0].id,item.product_id||null,item.variant_id||null,item.quantity_ordered,item.unit_cost_toman]);
       await client.query('COMMIT');await audit(req,'purchase_order.create','purchase_order',po.rows[0].id,po.rows[0]);
       res.status(201).json({item:po.rows[0]});
     }catch(error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت سفارش خرید ناموفق بود.'});}finally{client.release();}
@@ -117,7 +128,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       );
       const entriesById=new Map(items.map(item=>[String(item.id),item]));
       const lockedLines=await client.query(
-        'SELECT id,product_id,quantity_ordered,quantity_received FROM purchase_order_items WHERE purchase_order_id=$1 AND id=ANY($2::bigint[]) ORDER BY product_id,id FOR UPDATE',
+        'SELECT id,product_id,variant_id,quantity_ordered,quantity_received FROM purchase_order_items WHERE purchase_order_id=$1 AND id=ANY($2::bigint[]) ORDER BY COALESCE(product_id,variant_id),id FOR UPDATE',
         [req.params.id,items.map(item=>item.id)]
       );
       if(lockedLines.rowCount!==items.length){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ردیف‌های سفارش خرید معتبر نیست.'});}
@@ -125,30 +136,35 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
         const entry=entriesById.get(String(row.id));
         const remaining=row.quantity_ordered-row.quantity_received;
         if(entry.quantity_received>remaining){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار دریافتی از مقدار باقی‌مانده بیشتر است.'});}
-        const product=await client.query('SELECT stock_quantity,default_location_id FROM products WHERE id=$1 FOR UPDATE',[row.product_id]);
-        if(!product.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محصول این ردیف دیگر در دسترس نیست.'});}
-        const current=Number(product.rows[0].stock_quantity),next=current+entry.quantity_received;
+        const isProduct=Boolean(row.product_id),itemId=isProduct?row.product_id:row.variant_id;
+        const itemTable=isProduct?'products':'product_variants',itemColumn=isProduct?'product_id':'variant_id';
+        const selected=isProduct
+          ? await client.query('SELECT stock_quantity,default_location_id FROM products WHERE id=$1 FOR UPDATE',[itemId])
+          : await client.query('SELECT v.stock_quantity,p.default_location_id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id=$1 AND v.is_active=TRUE FOR UPDATE OF v,p',[itemId]);
+        if(!selected.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محصول یا تنوع این ردیف دیگر فعال و در دسترس نیست.'});}
+        const current=Number(selected.rows[0].stock_quantity),next=current+entry.quantity_received;
         if(!Number.isSafeInteger(next)||next>2147483647){await client.query('ROLLBACK');return res.status(409).json({error:'موجودی کالا از سقف مجاز بیشتر می‌شود.'});}
-        let balances=await client.query('SELECT location_id,quantity FROM warehouse_location_stock WHERE product_id=$1 ORDER BY location_id FOR UPDATE',[row.product_id]);
+        let balances=await client.query('SELECT location_id,quantity FROM warehouse_location_stock WHERE '+itemColumn+'=$1 ORDER BY location_id FOR UPDATE',[itemId]);
         let total=balances.rows.reduce((sum,x)=>sum+Number(x.quantity),0);
         if(!balances.rowCount&&current>0){
-          const defaultLocation=product.rows[0].default_location_id;
+          const defaultLocation=selected.rows[0].default_location_id;
           if(!defaultLocation){await client.query('ROLLBACK');return res.status(409).json({error:'برای موجودی قدیمی این کالا محل پیش‌فرض ثبت نشده است؛ ابتدا محل کالا را مشخص کن.'});}
           const legacyLocation=await client.query('SELECT id FROM warehouse_locations WHERE id=$1 AND is_active=TRUE FOR SHARE',[defaultLocation]);
           if(!legacyLocation.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محل پیش‌فرض کالای قدیمی غیرفعال است؛ ابتدا محل معتبر تعیین کن.'});}
-          await client.query('INSERT INTO warehouse_location_stock(location_id,product_id,quantity) VALUES($1,$2,$3)',[defaultLocation,row.product_id,current]);
+          await client.query('INSERT INTO warehouse_location_stock(location_id,'+itemColumn+',quantity) VALUES($1,$2,$3)',[defaultLocation,itemId,current]);
           total=current;
         }
         if(total!==current){await client.query('ROLLBACK');return res.status(409).json({error:'جمع موجودی محل‌های انبار با موجودی کل کالا برابر نیست؛ دریافت متوقف شد تا مغایرت بررسی شود.'});}
         await client.query("SET LOCAL app.skip_location_stock_sync='on'");
-        await client.query('UPDATE products SET stock_quantity=$1,updated_at=NOW() WHERE id=$2',[next,row.product_id]);
+        await client.query('UPDATE '+itemTable+' SET stock_quantity=$1,updated_at=NOW() WHERE id=$2',[next,itemId]);
         await client.query(
-          'INSERT INTO warehouse_location_stock(location_id,product_id,quantity) VALUES($1,$2,$3) ON CONFLICT (location_id,product_id) WHERE product_id IS NOT NULL DO UPDATE SET quantity=warehouse_location_stock.quantity+EXCLUDED.quantity,updated_at=NOW()',
-          [locationId,row.product_id,entry.quantity_received]
+          'INSERT INTO warehouse_location_stock(location_id,'+itemColumn+',quantity) VALUES($1,$2,$3) ON CONFLICT (location_id,'+itemColumn+') WHERE '+itemColumn+' IS NOT NULL DO UPDATE SET quantity=warehouse_location_stock.quantity+EXCLUDED.quantity,updated_at=NOW()',
+          [locationId,itemId,entry.quantity_received]
         );
         await client.query('UPDATE purchase_order_items SET quantity_received=quantity_received+$1 WHERE id=$2',[entry.quantity_received,entry.id]);
         await client.query('INSERT INTO purchase_order_receipt_items(receipt_id,purchase_order_item_id,quantity_received) VALUES($1,$2,$3)',[receipt.rows[0].id,entry.id,entry.quantity_received]);
-        await client.query('INSERT INTO stock_movements(product_id,admin_id,movement_type,quantity_change,note) VALUES($1,$2,\'purchase\',$3,$4)',[row.product_id,req.admin.sub,entry.quantity_received,'دریافت رسید خرید شماره '+receipt.rows[0].id]);
+        const movementTable=isProduct?'stock_movements':'variant_stock_movements';
+        await client.query('INSERT INTO '+movementTable+'('+itemColumn+',admin_id,movement_type,quantity_change,note) VALUES($1,$2,\'purchase\',$3,$4)',[itemId,req.admin.sub,entry.quantity_received,'دریافت رسید خرید شماره '+receipt.rows[0].id]);
       }
       const totals=await client.query('SELECT COUNT(*)::integer AS total,COUNT(*) FILTER (WHERE quantity_received=quantity_ordered)::integer AS completed FROM purchase_order_items WHERE purchase_order_id=$1',[req.params.id]);
       const nextStatus=Number(totals.rows[0].completed)===Number(totals.rows[0].total)?'received':'partially_received';
