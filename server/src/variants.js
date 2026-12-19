@@ -269,7 +269,11 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
            typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
         );
         await client.query('COMMIT');
-        res.json({ item: updated.rows[0] });
+        // Match the warehouse-safe GET projection: stock staff must not receive catalog pricing.
+        const responseItem = req.admin.role === 'warehouse'
+          ? (({ price_toman, ...warehouseSafe }) => warehouseSafe)(updated.rows[0])
+          : updated.rows[0];
+        res.json({ item: responseItem });
       } catch (error) {
         await client.query('ROLLBACK');
         if (error.code === '23505') return res.status(409).json({ error: 'کد کالا یا ترکیب ویژگی‌ها تکراری است.' });
