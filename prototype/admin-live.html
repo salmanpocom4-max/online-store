@@ -290,6 +290,7 @@
  <button type="button" id="deleteBulkImportDraftButton" class="secondary" disabled>حذف پیش‌نویس</button>
 </div>
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
+<div id="basalamImportProgress" class="panel hidden" role="status" aria-live="polite" style="margin-top:10px;background:#f7faf7;border:1px solid var(--line);padding:12px"><strong>گزارش پیشرفت بررسی غرفه</strong><div id="basalamImportProgressText" class="muted" style="margin-top:7px;line-height:2"></div><div style="height:10px;background:#e4ebe4;border-radius:20px;overflow:hidden;margin-top:8px"><div id="basalamImportProgressBar" style="height:100%;width:0%;background:#246447;border-radius:20px;transition:width .2s"></div></div></div>
 <div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
 <section id="supplierSyncPanel" class="sub-card" style="margin-top:14px">
@@ -1846,6 +1847,29 @@ $('purchaseOrdersList').addEventListener('click',async e=>{
 const bulkImportSources = {basalam:'باسلام',digikala:'دیجی‌کالا',telegram:'تلگرام',rubika:'روبیکا',snappshop:'اسنپ‌شاپ'};
 let bulkImportRows=[],bulkImportPreview=null,bulkImportImportToken=null,bulkImportSelectedRows=new Set(),bulkImportOriginalItems=[],bulkImportDraftItems=[];
 let bulkImportBasalamBoothUrl='',bulkImportBasalamOffset=0,bulkImportBasalamNextOffset=null,bulkImportBasalamTotal=0;
+function renderBasalamImportProgress(result,offset,resumed=false){
+ const total=Math.max(0,Number(result.booth_product_count)||0);
+ const scanned=Math.max(0,Number(result.scanned_count)||0);
+ const processed=Math.min(total,Math.max(0,offset+scanned));
+ const remaining=Math.max(0,total-processed);
+ const page=Math.floor(offset/500)+1;
+ const percent=total?Math.min(100,Math.round(processed/total*100)):0;
+ const extracted=Array.isArray(result.items)?result.items.length:0;
+ const duplicates=Number(result.duplicate_count)||0;
+ const review=Number(result.review_required_count)||0;
+ const failures=Number(result.detail_failures)||0;
+ $('basalamImportProgressText').textContent=
+  'تا این مرحله بررسی شده: '+processed.toLocaleString('fa-IR')+' از '+total.toLocaleString('fa-IR')+
+  ' محصول ('+percent.toLocaleString('fa-IR')+'٪)'+
+  '؛ باقی‌مانده: '+remaining.toLocaleString('fa-IR')+
+  '؛ صفحه '+page.toLocaleString('fa-IR')+
+  (resumed?'؛ وضعیت از پیش‌نویس بازیابی شده':'؛ دریافت معتبر این صفحه: '+extracted.toLocaleString('fa-IR')+
+   '، تکراری قطعی در این صفحه: '+duplicates.toLocaleString('fa-IR')+
+   '، نیازمند بررسی شباهت: '+review.toLocaleString('fa-IR')+
+   '، خطای دریافت جزئیات در این صفحه: '+failures.toLocaleString('fa-IR'));
+ $('basalamImportProgressBar').style.width=percent+'%';
+ $('basalamImportProgress').classList.remove('hidden');
+}
 function renderBulkImportPreview(result){
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  bulkImportOriginalItems=result.items.map(x=>({name:x.name,sku:x.sku||'',slug:x.slug||'',price_toman:x.price_toman,stock_quantity:x.stock_quantity??0,description:x.description||'',image_url:x.image_url||'',variants:Array.isArray(x.variants)?x.variants:[]}));
@@ -1997,7 +2021,7 @@ $('loadBulkImportDraftButton').addEventListener('click',async()=>{
  try{
   const result=await request('/api/admin/product-imports/drafts/'+encodeURIComponent(id));
   $('bulkImportSource').value=result.source;
-  bulkImportBasalamBoothUrl='';bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;$('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;
+  bulkImportBasalamBoothUrl='';bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;$('basalamImportProgress').classList.add('hidden');$('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;
   $('basalamBoothImportFields').classList.toggle('hidden',result.source!=='basalam');
   const sourceMeta=result.source_metadata&&typeof result.source_metadata==='object'?result.source_metadata:{};
   if(result.source==='basalam'&&sourceMeta.booth_url){
@@ -2005,6 +2029,7 @@ $('loadBulkImportDraftButton').addEventListener('click',async()=>{
    bulkImportBasalamOffset=Number.isSafeInteger(sourceMeta.offset)?sourceMeta.offset:0;
    bulkImportBasalamTotal=Number.isSafeInteger(sourceMeta.booth_product_count)?sourceMeta.booth_product_count:0;
    bulkImportBasalamNextOffset=Number.isSafeInteger(sourceMeta.next_offset)?sourceMeta.next_offset:null;
+   renderBasalamImportProgress({booth_product_count:bulkImportBasalamTotal,scanned_count:Math.max(0,(bulkImportBasalamNextOffset??Math.min(bulkImportBasalamTotal,bulkImportBasalamOffset+500))-bulkImportBasalamOffset),items:result.items,duplicate_count:result.duplicate_count,review_required_count:result.review_required_count},bulkImportBasalamOffset,true);
    if(bulkImportBasalamNextOffset!==null){$('fetchNextBasalamPageButton').classList.remove('hidden');$('fetchNextBasalamPageButton').disabled=false;$('fetchNextBasalamPageButton').textContent='ادامه از صفحه '+(Math.floor(bulkImportBasalamNextOffset/500)+1);}
   }
   bulkImportRows=result.items.map(({row,duplicate,possible_duplicate,possible_duplicates,action,...item})=>item);
@@ -2030,6 +2055,7 @@ async function fetchBasalamImportPage(offset,isNext){
  if(!isNext){
   bulkImportBasalamBoothUrl=$('basalamBoothUrl').value.trim();
   bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;
+  $('basalamImportProgress').classList.add('hidden');
   $('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;
   bulkImportImportToken=null;bulkImportPreview=null;bulkImportRows=[];bulkImportSelectedRows.clear();
   $('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('commitBulkImportButton').disabled=true;updateBulkImportSelectionUI();
@@ -2042,6 +2068,7 @@ async function fetchBasalamImportPage(offset,isNext){
   bulkImportRows=result.items;bulkImportImportToken=result.import_token;bulkImportPreview=result;
   bulkImportBasalamOffset=offset;bulkImportBasalamTotal=Number(result.booth_product_count||0);
   bulkImportBasalamNextOffset=result.has_more?Number(result.next_offset):null;
+  renderBasalamImportProgress(result,offset);
   renderBulkImportPreview(result);
   if(bulkImportBasalamNextOffset!==null){
    $('fetchNextBasalamPageButton').classList.remove('hidden');$('fetchNextBasalamPageButton').disabled=false;
