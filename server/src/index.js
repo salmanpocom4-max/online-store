@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const path = require('node:path');
 const { pool } = require('./pool');
 const createCatalogExtraRouter = require('./catalog-extra');
 const createOperationsRouter = require('./operations-extra');
@@ -25,6 +26,9 @@ app.use(cors({
   origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(v => v.trim()) : false
 }));
 app.use(express.json({ limit: '100kb' }));
+const productImageUploadDir = process.env.PRODUCT_IMAGE_UPLOAD_DIR || path.resolve(__dirname, '../uploads/products');
+require('node:fs').mkdirSync(productImageUploadDir, { recursive: true });
+app.use('/uploads/products', express.static(productImageUploadDir, { fallthrough: false, index: false, maxAge: '7d', immutable: true, setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff') }));
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -976,7 +980,7 @@ app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL })
 app.use(createGrowthAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createProductDetailRouter({ pool, validPositiveId }));
-app.use(createProductDetailAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
+app.use(createProductDetailAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId, uploadDir: productImageUploadDir }));
 app.use(createSearchRouter({ pool }));
 const customerOtpRequestLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
