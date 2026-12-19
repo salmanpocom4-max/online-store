@@ -222,14 +222,14 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       let subtotal = 0;
       for (const item of [...b.items].sort((a,c) => Number(a.product_id)-Number(c.product_id))) {
         const product = await client.query(
-          'SELECT id,name,sku,price_toman,stock_quantity,is_active FROM products WHERE id=$1 FOR UPDATE',
+          'SELECT id,name,sku,price_toman,cost_price_toman,stock_quantity,is_active FROM products WHERE id=$1 FOR UPDATE',
           [item.product_id]
         );
         if (!product.rowCount || !product.rows[0].is_active) throw Object.assign(new Error('محصول فعال پیدا نشد.'),{status:409});
         let variant = null;
         if (item.variant_id) {
           const vr = await client.query(
-            'SELECT id,sku,option_values,price_toman,stock_quantity,is_active FROM product_variants WHERE id=$1 AND product_id=$2 FOR UPDATE',
+            'SELECT id,sku,option_values,price_toman,cost_price_toman,stock_quantity,is_active FROM product_variants WHERE id=$1 AND product_id=$2 FOR UPDATE',
             [item.variant_id,item.product_id]
           );
           if (!vr.rowCount || !vr.rows[0].is_active) throw Object.assign(new Error('تنوع انتخاب‌شده معتبر نیست.'),{status:409});
@@ -246,7 +246,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
           throw Object.assign(new Error('مبلغ سفارش از محدوده مجاز بیشتر است.'),{status:400});
         }
         const optionLabel = variant ? Object.entries(variant.option_values).map(([k,v]) => k+': '+v).join('، ') : null;
-        lines.push({product:product.rows[0],variant,quantity:item.quantity,unitPrice,lineTotal,optionLabel});
+        lines.push({product:product.rows[0],variant,quantity:item.quantity,unitPrice,lineTotal,optionLabel,costUnitPrice:(variant ? variant.cost_price_toman : product.rows[0].cost_price_toman)});
         subtotal += lineTotal;
       }
       const orderNumber = 'YS-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -277,9 +277,9 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
       }
       for (const line of lines) {
         const item = await client.query(
-          `INSERT INTO order_items(order_id,product_id,product_name_snapshot,sku_snapshot,unit_price_toman,quantity,line_total_toman,variant_id,variant_label_snapshot,variant_sku_snapshot)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-          [order.rows[0].id,line.product.id,line.product.name,line.variant ? line.variant.sku : line.product.sku,line.unitPrice,line.quantity,line.lineTotal,line.variant ? line.variant.id : null,line.optionLabel,line.variant ? line.variant.sku : null]
+          `INSERT INTO order_items(order_id,product_id,product_name_snapshot,sku_snapshot,unit_price_toman,quantity,line_total_toman,variant_id,variant_label_snapshot,variant_sku_snapshot,cost_unit_price_snapshot_toman)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+          [order.rows[0].id,line.product.id,line.product.name,line.variant ? line.variant.sku : line.product.sku,line.unitPrice,line.quantity,line.lineTotal,line.variant ? line.variant.id : null,line.optionLabel,line.variant ? line.variant.sku : null,line.costUnitPrice===null||line.costUnitPrice===undefined?null:Number(line.costUnitPrice)]
         );
         if (line.variant) {
           await client.query('UPDATE product_variants SET stock_quantity=stock_quantity-$1,updated_at=NOW() WHERE id=$2',[line.quantity,line.variant.id]);
