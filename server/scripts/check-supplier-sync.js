@@ -142,6 +142,38 @@ async function main() {
   assert.equal(calls[0].offset, 0);
   assert.equal(db.connectionUpdates.length, 2);
 
+  // Exercise the supplier's multi-page loop beyond the first 500 products.
+  const pagingDb = new FakeDatabase();
+  const pagingCalls = [];
+  const pagingFetch = async (_url, options) => {
+    pagingCalls.push(options.offset);
+    const start = options.offset;
+    const count = Math.min(options.limit, 1201 - start);
+    return {
+      booth_product_count: 1201,
+      vendor: { name: 'غرفه صفحه‌بندی آزمایشی' },
+      items: Array.from({ length: count }, (_, index) => {
+        const id = start + index + 1;
+        return {
+          source_product_id: String(id),
+          sku: 'basalam-page-' + id,
+          slug: 'basalam-page-' + id,
+          name: 'محصول صفحه ' + id,
+          description: null,
+          price_toman: 1000 + id,
+          image_url: null,
+          variants: []
+        };
+      })
+    };
+  };
+  const paged = await syncConnection(pagingDb, connection, pagingFetch);
+  assert.deepEqual(pagingCalls, [0, 500, 1000]);
+  assert.equal(paged.fetched, 1201);
+  assert.equal(paged.created, 1201);
+  assert.equal(paged.truncated, false);
+  assert.equal(pagingDb.products.size, 1201);
+
   console.log('Supplier sync isolated checks passed: 15% markup, repeat update, no duplicate product, inventory and description preserved.');
 }
 
