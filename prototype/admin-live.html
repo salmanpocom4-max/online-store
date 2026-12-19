@@ -69,9 +69,16 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="variants">تنوع محصولات</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button>
 </div>
-<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="inventoryTools" class="panel hidden">
+<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="reportTools" class="panel hidden">
+<h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
+<div class="grid"><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
+<div class="actions"><button id="loadReportsButton">دریافت گزارش</button></div>
+<div id="reportSummary" class="status">برای دیدن گزارش، بازه تاریخ را انتخاب کن.</div>
+<h3 style="font-size:14px">فروش روزانه</h3><div class="table-wrap"><table><thead id="reportDailyHead"></thead><tbody id="reportDailyBody"></tbody></table></div>
+<h3 style="font-size:14px">۱۰ کالای پرفروش</h3><div class="table-wrap"><table><thead id="reportTopHead"></thead><tbody id="reportTopBody"></tbody></table></div>
+<div id="inventoryReportSummary" class="status">گزارش موجودی هنوز دریافت نشده است.</div></section>\n<section id="inventoryTools" class="panel hidden">
 <h2>کنترل موجودی و هشدار کمبود کالا</h2>
 <p class="muted">می‌توانی کالا را با نام یا کد جست‌وجو کنی، حد هشدار را تغییر بدهی و سوابق گردش هر کالا را ببینی.</p>
 <div class="grid">
@@ -145,7 +152,7 @@
 <script>
 const $=id=>document.getElementById(id);
 let token='',kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
-const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',variants:'تنوع محصولات',reviews:'دیدگاه‌ها'};
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',returns:'/api/admin/returns',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory',reviews:'/api/admin/reviews'};
 const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
 const returnStatuses={requested:'در انتظار بررسی',approved:'تأیید اولیه',rejected:'ردشده',received:'دریافت‌شده',refunded:'بازپرداخت‌شده',closed:'بسته‌شده'};
@@ -195,7 +202,7 @@ $('logoutButton').addEventListener('click',()=>{token='';$('workspace').classLis
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
@@ -243,9 +250,30 @@ $('tableBody').addEventListener('click',async e=>{
   showStatus('inventorySummary','سوابق '+(product.name||'کالا')+' | موجودی فعلی: '+Number(product.stock_quantity||0)+'\\n'+(lines||'برای این کالا سابقه‌ای ثبت نشده است.'));
  }catch(error){showStatus('inventorySummary','دریافت سوابق ناموفق بود: '+error.message)}
 });
+function formatToman(value){return Number(value||0).toLocaleString('fa-IR')+' تومان'}
+async function loadReports(){
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!from||!to||to<from){showStatus('reportSummary','تاریخ شروع و پایان معتبر را انتخاب کن.');return}
+ showStatus('reportSummary','در حال دریافت گزارش...');
+ try{
+  const [sales,inventory]=await Promise.all([request('/api/admin/reports/sales?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)),request('/api/admin/reports/inventory')]);
+  const s=sales.summary||{};
+  $('reportSummary').textContent='سفارش‌های پرداخت‌شده: '+Number(s.paid_orders||0).toLocaleString('fa-IR')+' | فروش نهایی: '+formatToman(s.paid_revenue_toman)+' | مبلغ کالاها: '+formatToman(s.items_revenue_toman)+' | ارسال: '+formatToman(s.shipping_revenue_toman)+' | تخفیف: '+formatToman(s.discounts_toman);
+  $('reportDailyHead').innerHTML='<tr><th>روز</th><th>سفارش</th><th>فروش (تومان)</th></tr>';
+  $('reportDailyBody').innerHTML=(sales.daily||[]).map(x=>'<tr><td>'+escapeHtml(x.day)+'</td><td>'+Number(x.orders||0).toLocaleString('fa-IR')+'</td><td>'+escapeHtml(Number(x.revenue_toman||0).toLocaleString('fa-IR'))+'</td></tr>').join('');
+  $('reportTopHead').innerHTML='<tr><th>کالا</th><th>تعداد</th><th>فروش (تومان)</th></tr>';
+  $('reportTopBody').innerHTML=(sales.top_products||[]).map(x=>'<tr><td>'+escapeHtml(x.product_name||'—')+'</td><td>'+Number(x.units_sold||0).toLocaleString('fa-IR')+'</td><td>'+escapeHtml(Number(x.revenue_toman||0).toLocaleString('fa-IR'))+'</td></tr>').join('')||'<tr><td colspan="3">فروشی ثبت نشده است.</td></tr>';
+  const i=inventory.summary||{};
+  $('inventoryReportSummary').textContent='ارزش موجودی بر اساس قیمت فروش: '+formatToman(i.retail_value_toman)+' | تعداد واحدها: '+Number(i.total_units||0).toLocaleString('fa-IR')+' | کالاهای فعال: '+Number(i.active_products||0).toLocaleString('fa-IR')+' | ناموجود: '+Number(i.out_of_stock||0).toLocaleString('fa-IR')+' | کم‌موجودی تا ۵ عدد: '+Number(i.low_stock_at_five||0).toLocaleString('fa-IR')+'.';
+  showStatus('dataStatus','گزارش فروش و موجودی دریافت شد.');
+ }catch(e){showStatus('reportSummary','دریافت گزارش ناموفق بود: '+e.message)}
+}
+$('loadReportsButton').addEventListener('click',loadReports);
+(function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today)})();
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  if(kind==='variants'){await loadVariants();return}
+  if(kind==='reports'){await loadReports();return}
  showStatus('dataStatus','در حال دریافت '+labels[kind]+'...');
  try{
   const inventoryQuery=kind==='inventory'?'?q='+encodeURIComponent($('inventorySearch').value.trim())+'&threshold='+encodeURIComponent($('inventoryThreshold').value||'5')+'&low_stock='+($('inventoryLowOnly').checked?'true':'false'):'';
