@@ -297,13 +297,13 @@ $('loadProfitButton').addEventListener('click',loadProfitReport);
 
 function csvCell(value){
  let s=String(value===null||value===undefined?'':value);
- if(/^[=+@\\-]/.test(s))s="'"+s;
+ if(/^[=+@-]/.test(s))s="'"+s;
  return '"'+s.replace(/"/g,'""')+'"';
 }
 function csvLine(values){return values.map(csvCell).join(',')}
 $('applyReportMonthButton').addEventListener('click',()=>{
  const month=$('reportMonth').value;
- if(!/^\\d{4}-\\d{2}$/.test(month)){showStatus('monthlyExportStatus','ماه معتبر را انتخاب کن.');return}
+ if(!/^\d{4}-\d{2}$/.test(month)){showStatus('monthlyExportStatus','ماه معتبر را انتخاب کن.');return}
  const [y,m]=month.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
  $('reportFrom').value=month+'-01';$('reportTo').value=month+'-'+String(last).padStart(2,'0');
  showStatus('monthlyExportStatus','بازه کامل ماه انتخاب شد.');
@@ -368,7 +368,7 @@ $('exportMonthlyReportButton').addEventListener('click',async()=>{
  }catch(e){showStatus('monthlyExportStatus','تهیه خروجی ناموفق بود: '+e.message)}
 });
 $('loadReportsButton').addEventListener('click',loadReports);
-(function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('expenseDate').value=iso(today)})();
+(function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('reportMonth').value=iso(today).slice(0,7);$('expenseDate').value=iso(today)})();
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  if(kind==='variants'){await loadVariants();return}
