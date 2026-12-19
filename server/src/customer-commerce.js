@@ -399,7 +399,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     // their own account. Never trust an order ID supplied by the browser.
     const orderId = b.order_id === undefined || b.order_id === null || b.order_id === ''
       ? null : String(b.order_id);
-    if (orderId !== null && !/^[1-9]\\d*$/.test(orderId)) {
+    if (orderId !== null && !/^[1-9]\d*$/.test(orderId)) {
       return res.status(400).json({ error: 'شناسه سفارش معتبر نیست.' });
     }
     if (orderId !== null) {
