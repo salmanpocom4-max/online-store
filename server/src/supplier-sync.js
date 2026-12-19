@@ -4,7 +4,8 @@ const express = require('express');
 const { fetchBasalamBooth, parseBoothUrl } = require('./basalam-public-import');
 
 const WORKER_LOCK_ID = 731904211;
-const MAX_PRODUCTS_PER_SYNC = 500;
+const PAGE_SIZE = 500;
+const MAX_PRODUCTS_PER_SYNC = 5000;
 const ALLOWED_INTERVALS = new Set([60, 360, 720, 1440]);
 
 function safeMarkup(value) {
@@ -25,7 +26,15 @@ function sellingPrice(sourcePrice, markupPercent) {
 }
 
 async function syncConnection(pool, connection) {
-  const extracted = await fetchBasalamBooth(connection.booth_url, { limit: MAX_PRODUCTS_PER_SYNC });
+  const firstPage = await fetchBasalamBooth(connection.booth_url, { limit: PAGE_SIZE, offset: 0 });
+  const extracted = { ...firstPage, items: [...(firstPage.items || [])] };
+  const totalToFetch = Math.min(Number(firstPage.booth_product_count || 0), MAX_PRODUCTS_PER_SYNC);
+  for (let offset = PAGE_SIZE; offset < totalToFetch; offset += PAGE_SIZE) {
+    const page = await fetchBasalamBooth(connection.booth_url, { limit: PAGE_SIZE, offset });
+    extracted.items.push(...(page.items || []));
+    if (!page.items?.length) break;
+  }
+  extracted.truncated = Number(firstPage.booth_product_count || 0) > extracted.items.length;
   if (!Array.isArray(extracted.items) || !extracted.items.length) {
     throw new Error('از غرفه محصول قابل‌به‌روزرسانی دریافت نشد.');
   }
