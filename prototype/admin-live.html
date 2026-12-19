@@ -1880,7 +1880,7 @@ function renderBulkImportPreview(result){
  bulkImportSelectedRows=new Set(candidateRows.filter(row=>{const item=result.items.find(x=>x.row===row);return item&&($('bulkImportSource').value!=='basalam'||Boolean(item.image_url));}));
  const rows=result.items.map((x,index)=>{
   const draft=bulkImportDraftItems[index];
-  const image=draft.image_url?'<img src="'+safe(draft.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:54px;height:54px;object-fit:contain;border-radius:7px">':($('bulkImportSource').value==='basalam'?'<strong style="color:#a53e36">تصویر دریافت نشد؛ ورود متوقف است</strong>':'—');
+  const image=draft.image_url?'<div style="display:grid;gap:4px;justify-items:start"><img data-bulk-image-preview="'+x.row+'" src="'+safe(draft.image_url)+'" alt="تصویر '+safe(draft.name)+'" loading="lazy" referrerpolicy="no-referrer" style="width:64px;height:64px;object-fit:contain;border-radius:7px;background:#f7faf7"><small data-bulk-image-warning="'+x.row+'" class="muted hidden" style="color:#a53e36">تصویر باز نشد؛ نشانی را بررسی کن.</small></div>':($('bulkImportSource').value==='basalam'?'<strong style="color:#a53e36">تصویر دریافت نشد؛ ورود متوقف است</strong>':'—');
   const disabled=x.duplicate?' disabled':'',stockDisabled=(x.duplicate||$('bulkImportSource').value==='basalam')?' disabled':'';
   const variants=Array.isArray(draft.variants)&&draft.variants.length?'<details><summary>'+draft.variants.length+' تنوع — قابل ویرایش</summary>'+draft.variants.map((v,variantIndex)=>'<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;min-width:220px"><strong>تنوع '+(variantIndex+1)+'</strong><label class="field">کد تنوع<input data-bulk-variant-edit="sku" data-row="'+x.row+'" data-variant-index="'+variantIndex+'" value="'+safe(v.sku||'')+'" maxlength="80" style="width:160px"'+disabled+'></label><label class="field">قیمت فروش تنوع (تومان)<input data-bulk-variant-edit="price_toman" data-row="'+x.row+'" data-variant-index="'+variantIndex+'" type="number" min="0" step="1" value="'+safe(v.price_toman)+'" style="width:160px"'+disabled+'></label>'+Object.entries(v.option_values||{}).map(([key,value])=>'<label class="field">'+safe(key)+'<input data-bulk-variant-option="1" data-row="'+x.row+'" data-variant-index="'+variantIndex+'" data-option-key="'+safe(key)+'" value="'+safe(value)+'" maxlength="160" style="width:160px"'+disabled+'></label>').join('')+'<small class="muted">موجودی این تنوع هنگام ورود صفر خواهد بود.</small></div>').join('')+'</details>':'بدون تنوع';
   const missingBasalamImage=$('bulkImportSource').value==='basalam'&&!draft.image_url;
@@ -1888,8 +1888,29 @@ function renderBulkImportPreview(result){
   return '<tr><td>'+selection+'</td><td>'+x.row+'</td><td>'+image+'</td><td><input data-bulk-edit="name" data-row="'+x.row+'" value="'+safe(draft.name)+'" maxlength="240" aria-label="نام محصول" style="width:180px"'+disabled+'></td><td><input data-bulk-edit="sku" data-row="'+x.row+'" value="'+safe(draft.sku)+'" maxlength="80" aria-label="کد کالا" style="width:110px"'+disabled+'></td><td><input data-bulk-edit="price_toman" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.price_toman)+'" aria-label="قیمت فروش به تومان" style="width:125px"'+disabled+'></td><td><input data-bulk-edit="stock_quantity" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.stock_quantity)+'" aria-label="موجودی" style="width:90px"'+stockDisabled+'></td><td><input data-bulk-edit="slug" data-row="'+x.row+'" value="'+safe(draft.slug)+'" maxlength="260" aria-label="شناسه نشانی" style="width:140px"'+disabled+'></td><td><input data-bulk-edit="image_url" data-row="'+x.row+'" type="url" value="'+safe(draft.image_url)+'" maxlength="2000" aria-label="نشانی تصویر HTTPS" style="width:180px"'+disabled+'></td><td><textarea data-bulk-edit="description" data-row="'+x.row+'" maxlength="1000" rows="2" aria-label="توضیحات" style="width:190px"'+disabled+'>'+safe(draft.description)+'</textarea></td><td>'+variants+'</td><td>'+(x.duplicate?'تکراری قطعی؛ رد می‌شود':x.possible_duplicate?'<strong>مشابه محصول موجود؛ نیازمند بررسی</strong><details><summary>مشاهده موارد مشابه</summary>'+(x.possible_duplicates||[]).map(match=>'<div class="muted">'+safe(match.name)+(match.sku?' — کد: '+safe(match.sku):'')+' — شباهت '+safe(match.similarity)+'٪</div>').join('')+(x.image_matches&&x.image_matches.length?'<div class="muted" style="margin-top:7px"><strong>هشدار عکس تکراری:</strong> تصویر این محصول با '+x.image_matches.map(match=>safe(match.name)+(match.sku?' — کد: '+safe(match.sku):'')).join('، ')+' یکسان است.</div>':'')+'</details>':'آماده ثبت')+'</td></tr>';
  }).join('');
  $('bulkImportPreview').innerHTML=(result.vendor?'<p><strong>'+safe(result.vendor.name||'غرفه باسلام')+'</strong> — '+safe(result.vendor.city||'')+'</p>':'')+
- '<p class="muted">اطلاعات قابل ویرایش فقط در پیش‌نویس این صفحه تغییر می‌کنند. برای باسلام موجودی عمداً صفر می‌ماند و قابل تغییر نیست. برای ذخیره در فروشگاه باید دکمه ثبت نهایی را بزنی.</p>'+
+ '<p class="muted">اطلاعات قابل ویرایش فقط در پیش‌نویس این صفحه تغییر می‌کنند. برای باسلام موجودی عمداً صفر می‌ماند و قابل تغییر نیست. تصاویر هنگام نمایش بررسی می‌شوند؛ اگر تصویری باز نشود، آن محصول تا اصلاح نشانی قابل انتخاب و ثبت نیست.</p>'+
  '<table><thead><tr><th>انتخاب</th><th>ردیف</th><th>تصویر</th><th>نام محصول</th><th>کد کالا</th><th>قیمت فروش</th><th>موجودی</th><th>شناسه نشانی</th><th>نشانی تصویر</th><th>توضیحات</th><th>تنوع‌ها</th><th>وضعیت</th></tr></thead><tbody>'+rows+'</tbody></table>';
+ const attachImageCheck=img=>{
+  const row=Number(img.dataset.bulkImagePreview),warning=$('bulkImportPreview').querySelector('[data-bulk-image-warning="'+row+'"]');
+  const checkbox=$('bulkImportPreview').querySelector('.bulk-import-row-select[data-row="'+row+'"]');
+  const markBroken=()=>{
+   img.dataset.imageValid='false';
+   if(warning){warning.textContent='تصویر باز نشد؛ نشانی را بررسی کن.';warning.classList.remove('hidden');}
+   if(checkbox){checkbox.checked=false;checkbox.disabled=true;bulkImportSelectedRows.delete(row);}
+   updateBulkImportSelectionUI();
+  };
+  const markValid=()=>{
+   if(img.naturalWidth>0){
+    img.dataset.imageValid='true';
+    if(warning)warning.classList.add('hidden');
+    if(checkbox&&!bulkImportPreview?.items?.find(item=>item.row===row)?.duplicate)checkbox.disabled=false;
+   }else markBroken();
+  };
+  img.addEventListener('load',markValid);
+  img.addEventListener('error',markBroken);
+  if(img.complete)markValid();
+ };
+ $('bulkImportPreview').querySelectorAll('[data-bulk-image-preview]').forEach(attachImageCheck);
  $('bulkImportSelectionControls').style.display=result.items.some(x=>!x.duplicate)?'flex':'none';
  updateBulkImportSelectionUI();
 }
@@ -1965,6 +1986,16 @@ $('bulkImportPreview').addEventListener('input',event=>{
  const row=Number(field.dataset.row),key=field.dataset.bulkEdit;
  if(!Number.isInteger(row)||row<1||row>bulkImportDraftItems.length)return;
  bulkImportDraftItems[row-1][key]=(key==='price_toman'||key==='stock_quantity')?(field.value===''?'':Number(field.value)):field.value;
+ if(key==='image_url'){
+  const img=$('bulkImportPreview').querySelector('[data-bulk-image-preview="'+row+'"]');
+  const warning=$('bulkImportPreview').querySelector('[data-bulk-image-warning="'+row+'"]');
+  const checkbox=$('bulkImportPreview').querySelector('.bulk-import-row-select[data-row="'+row+'"]');
+  if(img&&field.value){
+   img.dataset.imageValid='checking';if(warning)warning.classList.add('hidden');if(checkbox)checkbox.disabled=true;
+   img.src=field.value;
+   if(img.complete){if(img.naturalWidth>0){img.dataset.imageValid='true';if(checkbox&&!bulkImportPreview?.items?.find(item=>item.row===row)?.duplicate)checkbox.disabled=false;}else{img.dataset.imageValid='false';if(warning)warning.classList.remove('hidden');}}
+  }else if(img){img.dataset.imageValid='false';if(checkbox){checkbox.checked=false;checkbox.disabled=true;bulkImportSelectedRows.delete(row);}if(warning)warning.classList.remove('hidden');updateBulkImportSelectionUI();}
+ }
 });
 $('bulkImportPreview').addEventListener('change',event=>{
  const checkbox=event.target.closest('.bulk-import-row-select');
@@ -2181,6 +2212,13 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!bulkImportPreview)return;
  const selectedRows=Array.from(bulkImportSelectedRows).sort((a,b)=>a-b);
  if(!selectedRows.length)return;
+ if($('bulkImportSource').value==='basalam'){
+  const invalid=selectedRows.filter(row=>{
+   const img=$('bulkImportPreview').querySelector('[data-bulk-image-preview="'+row+'"]');
+   return !img||!img.complete||img.naturalWidth<=0;
+  });
+  if(invalid.length){showStatus('bulkImportStatus','ثبت متوقف شد: تصویر '+invalid.length+' محصول انتخاب‌شده هنوز بارگذاری نشده یا باز نمی‌شود. تصویرها را بررسی کن و دوباره تلاش کن.');return;}
+ }
  const reviewCount=bulkImportPreview.items.filter(x=>x.possible_duplicate&&selectedRows.includes(x.row)).length;
  if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'+(reviewCount?'\nتوجه: '+reviewCount+' مورد مشابه پس از بررسی دستی انتخاب شده‌اند.':'')))return;
  $('commitBulkImportButton').disabled=true;
