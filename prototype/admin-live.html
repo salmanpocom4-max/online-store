@@ -505,10 +505,26 @@ async function loadNotificationHistory(){
    +'<div style="white-space:pre-wrap">'+escapeHtml(item.body)+'</div>'
    +(item.last_error?'<small style="color:#a53e36">خطا: '+escapeHtml(item.last_error)+'</small>':'')
    +(item.sent_at?'<small class="muted">زمان ارسال: '+escapeHtml(new Date(item.sent_at).toLocaleString('fa-IR'))+'</small>':'')
+   +(item.status==='failed'?'<button type="button" class="secondary" data-notification-retry="'+item.id+'">ارسال مجدد این پیام</button>':'')
    +'</article>').join('')||'هنوز پیامی در تاریخچه وجود ندارد.';
   showStatus('notificationHistoryStatusText',(data.items||[]).length+' پیام از تاریخچه نمایش داده شد.');
  }catch(e){showStatus('notificationHistoryStatusText','دریافت تاریخچه ناموفق بود: '+e.message)}
 }
+
+$('notificationHistoryList').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-notification-retry]');
+ if(!button)return;
+ if(!confirm('این پیام ناموفق دوباره در صف ارسال قرار بگیرد؟'))return;
+ button.disabled=true;
+ try{
+  const result=await request('/api/admin/notification-outbox/'+button.dataset.notificationRetry+'/retry',{method:'POST',body:JSON.stringify({})});
+  showStatus('notificationHistoryStatusText',result.message);
+  await loadNotificationHistory();
+ }catch(err){
+  showStatus('notificationHistoryStatusText','ارسال مجدد در صف انجام نشد: '+err.message);
+  button.disabled=false;
+ }
+});
 $('loadNotificationHistoryButton').addEventListener('click',loadNotificationHistory);
 $('notificationHistoryStatus').addEventListener('change',loadNotificationHistory);
 
