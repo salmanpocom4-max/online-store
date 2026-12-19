@@ -69,7 +69,7 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button><button data-kind="notifications">پیام‌ها</button><button data-kind="admins" id="adminsNavButton" class="hidden">کارکنان و دسترسی‌ها</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="counting">شمارش و برنامه‌ریزی انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button><button data-kind="notifications">پیام‌ها</button><button data-kind="admins" id="adminsNavButton" class="hidden">کارکنان و دسترسی‌ها</button>
 </div>
 <div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="notificationTools" class="panel hidden">
 <h2>مدیریت پیام‌ها و اعلان‌ها</h2>
@@ -123,12 +123,16 @@
 <div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
 <div id="adminActivityList" style="display:grid;gap:8px"></div>
 </section>
-<section id="reportTools" class="panel hidden">
-<section id="physicalInventoryCountPanel" class="panel" style="border:1px solid var(--line);margin-bottom:16px">
+<section id="physicalInventoryCountPanel" class="panel hidden" style="border:1px solid var(--line);margin-bottom:16px">
  <h3 style="font-size:15px;margin:0 0 8px">شمارش فیزیکی و تطبیق موجودی</h3>
  <p class="muted">یک برگه شمارش از موجودی فعلی بساز. ثبت تعدادها به‌تنهایی موجودی فروشگاه را تغییر نمی‌دهد؛ فقط پس از تکمیل همه ردیف‌ها و تأیید نهایی مدیر، اختلاف‌ها اصلاح می‌شوند.</p>
- <label class="field">توضیح برگه شمارش<input id="physicalCountNote" maxlength="500" placeholder="مثلاً شمارش انبار اصلی - نوبت اول"></label>
- <div class="actions"><button type="button" id="createPhysicalCountButton">ایجاد برگه شمارش جدید</button><button type="button" id="refreshPhysicalCountsButton" class="secondary">به‌روزرسانی فهرست</button></div>
+ <div id="physicalCountCreateFields" class="grid">
+  <label class="field">محدوده دسته‌بندی<select id="physicalCountCategory"><option value="">همه دسته‌بندی‌ها</option></select></label>
+  <label class="field">کارمند مسئول شمارش<select id="physicalCountAssignee"><option value="">بدون تخصیص</option></select></label>
+  <label class="field">محل انبار / قفسه<input id="physicalCountLocation" maxlength="120" placeholder="مثلاً انبار اصلی، قفسه A-2"></label>
+  <label class="field">توضیح برگه شمارش<input id="physicalCountNote" maxlength="500" placeholder="مثلاً شمارش دوره‌ای نوبت اول"></label>
+ </div>
+ <div class="actions"><button type="button" id="createPhysicalCountButton">ایجاد برنامه شمارش</button><button type="button" id="refreshPhysicalCountsButton" class="secondary">به‌روزرسانی فهرست</button></div>
  <div id="physicalCountStatus" class="status">هنوز برگه‌ای انتخاب نشده است.</div>
  <div id="physicalCountSessions" style="display:grid;gap:8px;margin-top:10px"></div>
  <div id="physicalCountWorkspace" class="hidden" style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
@@ -146,6 +150,7 @@
  </div>
 </section>
 
+<section id="reportTools" class="panel hidden">
 <section id="inventorySummaryPanel" class="panel">
  <h3 style="font-size:15px;margin-top:18px">گزارش موجودی اول و پایان دوره</h3>
  <p class="muted" style="font-size:12px">محاسبه بر پایه موجودی فعلی و گردش‌های ثبت‌شده در دفتر انبار؛ کالاهای دارای تنوع به تفکیک هر تنوع محاسبه می‌شوند.</p>
@@ -278,11 +283,11 @@ $('healthButton').addEventListener('click',async()=>{
 });
 function applyRoleNavigation(role){
  const access={
-  owner:['products','reviews','categories','orders','returns','payments','customers','inventory','reports','variants','notifications','admins'],
-  manager:['products','reviews','categories','orders','returns','payments','customers','inventory','reports','variants','notifications'],
+  owner:['products','reviews','categories','orders','returns','payments','customers','inventory','counting','reports','variants','notifications','admins'],
+  manager:['products','reviews','categories','orders','returns','payments','customers','inventory','counting','reports','variants','notifications'],
   catalog:['products','reviews','categories','variants'],
   orders:['orders','returns','payments','customers'],
-  warehouse:['inventory','returns'],
+  warehouse:['inventory','counting','returns'],
   support:['reviews','returns','customers']
  };
  const allowed=new Set(access[role]||[]);
@@ -298,7 +303,7 @@ $('loginButton').addEventListener('click',async()=>{
  showStatus('loginStatus','در حال بررسی اطلاعات ورود...');
  try{
   const d=await request('/api/admin/login',{method:'POST',body:JSON.stringify({phone,password})});
-  token=d.token; currentAdmin=d.admin||null; $('password').value='';$('workspace').classList.remove('hidden'); applyRoleNavigation(currentAdmin?.role);
+  token=d.token; currentAdmin=d.admin||null; $('password').value='';$('workspace').classList.remove('hidden'); applyRoleNavigation(currentAdmin?.role); applyPhysicalCountRole();
   if(['owner','manager','catalog'].includes(currentAdmin?.role)){loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));}
   showStatus('loginStatus','ورود موفق بود. خوش آمدید '+(d.admin?.full_name||'مدیر')+'؛ نقش: '+(d.admin?.role||'—'));
   $('refreshButton').click();
@@ -308,7 +313,7 @@ $('logoutButton').addEventListener('click',async()=>{const hadToken=!!token;try{
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');$('notificationTools').classList.toggle('hidden',kind!=='notifications');$('adminManagementTools').classList.toggle('hidden',kind!=='admins'); if(kind==='admins'&&token&&currentAdmin?.role==='owner'){loadAdminAccounts();loadAdminActivity()}
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');$('physicalInventoryCountPanel').classList.toggle('hidden',kind!=='counting');if(kind==='counting'&&token){loadPhysicalCountSessions();if(['owner','manager'].includes(currentAdmin?.role))loadPhysicalCountPlanningOptions();}$('notificationTools').classList.toggle('hidden',kind!=='notifications');$('adminManagementTools').classList.toggle('hidden',kind!=='admins'); if(kind==='admins'&&token&&currentAdmin?.role==='owner'){loadAdminAccounts();loadAdminActivity()}
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
@@ -1278,7 +1283,7 @@ async function loadPhysicalCountSessions(){
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
    const info=document.createElement('div');info.style.cssText='display:grid;gap:4px';
    const title=document.createElement('strong');title.textContent='برگه شماره '+s.id+' · '+(s.status==='finalized'?'نهایی‌شده':'پیش‌نویس');
-   const meta=document.createElement('small');meta.className='muted';meta.textContent=(s.note||'بدون توضیح')+' · ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0);
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=[s.category_name||'همه دسته‌بندی‌ها',s.location_label||'محل نامشخص',s.assigned_to_name?'مسئول: '+s.assigned_to_name:'بدون مسئول',s.note||'بدون توضیح','ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0)].join(' · ');
    info.append(title,meta);
    const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='بازکردن';open.addEventListener('click',()=>openPhysicalCount(s.id));
    card.append(info,open);$('physicalCountSessions').append(card);
@@ -1328,9 +1333,33 @@ async function loadPhysicalCountPage(reset=false){
   showStatus('physicalCountItemsStatus','نمایش '+(data.items||[]).length+' ردیف از '+physicalCountTotal+' مورد. ثبت تعدادها به‌تنهایی موجودی را تغییر نمی‌دهد.');
  }catch(e){showStatus('physicalCountItemsStatus','دریافت ردیف‌ها ناموفق بود: '+e.message)}
 }
+async function loadPhysicalCountPlanningOptions(){
+ try{
+  const [categories,staff]=await Promise.all([request('/api/admin/categories'),request('/api/admin/inventory-counts/assignable-staff')]);
+  const categorySelect=$('physicalCountCategory'),staffSelect=$('physicalCountAssignee');
+  const selectedCategory=categorySelect.value,selectedStaff=staffSelect.value;
+  categorySelect.innerHTML='<option value="">همه دسته‌بندی‌ها</option>';
+  (categories.items||[]).filter(x=>x.is_active).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.name;categorySelect.append(option)});
+  staffSelect.innerHTML='<option value="">بدون تخصیص</option>';
+  (staff.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.full_name;staffSelect.append(option)});
+  categorySelect.value=selectedCategory;staffSelect.value=selectedStaff;
+ }catch(e){showStatus('physicalCountStatus','دریافت دسته‌بندی یا کارکنان ناموفق بود: '+e.message)}
+}
+function applyPhysicalCountRole(){
+ const manager=['owner','manager'].includes(currentAdmin?.role);
+ $('physicalCountCreateFields').classList.toggle('hidden',!manager);
+ $('createPhysicalCountButton').classList.toggle('hidden',!manager);
+ $('finalizePhysicalCountButton').classList.toggle('hidden',!manager);
+}
 $('createPhysicalCountButton').addEventListener('click',async()=>{
- try{const data=await request('/api/admin/inventory-counts',{method:'POST',body:JSON.stringify({note:$('physicalCountNote').value})});$('physicalCountNote').value='';showStatus('physicalCountStatus','برگه شماره '+data.item.id+' ایجاد شد؛ موجودی سیستم هنوز تغییر نکرده است.');await loadPhysicalCountSessions();await openPhysicalCount(data.item.id);}
- catch(e){showStatus('physicalCountStatus','ایجاد برگه ناموفق بود: '+e.message)}
+ const category=$('physicalCountCategory').value,assignee=$('physicalCountAssignee').value;
+ try{
+  const body={note:$('physicalCountNote').value,location_label:$('physicalCountLocation').value,category_id:category?Number(category):null,assigned_to:assignee?Number(assignee):null};
+  const data=await request('/api/admin/inventory-counts',{method:'POST',body:JSON.stringify(body)});
+  $('physicalCountNote').value='';$('physicalCountLocation').value='';
+  showStatus('physicalCountStatus','برنامه شمارش شماره '+data.item.id+' ایجاد شد؛ موجودی سیستم هنوز تغییر نکرده است.');
+  await loadPhysicalCountSessions();await openPhysicalCount(data.item.id);
+ }catch(e){showStatus('physicalCountStatus','ایجاد برنامه ناموفق بود: '+e.message)}
 });
 $('refreshPhysicalCountsButton').addEventListener('click',loadPhysicalCountSessions);
 $('searchPhysicalCountButton').addEventListener('click',()=>{physicalCountOffset=0;$('physicalCountItems').innerHTML='';loadPhysicalCountPage(true)});
