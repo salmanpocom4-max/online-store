@@ -1587,6 +1587,13 @@ $('refreshWarehouseTransfersButton').addEventListener('click',async()=>{try{awai
 let purchaseSuppliers=[],purchaseProducts=[],purchaseLocations=[];
 function purchaseStatusText(status){return ({ordered:'در انتظار دریافت',partially_received:'دریافت‌شده به‌صورت جزئی',received:'دریافت کامل'})[status]||status}
 function purchaseOptionsText(values){if(!values||typeof values!=='object')return '';return Object.entries(values).map(([k,v])=>k+': '+v).join('، ')}
+function refreshPurchaseProductChoices(){
+ document.querySelectorAll('.purchase-line-product').forEach(select=>{
+  const selected=select.value;select.innerHTML='<option value="">انتخاب محصول</option>';
+  purchaseProducts.filter(x=>x.is_active).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;select.append(o)});
+  if(purchaseProducts.some(p=>String(p.id)===selected))select.value=selected;
+ });
+}
 function addPurchaseOrderLine(){
  const host=$('purchaseOrderLines'),row=document.createElement('div');row.className='sub-card purchase-order-line';row.style.cssText='display:grid;gap:8px;padding:10px';
  const grid=document.createElement('div');grid.className='grid';
@@ -1679,6 +1686,13 @@ function renderPurchaseOrders(items){
   host.append(card);
  }
 }
+$('searchPurchaseProductsButton').addEventListener('click',async()=>{
+ const q=$('purchaseProductSearch').value.trim();
+ if(q.length<2){showStatus('purchaseOrderCreateStatus','برای جست‌وجو حداقل دو حرف یا عدد وارد کن.');return}
+ try{const result=await request('/api/admin/products/search?q='+encodeURIComponent(q));purchaseProducts=result.items||[];refreshPurchaseProductChoices();showStatus('purchaseOrderCreateStatus',purchaseProducts.length+' نتیجه محصول پیدا شد؛ محصول موردنظر را در ردیف‌ها انتخاب کن.')}
+ catch(e){showStatus('purchaseOrderCreateStatus','جست‌وجوی محصول ناموفق بود: '+e.message)}
+});
+$('purchaseProductSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('searchPurchaseProductsButton').click()}});
 $('refreshPurchaseOrdersButton').addEventListener('click',loadPurchaseWorkspace);
 $('refreshPurchaseSuppliersButton').addEventListener('click',loadPurchaseWorkspace);
 $('addPurchaseOrderLineButton').addEventListener('click',()=>{if($('purchaseOrderLines').children.length>=100){showStatus('purchaseOrderCreateStatus','حداکثر ۱۰۰ قلم در هر سفارش مجاز است.');return}addPurchaseOrderLine()});
