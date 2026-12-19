@@ -122,7 +122,7 @@ function getProductAiConfig(env = process.env) {
     const endpoint = getLocalAiEndpoint(env.LOCAL_AI_URL);
     const model = cleanText(env.LOCAL_AI_MODEL, 120);
     const configured = Boolean(endpoint && model);
-    return { provider: 'local', enabled: configured, configured, mode: configured ? 'local-ready' : 'not-installed', endpoint, model };
+    return { provider: 'local', enabled: configured, configured, mode: configured ? 'local-configured' : 'not-installed', endpoint, model };
   }
   return {
     provider: requestedProvider === 'disabled' ? 'disabled' : 'disabled',
@@ -159,8 +159,8 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
       ? 'هوش مصنوعی فعلاً خاموش است؛ هیچ سرویس یا هزینه‌ای فعال نیست.'
       : config.mode === 'not-installed'
         ? 'برای اجرای محلی، نشانی امن مدل و نام مدل هنوز تنظیم نشده است.'
-        : config.mode === 'local-ready'
-          ? 'مدل محلی تنظیم شده است؛ برای استفاده باید سرویس روی همین سرور اجرا و مدل بینایی نصب شده باشد.'
+        : config.mode === 'local-configured'
+          ? 'تنظیمات مدل محلی کامل است؛ در زمان استفاده باید سرویس روی همین سرور در دسترس باشد.'
         : config.mode === 'invalid-provider'
           ? 'تنظیم ارائه‌دهنده معتبر نیست؛ سرویس برای جلوگیری از هزینه متوقف است.'
           : config.configured
@@ -210,6 +210,7 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
       try {
         const response = await fetch(config.provider === 'local' ? config.endpoint : GEMINI_ENDPOINT, {
           method: 'POST',
+          redirect: config.provider === 'local' ? 'error' : 'follow',
           headers: { ...(apiKey ? { 'x-goog-api-key': apiKey } : {}), 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(config.provider === 'local' ? 120000 : 45000)
