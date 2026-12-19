@@ -406,3 +406,15 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Return workflow now supports: initial review; physical receipt; explicit resalable/restock decision; resolution as refund, replacement, or store credit; manual refund recording with paid-order validation and a unique transfer reference; and audited closure for manually completed replacement/store-credit cases. Closed returns remain included in the purchased-quantity protection so they cannot be requested again.
 - Manual refund, replacement, and store-credit controls record actions/references only. They do not send money, create a replacement shipment, or issue a spendable wallet balance automatically.
 - GitHub Actions syntax checks passed on commit `bbc9944091b2dbfed65ebd48234778734afc642b`, covering the guest checkout, storefront, admin return controls, and backend JavaScript. The PostgreSQL migration-validation job for that commit was still running at the last check; full CI is not yet declared green.
+
+
+## مدیریت پیشرفته محصولات — ۱۴۰۵/۰۹/۲۸
+
+- پنل مدیریت به ابزار انتخاب چند محصول و تغییر گروهی قیمت پایه مجهز شد: قیمت ثابت، افزایش/کاهش مبلغ و افزایش/کاهش درصدی. هر تغییر در `admin_audit_logs` ثبت می‌شود و عملیات در تراکنش انجام می‌شود.
+- خروجی Excel از محصولات دریافت‌شده در پنل اضافه شد.
+- مدیریت برندها در پنل اضافه شد: ثبت، مشاهده و غیرفعال‌سازی امن.
+- مدیریت فرهنگ ویژگی‌های اختصاصی در پنل اضافه شد؛ ویژگی‌های تعریف‌شده برای مشخصات محصولات قابل استفاده‌اند.
+- ورود Excel/CSV از قبل وجود داشت و همچنان فقط محصولات جدید را وارد می‌کند؛ تکراری‌ها به‌روزرسانی خودکار نمی‌شوند. هر بسته مستقل است و بسته‌های قبلی پس از خطای بسته بعدی باقی می‌مانند.
+- افزودن/ویرایش محصول، دسته‌بندی، تصاویر چندگانه با نشانی HTTPS، قیمت و ویژگی‌های اختصاصی از قبل در مسیرهای موجود قرار دارند. حذف محصول همچنان soft-disable است و سوابق پاک نمی‌شوند.
+- محدودیت‌های باقی‌مانده: خروجی Excel فعلاً از فهرست دریافت‌شده در پنل (حداکثر ۱۰۰ مورد در هر دریافت) تهیه می‌شود؛ آپلود مستقیم فایل تصویر و پردازش دسته‌ای قیمت تنوع‌ها هنوز پیاده نشده‌اند.
+- تغییرات روی شاخه توسعه‌اند؛ deploy و migration روی دیتابیس زنده انجام نشده است. CI run `50449194303` هنگام ثبت این یادداشت در صف اجرا بود.
