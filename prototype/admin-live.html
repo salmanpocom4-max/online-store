@@ -292,6 +292,18 @@
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
 <div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
+<section id="supplierSyncPanel" class="sub-card" style="margin-top:14px">
+ <h3 style="font-size:15px;margin-top:0">اتصال دائمی غرفه و به‌روزرسانی خودکار</h3>
+ <p class="muted">لینک غرفه عمومی باسلام را ثبت کن. سیستم در زمان‌بندی انتخابی، قیمت محصولات را با ضریب تعیین‌شده به‌روزرسانی و محصولات تازه را اضافه می‌کند. موجودی فروشگاه را تغییر نمی‌دهد و هیچ محصولی را حذف نمی‌کند. قیمت‌های قبلی هر بار از نو محاسبه می‌شوند؛ افزایش تکراری روی قیمت فروشگاه انجام نمی‌شود.</p>
+ <div class="grid">
+  <label class="field">لینک غرفه باسلام<input id="supplierSyncBoothUrl" type="url" maxlength="500" placeholder="https://basalam.com/motortaybad"></label>
+  <label class="field">درصد افزایش قیمت<input id="supplierSyncMarkup" type="number" min="0" max="200" step="0.5" value="15"></label>
+  <label class="field">فاصله بررسی<select id="supplierSyncInterval"><option value="60">هر ۱ ساعت</option><option value="360" selected>هر ۶ ساعت</option><option value="720">هر ۱۲ ساعت</option><option value="1440">هر ۲۴ ساعت</option></select></label>
+ </div>
+ <div class="actions"><button type="button" id="addSupplierSyncButton">افزودن اتصال دائمی</button><button type="button" class="secondary" id="refreshSupplierSyncButton">به‌روزرسانی فهرست اتصال‌ها</button></div>
+ <div id="supplierSyncStatus" class="status">هنوز غرفه‌ای برای همگام‌سازی ثبت نشده است.</div>
+ <div id="supplierSyncConnections" style="display:grid;gap:8px;margin-top:10px"></div>
+</section>
 </section>
 
 <h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
@@ -420,6 +432,7 @@ $('dataNav').addEventListener('click',e=>{
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
+ if(kind==='products'&&token)loadSupplierSyncConnections();
  if(kind==='inventory'&&token){loadWarehouseTransferLocations().then(loadWarehouseTransferHistory).catch(e=>showStatus('warehouseTransferStatus','دریافت محل‌ها و سوابق انتقال ناموفق بود: '+e.message));}
  if(kind==='purchases'&&token)loadPurchaseWorkspace();
 });
@@ -1804,6 +1817,52 @@ function updateBulkImportSelectionUI(){
  $('commitBulkImportButton').disabled=!bulkImportPreview||count===0;
  $('saveBulkImportDraftButton').disabled=!bulkImportPreview;
 }
+
+async function loadSupplierSyncConnections(){
+ try{
+  const result=await request('/api/admin/supplier-sync/connections');
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  $('supplierSyncConnections').innerHTML=(result.items||[]).map(item=>{
+   const next=item.next_sync_at?new Date(item.next_sync_at).toLocaleString('fa-IR'):'—';
+   const last=item.last_synced_at?new Date(item.last_synced_at).toLocaleString('fa-IR'):'هنوز اجرا نشده';
+   const status=item.last_status==='success'?'موفق':item.last_status==='failed'?'ناموفق':'در انتظار';
+   return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px"><strong>'+safe(item.booth_name||item.booth_url)+'</strong><span class="muted">'+safe(item.booth_url)+'</span><div class="grid"><label class="field">افزایش قیمت (%)<input type="number" min="0" max="200" step="0.5" data-supplier-markup="'+item.id+'" value="'+safe(item.markup_percent)+'"></label><label class="field">فاصله بررسی<select data-supplier-interval="'+item.id+'"><option value="60" '+(item.interval_minutes===60?'selected':'')+'>هر ۱ ساعت</option><option value="360" '+(item.interval_minutes===360?'selected':'')+'>هر ۶ ساعت</option><option value="720" '+(item.interval_minutes===720?'selected':'')+'>هر ۱۲ ساعت</option><option value="1440" '+(item.interval_minutes===1440?'selected':'')+'>هر ۲۴ ساعت</option></select></label></div><div class="muted">وضعیت: '+status+' | آخرین بررسی: '+last+' | بررسی بعدی: '+next+' | محصولات دریافت‌شده: '+Number(item.last_product_count||0)+'</div>'+(item.last_error?'<div class="status">خطا: '+safe(item.last_error)+'</div>':'')+'<div class="actions"><button type="button" data-supplier-save="'+item.id+'" class="secondary">ذخیره تنظیمات</button><button type="button" data-supplier-sync-now="'+item.id+'">همگام‌سازی همین حالا</button><button type="button" data-supplier-toggle="'+item.id+'" class="secondary">'+(item.is_active?'توقف موقت':'فعال‌سازی')+'</button><button type="button" data-supplier-delete="'+item.id+'" class="danger">قطع اتصال</button></div></div>';
+  }).join('')||'<p class="muted">هنوز اتصالی ثبت نشده است.</p>';
+ }catch(error){showStatus('supplierSyncStatus','دریافت اتصال‌ها انجام نشد: '+error.message)}
+}
+$('addSupplierSyncButton').addEventListener('click',async()=>{
+ const booth_url=$('supplierSyncBoothUrl').value.trim(),markup_percent=Number(importDigits($('supplierSyncMarkup').value)),interval_minutes=Number($('supplierSyncInterval').value);
+ if(!booth_url||!Number.isFinite(markup_percent)||markup_percent<0||markup_percent>200){showStatus('supplierSyncStatus','لینک غرفه و درصد افزایش بین صفر تا ۲۰۰ را وارد کن.');return}
+ const button=$('addSupplierSyncButton');button.disabled=true;
+ try{const result=await request('/api/admin/supplier-sync/connections',{method:'POST',body:JSON.stringify({booth_url,markup_percent,interval_minutes})});showStatus('supplierSyncStatus',result.message);$('supplierSyncBoothUrl').value='';await loadSupplierSyncConnections()}
+ catch(error){showStatus('supplierSyncStatus','افزودن اتصال انجام نشد: '+error.message)}
+ finally{button.disabled=false}
+});
+$('refreshSupplierSyncButton').addEventListener('click',loadSupplierSyncConnections);
+$('supplierSyncConnections').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-supplier-save],[data-supplier-sync-now],[data-supplier-toggle],[data-supplier-delete]');if(!button)return;
+ const id=button.dataset.supplierSave||button.dataset.supplierSyncNow||button.dataset.supplierToggle||button.dataset.supplierDelete;
+ try{
+  if(button.dataset.supplierSave){
+   const markup=Number(importDigits($('supplierSyncConnections').querySelector('[data-supplier-markup="'+id+'"]').value));
+   const interval=Number($('supplierSyncConnections').querySelector('[data-supplier-interval="'+id+'"]').value);
+   if(!Number.isFinite(markup)||markup<0||markup>200){showStatus('supplierSyncStatus','درصد افزایش باید بین صفر تا ۲۰۰ باشد.');return}
+   const result=await request('/api/admin/supplier-sync/connections/'+id,{method:'PATCH',body:JSON.stringify({markup_percent:markup,interval_minutes:interval})});showStatus('supplierSyncStatus',result.message);
+  }else if(button.dataset.supplierSyncNow){
+   button.disabled=true;showStatus('supplierSyncStatus','در حال دریافت و به‌روزرسانی محصولات غرفه...');
+   const result=await request('/api/admin/supplier-sync/connections/'+id+'/sync-now',{method:'POST',body:'{}'});
+   showStatus('supplierSyncStatus',result.message+' محصولات تازه: '+result.result.created+' | قیمت‌های تغییرکرده: '+result.result.updated+' | قیمت‌های بدون تغییر: '+result.result.unchanged+' | تنوع‌های به‌روزشده: '+result.result.variants_updated+(result.result.truncated?' | توجه: تعداد غرفه بیش از سقف ۵۰۰ محصول است.':''));
+  }else if(button.dataset.supplierToggle){
+   const card=button.closest('div[style*="border:1px solid"]'),active=button.textContent.trim()==='توقف موقت';
+   const result=await request('/api/admin/supplier-sync/connections/'+id,{method:'PATCH',body:JSON.stringify({is_active:!active})});showStatus('supplierSyncStatus',result.message);
+  }else if(button.dataset.supplierDelete){
+   if(!confirm('اتصال قطع شود؟ محصولات موجود، قیمت فعلی و موجودی فروشگاه حذف یا تغییر نمی‌کنند.'))return;
+   const result=await request('/api/admin/supplier-sync/connections/'+id,{method:'DELETE'});showStatus('supplierSyncStatus',result.message);
+  }
+  await loadSupplierSyncConnections();
+ }catch(error){showStatus('supplierSyncStatus','انجام عملیات ناموفق بود: '+error.message)}
+ finally{button.disabled=false}
+});
 $('bulkImportPreview').addEventListener('input',event=>{
  const optionField=event.target.closest('[data-bulk-variant-option]');
  if(optionField){

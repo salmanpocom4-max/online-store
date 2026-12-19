@@ -24,6 +24,7 @@ const createInventoryCountsRouter = require('./inventory-counts');
 const createWarehouseLocationsRouter = require('./warehouse-locations');
 const createWarehouseTransfersRouter = require('./warehouse-transfers');
 const createProductImportsRouter = require('./product-imports');
+const { createSupplierSyncRouter, startSupplierSyncWorker } = require('./supplier-sync');
 const { enqueueOrderNotification } = require('./notification-queue');
 
 const app = express();
@@ -1367,6 +1368,7 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
 });
 
 app.use(createProductImportsRouter({ pool, requireAdmin, allowRoles }));
+app.use(createSupplierSyncRouter({ pool, requireAdmin, allowRoles }));
 app.use(createCatalogExtraRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL }));
@@ -1404,4 +1406,5 @@ app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پ
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => {
   console.log(`Online store API listening on port ${port}`);
+  startSupplierSyncWorker(pool);
 });

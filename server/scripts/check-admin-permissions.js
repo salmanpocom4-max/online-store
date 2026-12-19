@@ -118,6 +118,27 @@ assert.match(adminUi, /تأیید نهایی و اعمال اختلاف‌ها/)
 
 console.log('Admin role, stock safeguards and physical count assertions passed.');
 
+const supplierSyncSource = fs.readFileSync('server/src/supplier-sync.js', 'utf8');
+const supplierSyncMigration = fs.readFileSync('database/migrations/20270110_supplier_sync.sql', 'utf8');
+assert.match(index, /createSupplierSyncRouter/);
+assert.match(index, /startSupplierSyncWorker/);
+assert.match(supplierSyncSource, /sellingPrice/);
+assert.match(supplierSyncSource, /100 \+ markup/);
+assert.match(supplierSyncSource, /pg_try_advisory_lock/);
+assert.match(supplierSyncSource, /pg_advisory_xact_lock/);
+assert.match(supplierSyncSource, /products SET price_toman/);
+assert.match(supplierSyncSource, /interval_minutes/);
+assert.match(supplierSyncMigration, /CREATE TABLE IF NOT EXISTS supplier_sync_connections/);
+assert.match(supplierSyncMigration, /CREATE TABLE IF NOT EXISTS supplier_sync_products/);
+assert.match(supplierSyncMigration, /ON DELETE RESTRICT/);
+assert.match(supplierSyncSource, /محصولات ثبت‌شده و موجودی فروشگاه حذف یا تغییر نکردند/);
+assert.doesNotMatch(supplierSyncSource, /DELETE FROM products|UPDATE products SET stock_quantity/);
+assert.match(adminUi, /supplierSyncPanel/);
+assert.match(adminUi, /supplierSyncMarkup/);
+assert.match(adminUi, /درصد افزایش قیمت/);
+console.log('Supplier synchronization and price markup assertions passed.');
+
+
 const inventoryCountsSource = fs.readFileSync('server/src/inventory-counts.js', 'utf8');
 assert.match(inventoryCountsSource, /export\.csv/);
 assert.match(inventoryCountsSource, /import\.csv/);

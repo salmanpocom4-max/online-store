@@ -166,9 +166,10 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
   const cards = [];
   const total = Math.max(0, Number(vendor.product_count) || 0);
   const requestedLimit = Number.isSafeInteger(options.limit) ? Math.min(MAX_PRODUCTS, Math.max(1, options.limit)) : MAX_PRODUCTS;
-  const target = Math.min(total || requestedLimit, requestedLimit);
+  const offset = Number.isSafeInteger(options.offset) ? Math.max(0, options.offset) : 0;
+  const target = Math.min(Math.max(0, total - offset) || requestedLimit, requestedLimit);
   const seen = new Set();
-  let start = 0;
+  let start = offset;
   let searchTotal = null;
   let pageAttempts = 0;
   const maxPageAttempts = Math.ceil(requestedLimit / PAGE_SIZE) * 5;
@@ -217,7 +218,7 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
     },
     booth_product_count: total,
     extracted_count: validItems.length,
-    truncated: total > target,
+    truncated: total > offset + target,
     variant_product_count: validItems.filter(item => item.variant_count > 0).length,
     detail_failures: detailFailures,
     items: validItems
