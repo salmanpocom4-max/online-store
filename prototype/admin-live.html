@@ -2015,7 +2015,7 @@ $('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportField
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 async function fetchBasalamImportPage(offset,isNext){
  const button=isNext?$('fetchNextBasalamPageButton'):$('fetchBasalamBoothButton');
- if(isNext&&bulkImportPreview&&!confirm('پیش‌نمایش این صفحه هنوز ثبت یا ذخیره نشده است. برای رفتن به صفحه بعد، تغییرات فعلی کنار گذاشته می‌شود. ابتدا پیش‌نویس را ذخیره کن یا ثبت نهایی را انجام بده. ادامه می‌دهی؟'))return;
+ if(isNext&&bulkImportPreview&&!confirm('با رفتن به صفحه بعد، پیش‌نمایش فعلی از صفحه نمایش کنار گذاشته می‌شود. اگر می‌خواهی تغییرات و انتخاب‌های این صفحه را نگه داری، ابتدا «ذخیره پیش‌نویس» را بزن؛ پیش‌نویس‌های ذخیره‌شده باقی می‌مانند. ادامه می‌دهی؟'))return;
  if(!isNext){
   bulkImportBasalamBoothUrl=$('basalamBoothUrl').value.trim();
   bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;
