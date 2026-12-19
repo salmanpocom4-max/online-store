@@ -1713,6 +1713,7 @@ $('createPurchaseOrderButton').addEventListener('click',async()=>{
   items.push({...(variant_id?{variant_id}:{product_id}),quantity_ordered,unit_cost_toman});
  }
  if(items.length>100){showStatus('purchaseOrderCreateStatus','حداکثر ۱۰۰ قلم مجاز است.');return}
+ const identities=items.map(item=>item.variant_id?'v:'+item.variant_id:'p:'+item.product_id);if(new Set(identities).size!==identities.length){showStatus('purchaseOrderCreateStatus','یک محصول یا تنوع در سفارش تکراری انتخاب شده است.');return}
  if(!confirm('سفارش خرید با '+items.length+' قلم و بهای داخلی ثبت شود؟ بهای خرید فقط برای مدیران قابل مشاهده خواهد بود.'))return;
  try{const r=await request('/api/admin/purchase-orders',{method:'POST',body:JSON.stringify({supplier_id,items,notes:$('purchaseOrderNote').value.trim()})});showStatus('purchaseOrderCreateStatus','سفارش '+r.item.purchase_number+' با '+items.length+' قلم ثبت شد.');$('purchaseOrderNote').value='';$('purchaseOrderLines').innerHTML='';addPurchaseOrderLine();await loadPurchaseWorkspace()}
  catch(e){showStatus('purchaseOrderCreateStatus','ثبت سفارش خرید ناموفق بود: '+e.message)}
