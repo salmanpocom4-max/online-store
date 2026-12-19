@@ -117,7 +117,7 @@ assert.match(inventoryCountsSource, /assignable-brands/);
 assert.match(inventoryCountsSource, /pg_advisory_xact_lock/);
 assert.match(inventoryCountsSource, /این برگه شمارش به حساب شما اختصاص داده نشده است/);
 assert.match(inventoryCountsSource, /role='warehouse'/);
-assert.match(inventoryCountsSource, /\\$2::bigint/);
+assert.ok(inventoryCountsSource.includes('$2::bigint'));
 assert.doesNotMatch(inventoryCountsSource, /cost_price_toman|cost_unit_price|profit/);
 assert.match(countPlanMigration, /scope_category_id/);
 assert.match(countPlanMigration, /scope_brand_id/);
