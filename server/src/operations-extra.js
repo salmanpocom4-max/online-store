@@ -3,7 +3,8 @@ const crypto = require('node:crypto');
 
 module.exports = function createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
   const router = express.Router();
-  const canManage = allowRoles('owner','manager','warehouse');
+  const canManage = allowRoles('owner','manager');
+  const canReceivePurchases = allowRoles('owner','manager','warehouse');
 
   async function audit(req, action, entityType, entityId, afterData) {
     try {
@@ -90,9 +91,13 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
     }catch(error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت سفارش خرید ناموفق بود.'});}finally{client.release();}
   });
 
-  router.post('/api/admin/purchase-orders/:id/receive',requireAdmin,canManage,async(req,res)=>{
+  router.post('/api/admin/purchase-orders/:id/receive',requireAdmin,canReceivePurchases,async(req,res)=>{
     if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه سفارش خرید معتبر نیست.'});
-    const items=req.body&&req.body.items;
+    const body=req.body||{},items=body.items,locationId=body.location_id;
+    const deliveryNote=typeof body.supplier_delivery_note==='string'?body.supplier_delivery_note.trim():'';
+    const note=typeof body.note==='string'?body.note.trim():'';
+    if(!validPositiveId(locationId))return res.status(400).json({error:'محل دریافت کالا را انتخاب کن.'});
+    if(deliveryNote.length>120||note.length>1000)return res.status(400).json({error:'شماره حواله یا توضیح دریافت بیش از حد مجاز است.'});
     if(!Array.isArray(items)||items.length<1||items.length>100)return res.status(400).json({error:'اقلام دریافتی معتبر نیستند.'});
     const seen=new Set();
     for(const item of items){if(!item||!validPositiveId(item.id)||!Number.isSafeInteger(item.quantity_received)||item.quantity_received<1||item.quantity_received>1000000||seen.has(String(item.id)))return res.status(400).json({error:'مقدار دریافتی نامعتبر یا تکراری است.'});seen.add(String(item.id));}
@@ -102,26 +107,65 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       const po=await client.query('SELECT id,status FROM purchase_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!po.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'سفارش خرید پیدا نشد.'});}
       if(!['ordered','partially_received'].includes(po.rows[0].status)){await client.query('ROLLBACK');return res.status(409).json({error:'این سفارش خرید در وضعیت قابل دریافت نیست.'});}
-      for(const entry of items){
+      const location=await client.query('SELECT id FROM warehouse_locations WHERE id=$1 AND is_active=TRUE FOR SHARE',[locationId]);
+      if(!location.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'محل دریافت فعال پیدا نشد.'});}
+      const receipt=await client.query(
+        'INSERT INTO purchase_order_receipts(purchase_order_id,location_id,received_by,supplier_delivery_note,note) VALUES($1,$2,$3,$4,$5) RETURNING id,received_at',
+        [req.params.id,locationId,req.admin.sub,deliveryNote||null,note||null]
+      );
+      const orderedItems=[...items].sort((a,b)=>Number(a.id)-Number(b.id));
+      for(const entry of orderedItems){
         const line=await client.query('SELECT id,product_id,quantity_ordered,quantity_received FROM purchase_order_items WHERE id=$1 AND purchase_order_id=$2 FOR UPDATE',[entry.id,req.params.id]);
         if(!line.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ردیف‌های سفارش خرید معتبر نیست.'});}
-        const row=line.rows[0], remaining=row.quantity_ordered-row.quantity_received;
+        const row=line.rows[0],remaining=row.quantity_ordered-row.quantity_received;
         if(entry.quantity_received>remaining){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار دریافتی از مقدار باقی‌مانده بیشتر است.'});}
-        const product=await client.query('SELECT stock_quantity FROM products WHERE id=$1 FOR UPDATE',[row.product_id]);
-        const next=product.rows[0].stock_quantity+entry.quantity_received;
-        if(next>2147483647){await client.query('ROLLBACK');return res.status(409).json({error:'موجودی کالا از سقف مجاز بیشتر می‌شود.'});}
+        const product=await client.query('SELECT stock_quantity,default_location_id FROM products WHERE id=$1 FOR UPDATE',[row.product_id]);
+        if(!product.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محصول این ردیف دیگر در دسترس نیست.'});}
+        const current=Number(product.rows[0].stock_quantity),next=current+entry.quantity_received;
+        if(!Number.isSafeInteger(next)||next>2147483647){await client.query('ROLLBACK');return res.status(409).json({error:'موجودی کالا از سقف مجاز بیشتر می‌شود.'});}
+        let balances=await client.query('SELECT location_id,quantity FROM warehouse_location_stock WHERE product_id=$1 ORDER BY location_id FOR UPDATE',[row.product_id]);
+        let total=balances.rows.reduce((sum,x)=>sum+Number(x.quantity),0);
+        if(!balances.rowCount&&current>0){
+          const defaultLocation=product.rows[0].default_location_id;
+          if(!defaultLocation){await client.query('ROLLBACK');return res.status(409).json({error:'برای موجودی قدیمی این کالا محل پیش‌فرض ثبت نشده است؛ ابتدا محل کالا را مشخص کن.'});}
+          const legacyLocation=await client.query('SELECT id FROM warehouse_locations WHERE id=$1 AND is_active=TRUE FOR SHARE',[defaultLocation]);
+          if(!legacyLocation.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محل پیش‌فرض کالای قدیمی غیرفعال است؛ ابتدا محل معتبر تعیین کن.'});}
+          await client.query('INSERT INTO warehouse_location_stock(location_id,product_id,quantity) VALUES($1,$2,$3)',[defaultLocation,row.product_id,current]);
+          total=current;
+        }
+        if(total!==current){await client.query('ROLLBACK');return res.status(409).json({error:'جمع موجودی محل‌های انبار با موجودی کل کالا برابر نیست؛ دریافت متوقف شد تا مغایرت بررسی شود.'});}
+        await client.query("SET LOCAL app.skip_location_stock_sync='on'");
         await client.query('UPDATE products SET stock_quantity=$1,updated_at=NOW() WHERE id=$2',[next,row.product_id]);
+        await client.query(
+          'INSERT INTO warehouse_location_stock(location_id,product_id,quantity) VALUES($1,$2,$3) ON CONFLICT (location_id,product_id) WHERE product_id IS NOT NULL DO UPDATE SET quantity=warehouse_location_stock.quantity+EXCLUDED.quantity,updated_at=NOW()',
+          [locationId,row.product_id,entry.quantity_received]
+        );
         await client.query('UPDATE purchase_order_items SET quantity_received=quantity_received+$1 WHERE id=$2',[entry.quantity_received,entry.id]);
-        await client.query('INSERT INTO stock_movements (product_id,admin_id,movement_type,quantity_change,note) VALUES ($1,$2,\'purchase\',$3,$4)',[row.product_id,req.admin.sub,entry.quantity_received,'دریافت سفارش خرید شماره '+req.params.id]);
+        await client.query('INSERT INTO purchase_order_receipt_items(receipt_id,purchase_order_item_id,quantity_received) VALUES($1,$2,$3)',[receipt.rows[0].id,entry.id,entry.quantity_received]);
+        await client.query('INSERT INTO stock_movements(product_id,admin_id,movement_type,quantity_change,note) VALUES($1,$2,\'purchase\',$3,$4)',[row.product_id,req.admin.sub,entry.quantity_received,'دریافت رسید خرید شماره '+receipt.rows[0].id]);
       }
       const totals=await client.query('SELECT COUNT(*)::integer AS total,COUNT(*) FILTER (WHERE quantity_received=quantity_ordered)::integer AS completed FROM purchase_order_items WHERE purchase_order_id=$1',[req.params.id]);
       const nextStatus=Number(totals.rows[0].completed)===Number(totals.rows[0].total)?'received':'partially_received';
       await client.query('UPDATE purchase_orders SET status=$1,received_at=CASE WHEN $1=\'received\' THEN NOW() ELSE received_at END,updated_at=NOW() WHERE id=$2',[nextStatus,req.params.id]);
-      await client.query('COMMIT');await audit(req,'purchase_order.receive','purchase_order',req.params.id,{status:nextStatus,received_lines:items.length});
-      res.json({ok:true,status:nextStatus,message:nextStatus==='received'?'همه اقلام سفارش خرید دریافت شد.':'دریافت بخشی از اقلام ثبت شد.'});
-    }catch(_error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت دریافت کالا ناموفق بود.'});}finally{client.release();}
+      await client.query(
+        'INSERT INTO admin_audit_logs(admin_id,action,entity_type,entity_id,after_data,ip_address,user_agent) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)',
+        [req.admin.sub,'purchase_order.receive','purchase_order',String(req.params.id),JSON.stringify({receipt_id:receipt.rows[0].id,location_id:Number(locationId),status:nextStatus,received_lines:items.length}),req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
+      );
+      await client.query('COMMIT');
+      res.json({ok:true,status:nextStatus,receipt_id:receipt.rows[0].id,message:nextStatus==='received'?'همه اقلام سفارش خرید دریافت شد.':'دریافت بخشی از اقلام ثبت شد.'});
+    }catch(error){await client.query('ROLLBACK');res.status(500).json({error:'ثبت دریافت کالا ناموفق بود.'});}finally{client.release();}
   });
 
+  router.get('/api/admin/purchase-orders/:id/receipts',requireAdmin,canManage,async(req,res)=>{
+    if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه سفارش خرید معتبر نیست.'});
+    try{
+      const result=await pool.query(
+        'SELECT r.id,r.location_id,l.name AS location_name,r.supplier_delivery_note,r.note,r.received_at,a.full_name AS received_by,COALESCE(json_agg(json_build_object(\'item_id\',ri.purchase_order_item_id,\'quantity_received\',ri.quantity_received)) FILTER(WHERE ri.id IS NOT NULL),\'[]\'::json) AS items FROM purchase_order_receipts r JOIN warehouse_locations l ON l.id=r.location_id LEFT JOIN admins a ON a.id=r.received_by LEFT JOIN purchase_order_receipt_items ri ON ri.receipt_id=r.id WHERE r.purchase_order_id=$1 GROUP BY r.id,l.name,a.full_name ORDER BY r.received_at DESC,r.id DESC',
+        [req.params.id]
+      );
+      res.json({items:result.rows});
+    }catch(_error){res.status(500).json({error:'دریافت سوابق رسید خرید ناموفق بود.'});}
+  });
 
   function validateCoupon(b, partial = false) {
     if (!partial && (typeof b.code !== 'string' || !b.code.trim() || !['percent','fixed'].includes(b.discount_type) || !Number.isSafeInteger(b.discount_value))) return 'کد و نوع و مقدار تخفیف الزامی است.';
