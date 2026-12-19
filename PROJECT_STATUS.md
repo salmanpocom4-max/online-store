@@ -433,3 +433,12 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Each photo links to its source product/manufacturer/seller page. The gallery explicitly states that images are samples, not yet linked to database products, that commercial republication rights must be checked, and that photo appearance does not establish motorcycle compatibility.
 - Images are hotlinked from their source URLs; they have not been downloaded into repository storage. External hosts may change URLs or block hotlinking.
 - No production product records, database rows, or customer-facing live catalog were changed. No deployment was performed.
+
+
+## Product image library and rights tracking (2026-12-19)
+- Added additive migration `database/migrations/20261223_product_image_library.sql`: active/archive flag, source-page URL, rights status (unverified, written permission, own photo, licensed), and rights note. Existing image rows remain active and are not deleted.
+- Admin product image API now supports editing alt text, sort order, primary-image selection, and rights metadata. A separate archive action hides an image from the public gallery while preserving its database record; no hard-delete route was added.
+- Adding a new primary image clears the primary flag on other active images for that product. Public product detail now returns active images only.
+- Extended the product-detail admin tool with source URL and rights fields, image previews, primary selection, metadata editing, and safe archive controls.
+- The sample gallery images remain demonstration-only and their commercial usage rights are not verified. Do not publish them as sellable product photography until permission is documented. Publicly accessible images are not automatically reusable; permission should cover commercial use, channels, edits, and duration. See source guidance: https://www.doba.com/blog/doba-guides-and-tools/tools-and-integrations/is-it-legal-to-use-supplier-product-images-for-dropshipping-39820 and https://www.eda.org.uk/support-and-resources/white-papers/.
+- This is feature-branch source only. The new migration has not been applied to any live database; no product records were changed and no deployment was performed.
