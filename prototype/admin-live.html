@@ -1590,7 +1590,7 @@ function purchaseOptionsText(values){if(!values||typeof values!=='object')return
 function refreshPurchaseProductChoices(){
  document.querySelectorAll('.purchase-line-product').forEach(select=>{
   const selected=select.value;select.innerHTML='<option value="">انتخاب محصول</option>';
-  purchaseProducts.filter(x=>x.is_active).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;select.append(o)});
+  purchaseProducts.filter(x=>x.is_active!==false).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;select.append(o)});
   if(purchaseProducts.some(p=>String(p.id)===selected))select.value=selected;
  });
 }
@@ -1599,7 +1599,7 @@ function addPurchaseOrderLine(){
  const grid=document.createElement('div');grid.className='grid';
  const productLabel=document.createElement('label');productLabel.className='field';productLabel.textContent='محصول اصلی';
  const product=document.createElement('select');product.className='purchase-line-product';product.innerHTML='<option value="">انتخاب محصول</option>';
- purchaseProducts.filter(x=>x.is_active).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;product.append(o)});
+ purchaseProducts.filter(x=>x.is_active!==false).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;product.append(o)});
  productLabel.append(product);
  const variantLabel=document.createElement('label');variantLabel.className='field';variantLabel.textContent='تنوع (در صورت وجود)';
  const variant=document.createElement('select');variant.className='purchase-line-variant';variant.innerHTML='<option value="">خود محصول / بدون تنوع</option>';variant.disabled=true;variantLabel.append(variant);
