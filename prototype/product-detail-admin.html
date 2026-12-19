@@ -62,8 +62,17 @@ h2{font-size:16px;margin-top:0}
  <div class="section-head"><span class="section-number">۱</span><h2>انتخاب محصول</h2></div>
  <label class="field"><span>محصولی که می‌خواهی ویرایش کنی</span><select id="product"></select></label>
 </div>
+<div class="section-card" id="warehouseAssignments">
+ <div class="section-head"><span class="section-number">۲</span><h2>محل نگهداری در انبار</h2></div>
+ <p class="muted">محل پیش‌فرض کالا یا هر تنوع را مشخص کن. این تنظیم فقط آدرس نگهداری را ثبت می‌کند و تعداد موجودی را تغییر نمی‌دهد.</p>
+ <label class="field"><span>محل نگهداری خود محصول (برای کالای بدون تنوع)</span><select id="productWarehouseLocation"><option value="">بدون محل مشخص</option></select></label>
+ <button class="btn" id="saveProductWarehouseLocation" type="button">ذخیره محل محصول</button>
+ <div class="status" id="productWarehouseStatus"></div>
+ <h3 style="font-size:14px;margin-top:18px">محل نگهداری تنوع‌ها</h3>
+ <div id="variantWarehouseLocations" class="muted">در حال دریافت تنوع‌ها...</div>
+</div>
 <div class="section-card">
- <div class="section-head"><span class="section-number">۲</span><h2>اطلاعات اصلی محصول</h2></div>
+ <div class="section-head"><span class="section-number">۳</span><h2>اطلاعات اصلی محصول</h2></div>
  <p class="muted section-help">این موارد اختیاری هستند؛ اگر خالی بمانند، در صفحه محصول نمایش داده نمی‌شوند.</p>
  <div class="grid">
   <label class="field"><span>قیمت قبل از تخفیف (تومان)</span><input id="original" type="number" min="0" step="1"></label>
@@ -131,6 +140,40 @@ const demoStore={
 const base=()=> $('api').value.trim().replace(/\/+$/,'');
 async function req(path,options={}){if(demoMode)throw Error('این عملیات در حالت نمایشی به سرور ارسال نمی‌شود.');const headers={'Accept':'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};const r=await fetch(base()+path,{...options,headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'خطای سرور '+r.status);return d}
 function status(id,msg){$(id).textContent=msg}
+function renderWarehouseAssignmentOptions(locations,selected){
+ const select=$('productWarehouseLocation');select.innerHTML='<option value="">بدون محل مشخص</option>';
+ (locations||[]).filter(x=>x.is_active).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.code+' · '+x.name;select.append(o)});
+ select.value=selected||'';
+}
+async function loadWarehouseAssignments(product){
+ if(demoMode){$('warehouseAssignments').classList.add('hidden');return}
+ $('warehouseAssignments').classList.remove('hidden');
+ const [locData,varData]=await Promise.all([req('/api/admin/warehouse-locations'),req('/api/admin/products/'+product+'/variants')]);
+ const locations=locData.items||[];
+ renderWarehouseAssignmentOptions(locations,window.currentProductLocationId);
+ const box=$('variantWarehouseLocations');box.innerHTML='';
+ if(!(varData.items||[]).length){box.textContent='این محصول تنوع ثبت‌شده ندارد.';return}
+ varData.items.forEach(v=>{
+  const row=document.createElement('div');row.className='sub-card';
+  const label=document.createElement('div');label.style.fontSize='13px';label.style.fontWeight='600';
+  const opts=v.option_values&&typeof v.option_values==='object'?Object.entries(v.option_values).map(([k,val])=>k+': '+val).join('، '):'تنوع شماره '+v.id;
+  label.textContent='تنوع #'+v.id+' · '+opts;
+  const select=document.createElement('select');select.className='variant-location-select';select.style.cssText='width:100%;padding:10px;border:1px solid #dce5dc;border-radius:10px;font:inherit;margin:8px 0';
+  const empty=document.createElement('option');empty.value='';empty.textContent='بدون محل مشخص';select.append(empty);
+  locations.filter(x=>x.is_active).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.code+' · '+x.name;select.append(o)});
+  select.value=v.default_location_id||'';
+  const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='ذخیره محل این تنوع';
+  const msg=document.createElement('div');msg.className='status';
+  save.addEventListener('click',async()=>{try{await req('/api/admin/variants/'+v.id+'/warehouse-location',{method:'PATCH',body:JSON.stringify({location_id:select.value?Number(select.value):null})});msg.textContent='محل تنوع ذخیره شد؛ موجودی تغییر نکرد.'}catch(e){msg.textContent='ذخیره ناموفق: '+e.message}});
+  row.append(label,select,save,msg);box.append(row);
+ });
+}
+$('saveProductWarehouseLocation').onclick=async()=>{
+ if(!token||demoMode)return;
+ try{await req('/api/admin/products/'+$('product').value+'/warehouse-location',{method:'PATCH',body:JSON.stringify({location_id:$('productWarehouseLocation').value?Number($('productWarehouseLocation').value):null})});status('productWarehouseStatus','محل نگهداری محصول ذخیره شد؛ موجودی تغییر نکرد.')}
+ catch(e){status('productWarehouseStatus','ذخیره ناموفق: '+e.message)}
+};
+
 $('demoLogin').onclick=()=>{
  demoMode=true;token='';relations=[];products=[
   {id:101,name:'لنت ترمز موتورسیکلت — نمونه'},
@@ -148,7 +191,7 @@ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 async function loadDetail(){
  relations=[];archivedImages=[];renderRelations();
  if(demoMode){const d=demoStore[$('product').value];$('original').value=d.original_price_toman||'';$('technical').value=d.technical_code||'';images=d.images.map(x=>({...x}));archivedImages=(d.archivedImages||[]).map(x=>({...x}));relations=d.relations.map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات نمونه بارگذاری شد؛ این داده‌ها واقعی نیستند.');return}
- const d=await req('/api/admin/products/'+$('product').value+'/detail');$('original').value=d.item.original_price_toman??'';$('technical').value=d.item.technical_code??'';images=d.images||[];archivedImages=d.archivedImages||[];relations=(d.relations||[]).map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات فعلی بارگذاری شد. '+images.length+' تصویر فعال، '+archivedImages.length+' تصویر آرشیوشده و '+relations.length+' ارتباط فعال وجود دارد.')
+ const d=await req('/api/admin/products/'+$('product').value+'/detail');window.currentProductLocationId=d.item.default_location_id||'';await loadWarehouseAssignments($('product').value);$('original').value=d.item.original_price_toman??'';$('technical').value=d.item.technical_code??'';images=d.images||[];archivedImages=d.archivedImages||[];relations=(d.relations||[]).map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات فعلی بارگذاری شد. '+images.length+' تصویر فعال، '+archivedImages.length+' تصویر آرشیوشده و '+relations.length+' ارتباط فعال وجود دارد.')
 }
 $('product').onchange=()=>loadDetail().catch(e=>status('saveStatus',e.message));
 
