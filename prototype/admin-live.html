@@ -1808,7 +1808,7 @@ $('clearBulkImportSelectionButton').addEventListener('click',()=>{
  $('bulkImportPreview').querySelectorAll('.bulk-import-row-select').forEach(input=>{input.checked=false;});
  updateBulkImportSelectionUI();
 });
-$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null; $('commitBulkImportButton').disabled=true; });
+$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 $('fetchBasalamBoothButton').addEventListener('click',async()=>{
  const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('commitBulkImportButton').disabled=true;
@@ -1853,7 +1853,7 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'))return;
  $('commitBulkImportButton').disabled=true;
  try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows})});
- showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
+ showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
  catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
 });
 
