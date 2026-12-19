@@ -215,3 +215,11 @@ The last active owner cannot be demoted or deactivated; an owner cannot deactiva
 - The audit snapshot includes the stock movement note and movement ID when stock changes. The audit insert and stock movement share the same database transaction.
 - Positive initial stock set during single or bulk variant creation is recorded as `variant.initial_stock` with a link to its movement row. A zero initial quantity does not create a movement or audit event.
 - The admin activity report filters these two events separately. This is an audit view, not a replacement for the detailed variant movement history endpoint.
+
+## گزارش گردش واقعی موجودی
+- در پنل سوابق کارکنان، منبع گزارش را می‌توان بین «سوابق عملیات کارکنان» و «گردش واقعی موجودی انبار» تغییر داد.
+- گزارش گردش موجودی، رکوردهای `stock_movements` و `variant_stock_movements` را با `UNION ALL` در یک فهرست زمان‌بندی‌شده نشان می‌دهد؛ محصول و تنوع، کد کالا، نوع گردش، مقدار تغییر، دلیل، نام کارمند و زمان ثبت نمایش داده می‌شود.
+- فیلتر تاریخ شروع/پایان، نام کارمند و نوع گردش روی هر دو منبع اعمال می‌شود؛ صفحه‌بندی حداکثر ۱۰۰ رکورد دارد.
+- گزارش فقط سوابق گردش واقعی انبار را می‌خواند و به `admin_audit_logs` نمی‌پیوندد؛ بنابراین اصلاح موجودی که هم در گردش انبار و هم در ممیزی ثبت شده، دوبار در این گزارش شمرده نمی‌شود.
+- بهای خرید، قیمت فروش، هزینه و سود در پاسخ این گزارش وجود ندارد. دسترسی endpoint فقط برای owner و manager است.
+- فیلترهای شناخته‌شده فعلی: موجودی اولیه، ورود از خرید، اصلاح دستی و بازگشت مرجوعی؛ با انتخاب «همه گردش‌ها» انواع دیگر ثبت‌شده نیز قابل مشاهده‌اند.
