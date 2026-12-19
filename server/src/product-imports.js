@@ -162,7 +162,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
           (nextOffset !== null && nextOffset > boothProductCount) || (runId !== null && (!Number.isSafeInteger(runId) || runId < 1))) {
         return res.status(400).json({ error: 'اطلاعات صفحه غرفه باسلام معتبر نیست.' });
       }
-      sourceMetadata = { booth_url: boothUrl, offset, next_offset: nextOffset, booth_product_count: boothProductCount, run_id: runId };
+      sourceMetadata = { booth_url: boothUrl, offset, next_offset: nextOffset, booth_product_count: boothProductCount, ...(runId === null ? {} : { run_id: runId }) };
     }
     if (!SOURCES.has(source) || !Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > MAX_ITEMS) {
       return res.status(400).json({ error: 'اطلاعات پیش‌نویس ورود گروهی معتبر نیست.' });
