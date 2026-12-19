@@ -78,7 +78,7 @@
 <div id="reportSummary" class="status">برای دیدن گزارش، بازه تاریخ را انتخاب کن.</div>
 <h3 style="font-size:14px">فروش روزانه</h3><div class="table-wrap"><table><thead id="reportDailyHead"></thead><tbody id="reportDailyBody"></tbody></table></div>
 <h3 style="font-size:14px">۱۰ کالای پرفروش</h3><div class="table-wrap"><table><thead id="reportTopHead"></thead><tbody id="reportTopBody"></tbody></table></div>
-<div id="inventoryReportSummary" class="status">گزارش موجودی هنوز دریافت نشده است.</div></section>\n<section id="inventoryTools" class="panel hidden">
+<div id="inventoryReportSummary" class="status">گزارش موجودی هنوز دریافت نشده است.</div><h3 style="font-size:14px">گزارش سود ناخالص مدیران</h3><p class="muted">فقط مدیران مجاز. این ارقام هرگز در بخش مشتری نمایش داده نمی‌شوند.</p><div class="actions"><button id="loadProfitButton" class="secondary">دریافت گزارش سود</button></div><div id="profitSummary" class="status">برای دریافت گزارش سود، بازه بالا را انتخاب کن.</div></section>\n<section id="inventoryTools" class="panel hidden">
 <h2>کنترل موجودی و هشدار کمبود کالا</h2>
 <p class="muted">می‌توانی کالا را با نام یا کد جست‌وجو کنی، حد هشدار را تغییر بدهی و سوابق گردش هر کالا را ببینی.</p>
 <div class="grid">
@@ -117,7 +117,7 @@
 <label class="field">شناسه قطعات مکمل (با کاما جدا کن)<input id="productComplementaryIds" inputmode="numeric"></label>
 <div class="field" style="grid-column:1/-1"><span>اطلاعات تکمیلی فعلی</span><div id="productDetailExisting" class="status">برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.</div></div>
 </div>
-<div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
+<section class="panel" style="grid-column:1/-1;background:#f8faf8"><h3 style="font-size:14px">بهای خرید داخلی محصول (محرمانه)</h3><p class="muted">فقط مدیران مالک و مدیر فروشگاه دسترسی دارند؛ مشتریان این اطلاعات را نمی‌بینند.</p><div class="grid"><label class="field">انتخاب محصول<select id="costProductSelect"></select></label><label class="field">بهای خرید هر واحد (تومان)<input id="productCostPrice" type="number" min="0" step="1"></label></div><div class="actions"><button type="button" id="saveProductCostButton" class="secondary">ذخیره بهای خرید داخلی</button></div><div id="productCostStatus" class="status">بهای خرید فقط برای گزارش مدیریتی است.</div></section><div class="actions"><button id="saveProductButton">ثبت محصول</button><button id="cancelProductButton" class="secondary hidden">لغو ویرایش</button><button id="loadProductMetaButton" class="secondary">به‌روزرسانی دسته‌ها و برندها</button></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
 <section class="panel" id="brandAttributeTools"><h3 style="font-size:14px">مدیریت برندها و ویژگی‌های اختصاصی</h3><div class="grid"><label class="field">نام برند<input id="catalogBrandName" maxlength="120"></label><label class="field">شناسه نشانی برند<input id="catalogBrandSlug" maxlength="160"></label><label class="field">توضیحات برند<input id="catalogBrandDescription" maxlength="500"></label><label class="field">لوگوی HTTPS<input id="catalogBrandLogo" type="url" maxlength="2000"></label></div><div class="actions"><button id="saveCatalogBrandButton">ثبت برند</button><button id="refreshCatalogBrandsButton" class="secondary">دریافت برندها</button></div><div id="catalogBrandList" class="status">فهرست برندها</div><hr><div class="grid"><label class="field">نام ویژگی اختصاصی<input id="catalogAttributeName" maxlength="120"></label><label class="field">واحد اندازه‌گیری<input id="catalogAttributeUnit" maxlength="30"></label></div><div class="actions"><button id="saveCatalogAttributeButton" class="secondary">ثبت ویژگی جدید</button><button id="refreshCatalogAttributesButton" class="secondary">دریافت ویژگی‌ها</button></div><div id="catalogAttributeList" class="status">فهرست ویژگی‌ها</div><p class="muted">غیرفعال‌سازی برند اطلاعات و محصولات را حذف نمی‌کند.</p></section><h3 style="font-size:14px">ورود گروهی محصولات از Excel یا CSV</h3>
 <label class="field">انتخاب فایل<input id="productImportFile" type="file" accept=".xlsx,.xls,.csv" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
@@ -133,9 +133,9 @@
 <div class="field" style="grid-column:1/-1"><span>ویژگی‌های این تنوع</span><div id="variantOptionRows" style="display:grid;gap:8px;margin-top:8px"></div><button type="button" id="addVariantOptionButton" class="secondary" style="margin-top:8px">افزودن ویژگی</button><small class="muted">مثلاً رنگ: مشکی، سایز: ۴۲ یا مدل: هوندا کلیک</small></div>
 <label class="field">قیمت (تومان)<input id="variantPrice" type="number" min="0" step="1"></label>
 <label class="field">موجودی<input id="variantStock" type="number" min="0" step="1"></label>
-<label class="field">نشانی تصویر HTTPS (اختیاری)<input id="variantImage" type="url" maxlength="2000"></label>
+<label class="field">نشانی تصویر HTTPS (اختیاری)<input id="variantImage" type="url" maxlength="2000"></label><label class="field">بهای خرید تنوع (تومان، محرمانه)<input id="variantCostPrice" type="number" min="0" step="1"></label>
 </div>
-<div class="actions"><button id="saveVariantButton">ثبت تنوع</button><button id="cancelVariantButton" class="secondary hidden">لغو ویرایش</button><button id="loadVariantProductsButton" class="secondary">به‌روزرسانی فهرست محصولات</button></div>
+<div class="actions"><button type="button" id="saveVariantCostButton" class="secondary">ذخیره بهای خرید تنوع انتخاب‌شده</button></div><div id="variantCostStatus" class="status">برای ثبت بهای خرید، ابتدا تنوع را ویرایش کن.</div><div class="actions"><button id="saveVariantButton">ثبت تنوع</button><button id="cancelVariantButton" class="secondary hidden">لغو ویرایش</button><button id="loadVariantProductsButton" class="secondary">به‌روزرسانی فهرست محصولات</button></div>
 <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
 <h3 style="font-size:15px">ورود گروهی تنوع‌ها از Excel</h3>
 <p class="muted">قالب را دانلود کن، در Excel پر کن و همه سلول‌ها را کپی و اینجا جای‌گذاری کن. ستون‌های الزامی: sku، price_toman، stock_quantity. بقیه ستون‌ها به‌عنوان ویژگی محصول شناخته می‌شوند؛ image_url اختیاری است.</p>
@@ -268,6 +268,12 @@ async function loadReports(){
   showStatus('dataStatus','گزارش فروش و موجودی دریافت شد.');
  }catch(e){showStatus('reportSummary','دریافت گزارش ناموفق بود: '+e.message)}
 }
+
+function fillCostProductSelect(){const s=$('costProductSelect'),old=s.value;s.innerHTML=variantProducts.map(p=>'<option value="'+p.id+'">'+escapeHtml(String(p.name||('محصول '+p.id)))+' · '+p.id+'</option>').join('');if(variantProducts.some(p=>String(p.id)===old))s.value=old}
+$('saveProductCostButton').addEventListener('click',async()=>{const id=$('costProductSelect').value,raw=$('productCostPrice').value.trim();if(!id){showStatus('productCostStatus','ابتدا فهرست محصولات را دریافت کن.');return}if(raw&&(!Number.isSafeInteger(Number(raw))||Number(raw)<0)){showStatus('productCostStatus','بهای خرید باید عدد صحیح نامنفی باشد.');return}if(!confirm('بهای خرید داخلی ذخیره شود؟ مشتریان به آن دسترسی ندارند.'))return;try{await request('/api/admin/products/'+id+'/cost',{method:'PATCH',body:JSON.stringify({cost_price_toman:raw===''?null:Number(raw)})});showStatus('productCostStatus','بهای خرید داخلی ذخیره شد.')}catch(e){showStatus('productCostStatus','ذخیره ناموفق بود: '+e.message)}});
+$('saveVariantCostButton').addEventListener('click',async()=>{if(!editingVariantId){showStatus('variantCostStatus','ابتدا تنوع موردنظر را ویرایش کن.');return}const raw=$('variantCostPrice').value.trim();if(raw&&(!Number.isSafeInteger(Number(raw))||Number(raw)<0)){showStatus('variantCostStatus','بهای خرید باید عدد صحیح نامنفی باشد.');return}if(!confirm('بهای خرید داخلی تنوع ذخیره شود؟'))return;try{await request('/api/admin/products/'+$('variantProduct').value+'/variants/'+editingVariantId+'/cost',{method:'PATCH',body:JSON.stringify({cost_price_toman:raw===''?null:Number(raw)})});showStatus('variantCostStatus','بهای خرید تنوع ذخیره شد.')}catch(e){showStatus('variantCostStatus','ذخیره ناموفق بود: '+e.message)}});
+async function loadProfitReport(){const from=$('reportFrom').value,to=$('reportTo').value;if(!from||!to||to<from){showStatus('profitSummary','بازه تاریخ معتبر انتخاب کن.');return}showStatus('profitSummary','در حال دریافت گزارش محرمانه سود...');try{const p=await request('/api/admin/reports/profit?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));$('profitSummary').textContent='سفارش‌های پرداخت‌شده: '+Number(p.paid_orders||0).toLocaleString('fa-IR')+' | درآمد اقلام دارای بهای خرید: '+formatToman(p.revenue_with_known_cost_toman)+' | بهای خرید ثبت‌شده: '+formatToman(p.known_cost_toman)+' | سود ناخالص اقلام دارای بهای خرید: '+formatToman(p.gross_profit_on_costed_lines_toman)+' | پوشش بهای خرید: '+Math.round(Number(p.completeness||0)*100).toLocaleString('fa-IR')+'٪ | ردیف‌های بدون بهای خرید: '+Number(p.lines_missing_cost||0).toLocaleString('fa-IR')+' از '+Number(p.total_lines||0).toLocaleString('fa-IR')+'. '+(p.note||'')}catch(e){showStatus('profitSummary','گزارش سود در دسترس نیست: '+e.message)}}
+$('loadProfitButton').addEventListener('click',loadProfitReport);
 $('loadReportsButton').addEventListener('click',loadReports);
 (function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today)})();
 $('refreshButton').addEventListener('click',async()=>{
@@ -491,6 +497,7 @@ fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
 async function loadVariantProducts(){
  const data=await request('/api/admin/products?limit=100');
  variantProducts=Array.isArray(data.items)?data.items:[];
+ fillCostProductSelect();
  const select=$('variantProduct'),previous=select.value;
  select.innerHTML=variantProducts.map(p=>'<option value="'+p.id+'">'+escapeHtml(String(p.name||('محصول '+p.id)))+'</option>').join('');
  if(variantProducts.some(p=>String(p.id)===previous))select.value=previous;
@@ -508,7 +515,7 @@ async function loadVariants(){
  }catch(e){showStatus('dataStatus','دریافت تنوع‌ها ناموفق بود: '+e.message)}
 }
 function resetVariantForm(){
- editingVariantId=null;$('variantSku').value='';fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
+ editingVariantId=null;$('variantCostPrice').value='';$('variantSku').value='';fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
  $('variantPrice').value='';$('variantStock').value='';$('variantImage').value='';
  $('saveVariantButton').textContent='ثبت تنوع';$('cancelVariantButton').classList.add('hidden');
 }
@@ -624,7 +631,7 @@ $('tableBody').addEventListener('click',async e=>{
    const data=await request('/api/admin/products/'+$('variantProduct').value+'/variants');
    const item=(data.items||[]).find(v=>String(v.id)===variantEdit.dataset.variantEdit);if(!item)return;
    editingVariantId=item.id;$('variantSku').value=item.sku||'';fillVariantOptions(item.option_values||{});
-   $('variantPrice').value=item.price_toman;$('variantStock').value=item.stock_quantity;$('variantImage').value=item.image_url||'';
+   $('variantPrice').value=item.price_toman;$('variantStock').value=item.stock_quantity;$('variantImage').value=item.image_url||'';$('variantCostPrice').value='';
    $('saveVariantButton').textContent='ذخیره تغییرات';$('cancelVariantButton').classList.remove('hidden');
    $('variantTools').scrollIntoView({behavior:'smooth',block:'start'});
   }catch(err){showStatus('dataStatus','دریافت تنوع ناموفق بود: '+err.message)}
