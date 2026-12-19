@@ -403,7 +403,7 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
           }
           currentCountQuantity = scoped.rows[0].has_balances
             ? Number(scoped.rows[0].quantity)
-            : (String(current.rows[0].default_location_id || '') === String(session.rows[0].location_id) ? Number(current.rows[0].stock_quantity) : Number(row.system_quantity));
+            : (scoped.rows[0].scope_exists ? Number(current.rows[0].stock_quantity) : Number(row.system_quantity));
           if (currentCountQuantity !== row.system_quantity) {
             await client.query('ROLLBACK');
             return res.status(409).json({ error: 'موجودی محل بعد از شروع شمارش تغییر کرده است؛ برگه را تازه‌سازی و دوباره شمارش کنید.' });
