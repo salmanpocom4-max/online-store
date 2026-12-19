@@ -414,7 +414,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
     try {
       const result = await pool.query(
         `SELECT o.id,o.order_number,o.status,o.payment_method,o.payment_status,o.subtotal_toman,
-                o.shipping_fee_toman,o.discount_toman,o.total_toman,o.shipping_quote_status,o.shipping_quote_note,o.created_at,
+                o.shipping_fee_toman,o.discount_toman,o.total_toman,o.shipping_quote_status,o.shipping_quote_note,o.shipping_carrier,o.tracking_number,o.tracking_url,o.shipped_at,o.created_at,
                 COALESCE(json_agg(json_build_object('id',oi.id,'product_name',oi.product_name_snapshot,
                   'sku',oi.sku_snapshot,'quantity',oi.quantity,'unit_price_toman',oi.unit_price_toman,
                   'line_total_toman',oi.line_total_toman,'variant',oi.variant_label_snapshot))
