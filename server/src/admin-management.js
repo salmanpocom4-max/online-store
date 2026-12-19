@@ -261,21 +261,21 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       FROM product_variants pv
       JOIN products p ON p.id=pv.product_id
     ), movement_rows AS (
-      SELECT sm.product_id AS item_id, sm.movement_type, sm.quantity_change, sm.created_at
+      SELECT 'product'::text AS item_type, sm.product_id AS item_id, sm.movement_type, sm.quantity_change, sm.created_at
       FROM stock_movements sm
       WHERE NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=sm.product_id)
       UNION ALL
-      SELECT vm.variant_id AS item_id, vm.movement_type, vm.quantity_change, vm.created_at
+      SELECT 'variant'::text AS item_type, vm.variant_id AS item_id, vm.movement_type, vm.quantity_change, vm.created_at
       FROM variant_stock_movements vm
     ), movement_totals AS (
-      SELECT item_id,
+      SELECT item_type,item_id,
         COALESCE(SUM(quantity_change) FILTER (WHERE created_at >= ($2::date + INTERVAL '1 day')),0)::bigint AS net_after_period,
         COALESCE(SUM(quantity_change) FILTER (WHERE created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS net_during_period,
         COALESCE(SUM(quantity_change) FILTER (WHERE quantity_change > 0 AND created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS incoming,
         COALESCE(SUM(-quantity_change) FILTER (WHERE quantity_change < 0 AND created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS outgoing,
         COALESCE(SUM(quantity_change) FILTER (WHERE movement_type='adjustment' AND created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')),0)::bigint AS adjustment_net
       FROM movement_rows
-      GROUP BY item_id
+      GROUP BY item_type,item_id
     ), report AS (
       SELECT i.item_type,i.item_id,i.product_id,i.product_name,i.sku,i.is_active,
         (i.current_stock-COALESCE(m.net_after_period,0)-COALESCE(m.net_during_period,0))::bigint AS opening_stock,
@@ -284,7 +284,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
         COALESCE(m.adjustment_net,0)::bigint AS adjustment_net,
         (i.current_stock-COALESCE(m.net_after_period,0))::bigint AS closing_stock
       FROM inventory_items i
-      LEFT JOIN movement_totals m ON m.item_id=i.item_id
+      LEFT JOIN movement_totals m ON m.item_type=i.item_type AND m.item_id=i.item_id
     ), filtered AS (
       SELECT * FROM report
       WHERE ($3='' OR product_name ILIKE '%' || $3 || '%' OR COALESCE(sku,'') ILIKE '%' || $3 || '%')
