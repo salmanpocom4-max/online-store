@@ -45,7 +45,7 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
       );
       if (overlapping.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'برای این دسته‌بندی و محل، یک برنامه شمارش باز وجود دارد؛ همان برنامه را ادامه بده تا شمارش تکراری ایجاد نشود.' });
+        return res.status(409).json({ error: 'برای این محدوده دسته‌بندی، برند و محل، یک برنامه شمارش باز وجود دارد؛ همان برنامه را ادامه بده تا شمارش تکراری ایجاد نشود.' });
       }
       if (categoryId !== null) {
         const category = await client.query('SELECT id FROM categories WHERE id=$1 AND is_active=TRUE', [categoryId]);
