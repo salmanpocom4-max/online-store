@@ -14,14 +14,14 @@
 <section class="card hidden" id="workspace"><h2>انتخاب محصول</h2><label class="field"><span>محصول</span><select id="product"></select></label><div class="grid">
 <label class="field"><span>قیمت قبل از تخفیف (تومان) — اختیاری</span><input id="original" type="number" min="0" step="1"></label>
 <label class="field"><span>کد فنی — اختیاری</span><input id="technical" maxlength="100"></label></div>
-<h2>افزودن تصویر محصول</h2><div class="grid"><label class="field"><span>نشانی تصویر HTTPS</span><input id="imageUrl" type="url" placeholder="https://"></label><label class="field"><span>متن جایگزین تصویر</span><input id="imageAlt" maxlength="240"></label></div><div class="grid"><label class="field"><span>صفحه منبع عکس (HTTPS)</span><input id="imageSource" type="url" placeholder="https://"></label><label class="field"><span>وضعیت اجازه استفاده</span><select id="imageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label></div><label class="field"><span>یادداشت مجوز / مالک عکس</span><input id="imageRightsNote" maxlength="500"></label>
+<h2>افزودن تصویر محصول</h2><div class="grid"><label class="field"><span>نشانی تصویر HTTPS</span><input id="imageUrl" type="url" placeholder="https://"></label><label class="field"><span>متن جایگزین تصویر</span><input id="imageAlt" maxlength="240"></label></div><div class="grid"><label class="field"><span>صفحه منبع عکس (HTTPS)</span><input id="imageSource" type="url" placeholder="https://"></label><label class="field"><span>وضعیت اجازه استفاده</span><select id="imageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label></div><label class="field"><span>یادداشت مجوز / مالک عکس</span><input id="imageRightsNote" maxlength="500"></label><div class="card" style="background:#f7faf7;margin:12px 0"><h2>آپلود عکس از گوشی یا کامپیوتر</h2><p class="muted">فایل JPG، PNG یا WebP؛ حداکثر ۸ مگابایت برای هر عکس. می‌توانی چند عکس را با هم انتخاب کنی.</p><label class="field"><span>انتخاب عکس‌ها</span><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><button class="btn" id="uploadImages" type="button">آپلود عکس‌های انتخاب‌شده</button><div class="status" id="uploadStatus"></div></div>
 <div class="grid"><label class="field"><span>ترتیب نمایش</span><input id="imageOrder" type="number" min="0" value="0"></label><label class="field"><span>تصویر اصلی؟</span><select id="imagePrimary"><option value="false">خیر</option><option value="true">بله</option></select></label></div>
 <h2>گالری تصاویر ثبت‌شده</h2><p class="muted">از این قسمت می‌توانی تصویر اصلی را انتخاب کنی، ترتیب و وضعیت مجوز را تغییر بدهی یا تصویر را بدون حذف سابقه از نمایش خارج کنی.</p><div id="imageList" class="muted">ابتدا یک محصول انتخاب کن.</div><h2>محصولات مرتبط</h2><p class="muted">شناسه محصول را وارد کن؛ نوع ارتباط را مشابه یا مکمل انتخاب کن. شناسه از فهرست محصولات قابل مشاهده است.</p>
 <div class="grid"><label class="field"><span>شناسه محصول مرتبط</span><input id="relatedId" type="number" min="1"></label><label class="field"><span>نوع ارتباط</span><select id="relationType"><option value="similar">محصول مشابه</option><option value="complementary">قطعه یا محصول مکمل</option></select></label></div>
 <div class="grid"><label class="field"><span>ترتیب نمایش ارتباط</span><input id="relationOrder" type="number" min="0" value="0"></label><div class="field"><span> </span><button class="btn" id="addRelation" type="button">افزودن ارتباط به فهرست ذخیره</button></div></div>
 <p class="muted" id="relationList">هنوز ارتباطی برای ذخیره اضافه نشده است.</p>
 <button class="btn" id="save">ذخیره اطلاعات تکمیلی</button><div class="status" id="saveStatus"></div>
-<p class="muted">نکته ایمنی: این صفحه فقط اطلاعات جدید را اضافه یا مقادیر قیمت/کد فنی را به‌روزرسانی می‌کند؛ تصاویر و ارتباط‌های قبلی را حذف نمی‌کند. بارگذاری مستقیم فایل تصویر هنوز فعال نیست و فعلاً فقط نشانی HTTPS پذیرفته می‌شود.</p>
+<p class="muted">نکته ایمنی: این صفحه فقط اطلاعات جدید را اضافه یا مقادیر قیمت/کد فنی را به‌روزرسانی می‌کند؛ تصاویر و ارتباط‌های قبلی را حذف نمی‌کند. آپلود فایل JPG، PNG و WebP نیز فعال است؛ هر عکس حداکثر ۸ مگابایت. برای نگهداری دائمی، سرور باید فضای ذخیره‌سازی پایدار داشته باشد.</p>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);let token='',products=[],relations=[],images=[];
@@ -32,6 +32,28 @@ $('login').onclick=async()=>{try{if(!base())throw Error('نشانی API را و�
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function loadDetail(){relations=[];renderRelations();const d=await req('/api/admin/products/'+$('product').value+'/detail');$('original').value=d.item.original_price_toman??'';$('technical').value=d.item.technical_code??'';images=d.images||[];renderImages();status('saveStatus','اطلاعات فعلی بارگذاری شد. '+images.length+' تصویر فعال و '+d.relations.length+' ارتباط قبلی وجود دارد؛ سابقه تصاویر آرشیوشده حفظ می‌شود.')}
 $('product').onchange=()=>loadDetail().catch(e=>status('saveStatus',e.message));
+
+$('uploadImages').onclick=async()=>{
+ const files=[...($('imageFiles').files||[])];if(!files.length){status('uploadStatus','ابتدا یک یا چند عکس انتخاب کن.');return}
+ if(!token||!$('product').value){status('uploadStatus','ابتدا وارد شو و محصول را انتخاب کن.');return}
+ if(images.length+files.length>30){status('uploadStatus','با این انتخاب، تعداد عکس‌های فعال از سقف ۳۰ عدد بیشتر می‌شود.');return}
+ const source=$('imageSource').value.trim(),rights=$('imageRights').value,note=$('imageRightsNote').value.trim(),alt=$('imageAlt').value.trim();
+ if(source&&!/^https:\/\//i.test(source)){status('uploadStatus','نشانی صفحه منبع باید با HTTPS شروع شود.');return}
+ $('uploadImages').disabled=true;let done=0;
+ try{
+  for(const file of files){
+   if(file.size>8*1024*1024)throw Error('حجم فایل '+file.name+' بیشتر از ۸ مگابایت است.');
+   const form=new FormData();form.append('image',file);form.append('alt_text',alt||file.name);form.append('source_url',source);form.append('rights_status',rights);form.append('rights_note',note);form.append('sort_order',String(images.length+done));form.append('is_primary',String(images.length===0&&done===0));
+   const response=await fetch(base()+'/api/admin/products/'+$('product').value+'/images/upload',{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json'},body:form});
+   let data={};try{data=await response.json()}catch{}
+   if(!response.ok)throw Error(data.error||'آپلود '+file.name+' ناموفق بود.');
+   done++;status('uploadStatus',done+' از '+files.length+' عکس آپلود شد...');
+  }
+  $('imageFiles').value='';await loadDetail();status('uploadStatus',done+' عکس با موفقیت به گالری محصول اضافه شد.');
+ }catch(error){await loadDetail().catch(()=>{});status('uploadStatus','آپلود متوقف شد: '+error.message+'؛ عکس‌های موفق قبلی باقی مانده‌اند.')}
+ finally{$('uploadImages').disabled=false}
+};
+
 function renderImages(){
  const host=$('imageList');
  if(!images.length){host.textContent='برای این محصول هنوز تصویری ثبت نشده است.';return}
