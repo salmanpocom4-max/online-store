@@ -303,6 +303,8 @@ assert.match(adminUi, /لغو انتخاب همه/);
 assert.match(adminUi, /selected_rows:selectedRows/);
 assert.match(adminUi, /data-bulk-edit="name"/);
 assert.match(adminUi, /data-bulk-edit="price_toman"/);
+assert.match(adminUi, /data-bulk-edit="image_url"/);
+assert.match(adminUi, /stockDisabled=.*basalam/);
 assert.match(adminUi, /edited_items:bulkImportDraftItems/);
 assert.match(adminUi, /draft\.image_url/);
 assert.match(adminUi, /Array\.isArray\(x\.variants\)&&x\.variants\.length/);
