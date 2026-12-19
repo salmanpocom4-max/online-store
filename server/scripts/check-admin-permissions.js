@@ -186,6 +186,7 @@ assert.match(purchaseOperations, /const canReceivePurchases = allowRoles\('owner
 assert.match(purchaseOperations, /router\.get\('\/api\/admin\/purchase-orders',requireAdmin,canReceivePurchases/);
 assert.match(purchaseOperations, /CASE WHEN \$1 THEN poi\.unit_cost_toman ELSE NULL END/);
 assert.match(purchaseOperations, /CASE WHEN \$1 THEN po\.subtotal_toman ELSE NULL END/);
+assert.match(purchaseOperations, /CASE WHEN \$1 THEN po\.notes ELSE NULL END/);
 assert.match(purchaseOperations, /router\.post\('\/api\/admin\/purchase-orders',requireAdmin,canManage/);
 assert.match(purchaseOperations, /router\.post\('\/api\/admin\/purchase-orders\/:id\/receive',requireAdmin,canReceivePurchases/);
 assert.match(purchaseOperations, /purchase_order_receipts/);
@@ -198,4 +199,10 @@ assert.match(purchaseReceiptMigration, /CREATE TABLE IF NOT EXISTS purchase_orde
 assert.match(purchaseReceiptMigration, /CREATE TABLE IF NOT EXISTS purchase_order_receipt_items/);
 assert.match(purchaseReceiptMigration, /ON DELETE RESTRICT/);
 assert.doesNotMatch(purchaseOperations.slice(purchaseOperations.indexOf("router.post('/api/admin/purchase-orders/:id/receive'"), purchaseOperations.indexOf("router.get('/api/admin/purchase-orders/:id/receipts'")), /unit_cost_toman|subtotal_toman|cost_price_toman|profit/);
+const purchaseAdminUi = fs.readFileSync('prototype/admin-live.html', 'utf8');
+assert.match(purchaseAdminUi, /data-kind="purchases"/);
+assert.match(purchaseAdminUi, /purchaseManagerFields/);
+assert.match(purchaseAdminUi, /purchaseReceiveLocation/);
+assert.match(purchaseAdminUi, /data-receive-line/);
+assert.match(purchaseAdminUi, /data-receive-order/);
 console.log('Purchase access, receipt ledger and cost confidentiality assertions passed.');
