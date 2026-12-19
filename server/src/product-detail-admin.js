@@ -22,6 +22,18 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
     fileFilter: (_req, file, cb) => cb(null, ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype))
   });
 
+  async function writeProductDetailAudit(client, req, action, entityId, beforeData, afterData) {
+    await client.query(
+      `INSERT INTO admin_audit_logs
+       (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent)
+       VALUES ($1,$2,'product_detail',$3,$4::jsonb,$5::jsonb,$6,$7)`,
+      [req.admin.sub, action, String(entityId),
+       beforeData === null ? null : JSON.stringify(beforeData),
+       afterData === null ? null : JSON.stringify(afterData),
+       req.ip || null, req.get('user-agent') || null]
+    );
+  }
+
   function validate(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return 'اطلاعات ارسالی معتبر نیست.';
     if (body.original_price_toman !== undefined && body.original_price_toman !== null &&
@@ -83,11 +95,16 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
     catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
-      const product = await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+      const product = await client.query('SELECT id,original_price_toman,technical_code FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
       if (!product.rowCount) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'محصول پیدا نشد.' });
       }
+      const beforeDetail = product.rows[0];
+      const beforeCounts = await client.query(
+        'SELECT (SELECT COUNT(*)::int FROM product_images WHERE product_id=$1 AND is_active=TRUE) AS active_images, (SELECT COUNT(*)::int FROM product_relations WHERE product_id=$1 AND is_active=TRUE) AS active_relations',
+        [req.params.id]
+      );
       const fields = ['original_price_toman', 'technical_code'].filter(key => Object.prototype.hasOwnProperty.call(req.body, key));
       if (fields.length) {
         const values = fields.map(key => key === 'technical_code' && req.body[key] !== null ? req.body[key].trim() || null : req.body[key]);
@@ -132,6 +149,14 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
           );
         }
       }
+      const afterDetail = await client.query('SELECT id,original_price_toman,technical_code FROM products WHERE id=$1', [req.params.id]);
+      const afterCounts = await client.query(
+        'SELECT (SELECT COUNT(*)::int FROM product_images WHERE product_id=$1 AND is_active=TRUE) AS active_images, (SELECT COUNT(*)::int FROM product_relations WHERE product_id=$1 AND is_active=TRUE) AS active_relations',
+        [req.params.id]
+      );
+      await writeProductDetailAudit(client, req, 'product.detail.update', req.params.id,
+        { ...beforeDetail, ...beforeCounts.rows[0] },
+        { ...afterDetail.rows[0], ...afterCounts.rows[0] });
       await client.query('COMMIT');
       res.json({ ok: true, message: 'اطلاعات تکمیلی محصول ذخیره شد. تصاویر و ارتباط‌های قبلی حذف نشدند.' });
     } catch (error) {
@@ -217,6 +242,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
             'INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note',
             [req.params.id, imageUrl, alt_text || null, Number(sort_order || 0), makePrimary, source_url || null, rights_status || 'unverified', rights_note || null]
           );
+          await writeProductDetailAudit(client, req, 'product.image.upload', inserted.rows[0].id, null, inserted.rows[0]);
           await client.query('COMMIT');
           committed = true;
           return res.status(201).json({ ok: true, image: inserted.rows[0], message: 'تصویر با موفقیت به گالری محصول اضافه شد.' });
@@ -264,6 +290,8 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
          WHERE image.id=ordered.id AND image.product_id=$1 AND image.is_active=TRUE`,
         [productId, imageIds]
       );
+      await writeProductDetailAudit(client, req, 'product.image.reorder', productId,
+        { image_ids: currentIds }, { image_ids: imageIds.map(String) });
       await client.query('COMMIT');
       return res.json({ ok: true, message: 'ترتیب تصاویر ذخیره شد.' });
     } catch (error) {
@@ -288,7 +316,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const image = await client.query('SELECT id FROM product_images WHERE id=$1 AND product_id=$2 AND is_active=TRUE FOR UPDATE', [req.params.imageId, req.params.id]);
+      const image = await client.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE id=$1 AND product_id=$2 AND is_active=TRUE FOR UPDATE', [req.params.imageId, req.params.id]);
       if (!image.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'تصویر فعال پیدا نشد.' }); }
       if (body.is_primary === true) await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
       const sets = [], values = [];
@@ -297,7 +325,122 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
         sets.push(key + '=$' + values.length);
       }
       values.push(req.params.imageId, req.params.id);
-      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=$' + (values.length - 1) + ' AND product_id=$' + values.length, values);
+      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=
+      res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
+    } catch (error) {
+      await client.query('ROLLBACK'); console.error('Admin product image update failed:', error.message);
+      res.status(503).json({ error: 'ویرایش تصویر انجام نشد.' });
+    } finally { client.release(); }
+  });
+
+  router.post('/api/admin/products/:id/images/:imageId/restore', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const product = await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+      if (!product.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'محصول پیدا نشد.' }); }
+      const count = await client.query('SELECT COUNT(*)::int AS total FROM product_images WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+      if (count.rows[0].total >= 30) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'سقف ۳۰ تصویر فعال پر است؛ ابتدا یک تصویر را از نمایش خارج کن.' }); }
+      const restored = await client.query(
+        `UPDATE product_images AS target
+         SET is_active=TRUE,
+             is_primary=NOT EXISTS (SELECT 1 FROM product_images AS active WHERE active.product_id=target.product_id AND active.is_active=TRUE AND active.is_primary=TRUE)
+         WHERE target.id=$1 AND target.product_id=$2 AND target.is_active=FALSE
+         RETURNING id`,
+        [req.params.imageId, req.params.id]
+      );
+      if (!restored.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'تصویر آرشیوشده پیدا نشد.' }); }
+      await writeProductDetailAudit(client, req, 'product.image.restore', req.params.imageId, { is_active: false }, { is_active: true, is_primary: restored.rows[0].is_primary });
+      await client.query('COMMIT');
+      res.json({ ok: true, message: 'تصویر بازیابی شد و دوباره در گالری فعال قرار گرفت.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error('Admin product image restore failed:', error.message);
+      res.status(503).json({ error: 'بازیابی تصویر ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  router.delete('/api/admin/products/:id/images/:imageId', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
+    try {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const image = await client.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE id=$1 AND product_id=$2 AND is_active=TRUE FOR UPDATE', [req.params.imageId, req.params.id]);
+        if (!image.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'تصویر فعال پیدا نشد.' }); }
+        await client.query('UPDATE product_images SET is_active=FALSE,is_primary=FALSE WHERE id=$1 AND product_id=$2 AND is_active=TRUE', [req.params.imageId, req.params.id]);
+        await writeProductDetailAudit(client, req, 'product.image.archive', req.params.imageId, image.rows[0], { ...image.rows[0], is_active: false, is_primary: false });
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally { client.release(); }
+      res.json({ ok: true, message: 'تصویر از نمایش خارج شد؛ سابقه آن برای بازیابی باقی ماند.' });
+    } catch (error) {
+      console.error('Admin product image archive failed:', error.message);
+      res.status(503).json({ error: 'خارج کردن تصویر از نمایش ناموفق بود.' });
+    }
+  });
+
+  return router;
+};
+ + (values.length - 1) + ' AND product_id=
+      res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
+    } catch (error) {
+      await client.query('ROLLBACK'); console.error('Admin product image update failed:', error.message);
+      res.status(503).json({ error: 'ویرایش تصویر انجام نشد.' });
+    } finally { client.release(); }
+  });
+
+  router.post('/api/admin/products/:id/images/:imageId/restore', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const product = await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+      if (!product.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'محصول پیدا نشد.' }); }
+      const count = await client.query('SELECT COUNT(*)::int AS total FROM product_images WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+      if (count.rows[0].total >= 30) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'سقف ۳۰ تصویر فعال پر است؛ ابتدا یک تصویر را از نمایش خارج کن.' }); }
+      const restored = await client.query(
+        `UPDATE product_images AS target
+         SET is_active=TRUE,
+             is_primary=NOT EXISTS (SELECT 1 FROM product_images AS active WHERE active.product_id=target.product_id AND active.is_active=TRUE AND active.is_primary=TRUE)
+         WHERE target.id=$1 AND target.product_id=$2 AND target.is_active=FALSE
+         RETURNING id`,
+        [req.params.imageId, req.params.id]
+      );
+      if (!restored.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'تصویر آرشیوشده پیدا نشد.' }); }
+      await client.query('COMMIT');
+      res.json({ ok: true, message: 'تصویر بازیابی شد و دوباره در گالری فعال قرار گرفت.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error('Admin product image restore failed:', error.message);
+      res.status(503).json({ error: 'بازیابی تصویر ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  router.delete('/api/admin/products/:id/images/:imageId', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
+    try {
+      const result = await pool.query('UPDATE product_images SET is_active=FALSE,is_primary=FALSE WHERE id=$1 AND product_id=$2 AND is_active=TRUE RETURNING id', [req.params.imageId, req.params.id]);
+      if (!result.rowCount) return res.status(404).json({ error: 'تصویر فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'تصویر از نمایش خارج شد؛ سابقه آن برای بازیابی باقی ماند.' });
+    } catch (error) {
+      console.error('Admin product image archive failed:', error.message);
+      res.status(503).json({ error: 'خارج کردن تصویر از نمایش ناموفق بود.' });
+    }
+  });
+
+  return router;
+};
+ + values.length, values);
+      const updatedImage = await client.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE id=$1 AND product_id=$2', [req.params.imageId, req.params.id]);
+      await writeProductDetailAudit(client, req, 'product.image.update', req.params.imageId, image.rows[0], updatedImage.rows[0]);
       await client.query('COMMIT');
       res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
     } catch (error) {
