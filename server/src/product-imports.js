@@ -142,7 +142,9 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
     const itemsToImport = selectedRows === undefined ? items : selectedRows.map(row => items[row - 1]);
-    const client = await pool.connect();
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست؛ دوباره تلاش کنید.' }); }
     let inserted = 0, skipped = 0;
     try {
       await client.query('BEGIN');
@@ -242,7 +244,9 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       return res.status(400).json({ error: 'انتخاب محصولات معتبر نیست؛ دوباره پیش‌نمایش بگیرید.' });
     }
     const itemsToImport = selectedRows === undefined ? items : selectedRows.map(row => items[row - 1]);
-    const client = await pool.connect();
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست؛ دوباره تلاش کنید.' }); }
     let inserted = 0, skipped = 0;
     try {
       await client.query('BEGIN');
