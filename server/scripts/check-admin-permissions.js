@@ -106,3 +106,26 @@ assert.doesNotMatch(inventoryCountsSource, /cost_price_toman|cost_unit_price|pro
 assert.match(adminUi, /exportPhysicalCountCsvButton/);
 assert.match(adminUi, /importPhysicalCountCsvButton/);
 assert.match(adminUi, /accept="\.csv,text\/csv"/);
+
+const countPlanMigration = fs.readFileSync('database/migrations/20270103_inventory_count_planning.sql', 'utf8');
+assert.match(inventoryCountsSource, /scope_category_id/);
+assert.match(inventoryCountsSource, /scope_brand_id/);
+assert.match(inventoryCountsSource, /assigned_to/);
+assert.match(inventoryCountsSource, /location_label/);
+assert.match(inventoryCountsSource, /assignable-staff/);
+assert.match(inventoryCountsSource, /assignable-brands/);
+assert.match(inventoryCountsSource, /pg_advisory_xact_lock/);
+assert.match(inventoryCountsSource, /این برگه شمارش به حساب شما اختصاص داده نشده است/);
+assert.match(inventoryCountsSource, /role='warehouse'/);
+assert.match(inventoryCountsSource, /$2::bigint/);
+assert.doesNotMatch(inventoryCountsSource, /cost_price_toman|cost_unit_price|profit/);
+assert.match(countPlanMigration, /scope_category_id/);
+assert.match(countPlanMigration, /scope_brand_id/);
+assert.match(countPlanMigration, /assigned_to/);
+assert.match(countPlanMigration, /location_label/);
+assert.match(adminUi, /data-kind="counting"/);
+assert.match(adminUi, /physicalCountCategory/);
+assert.match(adminUi, /physicalCountBrand/);
+assert.match(adminUi, /physicalCountAssignee/);
+assert.match(adminUi, /physicalCountLocation/);
+assert.match(adminUi, /شمارش و برنامه‌ریزی انبار/);
