@@ -25,6 +25,7 @@ function normalizeItem(item, index) {
   const rawImageUrls = Array.isArray(item.image_urls) ? item.image_urls : [];
   if (rawImageUrls.length > 30) return { error: 'ردیف ' + (index + 1) + ': هر محصول حداکثر ۳۰ تصویر می‌تواند داشته باشد.' };
   const imageUrls = [...new Set([image, ...rawImageUrls].filter(value => typeof value === 'string').map(value => value.trim()).filter(Boolean))];
+  if (imageUrls.length > 30) return { error: 'ردیف ' + (index + 1) + ': هر محصول حداکثر ۳۰ تصویر می‌تواند داشته باشد.' };
   const sourceProductId = /^\d{1,20}$/.test(String(item.source_product_id || '')) ? String(item.source_product_id) : null;
   const sourceName = cleanText(item.source_name ?? item.name, 240);
   const sourcePrice = item.source_price_toman != null && Number.isSafeInteger(Number(item.source_price_toman)) ? Number(item.source_price_toman) : price;
