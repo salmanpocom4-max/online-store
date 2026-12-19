@@ -435,18 +435,42 @@ async function loadNotificationTemplates(){
   showStatus('notificationTemplatesStatus','در حال دریافت قالب‌های پیام...');
   try{
     const data=await request('/api/admin/notification-templates'),items=data.items||[];
-    $('notificationTemplatesList').innerHTML=items.map(t=>'<article style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+escapeHtml(t.event_key)+' · '+(t.channel==='sms'?'پیامک':'ایمیل')+'</strong><span style="font-size:12px;color:'+(t.is_active?'#246447':'#a53e36')+'">'+(t.is_active?'فعال':'غیرفعال')+'</span></div><div style="font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(t.body)+'</div><button type="button" class="'+(t.is_active?'danger':'secondary')+'" data-notification-toggle="'+t.id+'" data-next-active="'+(!t.is_active)+'">'+(t.is_active?'غیرفعال کردن این پیام':'فعال کردن این پیام')+'</button></article>').join('')||'هنوز قالب پیامی ثبت نشده است.';
-    showStatus('notificationTemplatesStatus',items.length+' قالب پیام دریافت شد.');
+    $('notificationTemplatesList').innerHTML=items.map(t=>'<article style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:9px">'
+      +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+escapeHtml(t.event_key)+' · '+(t.channel==='sms'?'پیامک':'ایمیل')+'</strong><span style="font-size:12px;color:'+(t.is_active?'#246447':'#a53e36')+'">'+(t.is_active?'فعال':'غیرفعال')+'</span></div>'
+      +(t.channel==='email'?'<label class="field">عنوان ایمیل<input data-notification-subject="'+t.id+'" maxlength="200" value="'+escapeHtml(t.subject||'')+'" style="width:100%;box-sizing:border-box"></label>':'')
+      +'<label class="field">متن پیام<textarea data-notification-body="'+t.id+'" maxlength="5000" rows="4" style="width:100%;box-sizing:border-box;resize:vertical">'+escapeHtml(t.body||'')+'</textarea></label>'
+      +'<div class="actions"><button type="button" data-notification-save="'+t.id+'">ذخیره متن ویرایش‌شده</button><button type="button" class="'+(t.is_active?'danger':'secondary')+'" data-notification-toggle="'+t.id+'" data-next-active="'+(!t.is_active)+'">'+(t.is_active?'غیرفعال کردن':'فعال کردن')+'</button></div>'
+      +'<small class="muted">تغییر متن برای پیام‌های جدید است؛ پیام‌های قبلاً ساخته‌شده در صف تغییر نمی‌کنند.</small></article>').join('')||'هنوز قالب پیامی ثبت نشده است.';
+    showStatus('notificationTemplatesStatus',items.length+' قالب پیام دریافت شد. متن هر پیام را می‌توانی ویرایش و جداگانه ذخیره کنی.');
   }catch(e){showStatus('notificationTemplatesStatus','دریافت پیام‌ها ناموفق بود: '+e.message)}
 }
 $('loadNotificationTemplatesButton').addEventListener('click',loadNotificationTemplates);
 $('notificationTemplatesList').addEventListener('click',async e=>{
+ const save=e.target.closest('[data-notification-save]');
+ if(save){
+  const id=save.dataset.notificationSave;
+  const bodyField=document.querySelector('[data-notification-body="'+id+'"]');
+  const subjectField=document.querySelector('[data-notification-subject="'+id+'"]');
+  const payload={body:bodyField?bodyField.value:undefined};
+  if(subjectField)payload.subject=subjectField.value;
+  if(!payload.body||!payload.body.trim()){showStatus('notificationTemplatesStatus','متن پیام نمی‌تواند خالی باشد.');return}
+  save.disabled=true;
+  try{
+   const result=await request('/api/admin/notification-templates/'+id,{method:'PATCH',body:JSON.stringify(payload)});
+   showStatus('notificationTemplatesStatus',result.message);
+   await loadNotificationTemplates();
+  }catch(err){showStatus('notificationTemplatesStatus','ذخیره متن پیام ناموفق بود: '+err.message);save.disabled=false}
+  return;
+ }
  const button=e.target.closest('[data-notification-toggle]');if(!button)return;
  const active=button.dataset.nextActive==='true';
  if(!confirm(active?'این پیام فعال شود؟':'این پیام غیرفعال شود؟ پیام‌های در صف این قالب نیز متوقف می‌شوند.'))return;
  button.disabled=true;
- try{const result=await request('/api/admin/notification-templates/'+button.dataset.notificationToggle,{method:'PATCH',body:JSON.stringify({is_active:active})});showStatus('notificationTemplatesStatus',result.message+(result.cancelled_pending?' تعداد پیام‌های متوقف‌شده در صف: '+result.cancelled_pending:''));await loadNotificationTemplates()}
- catch(err){showStatus('notificationTemplatesStatus','تغییر وضعیت پیام ناموفق بود: '+err.message);button.disabled=false}
+ try{
+  const result=await request('/api/admin/notification-templates/'+button.dataset.notificationToggle,{method:'PATCH',body:JSON.stringify({is_active:active})});
+  showStatus('notificationTemplatesStatus',result.message+(result.cancelled_pending?' تعداد پیام‌های متوقف‌شده در صف: '+result.cancelled_pending:''));
+  await loadNotificationTemplates();
+ }catch(err){showStatus('notificationTemplatesStatus','تغییر وضعیت پیام ناموفق بود: '+err.message);button.disabled=false}
 });
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
