@@ -55,18 +55,21 @@ jobs:
               sample_ids: products.slice(0, 3).map(p => p.id)
             }));
             if (!products.length) throw new Error('The public booth search returned no product cards.');
-            const detail = await get(base + '/product/' + Number(products[0].id));
-            const variant = Array.isArray(detail.variants) ? detail.variants[0] : null;
-            console.log(JSON.stringify({
-              stage: 'product_detail',
-              product_id: detail.id,
-              title_present: Boolean(detail.title),
-              price_present: detail.price != null,
-              photos: Array.isArray(detail.photos) ? detail.photos.length : 0,
-              variants: Array.isArray(detail.variants) ? detail.variants.length : 0,
-              first_variant_keys: variant ? Object.keys(variant) : [],
-              first_variant_properties: variant?.properties?.[0] ?? null
-            }));
+            const details = [];
+            for (const card of products.slice(0, 10)) {
+              const detail = await get(base + '/product/' + Number(card.id));
+              const variants = Array.isArray(detail.variants) ? detail.variants : [];
+              details.push({
+                id: detail.id,
+                title_present: Boolean(detail.title),
+                price_present: detail.price != null,
+                photos: Array.isArray(detail.photos) ? detail.photos.length : 0,
+                variants: variants.length,
+                first_variant_keys: variants[0] ? Object.keys(variants[0]) : [],
+                first_variant_properties: variants[0]?.properties?.[0] ?? null
+              });
+            }
+            console.log(JSON.stringify({stage: 'product_details_sample', checked: details.length, details}));
           })().catch(error => {
             console.error('Basalam live smoke test failed:', error.message);
             process.exitCode = 1;
