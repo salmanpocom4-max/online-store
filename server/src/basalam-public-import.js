@@ -28,19 +28,37 @@ async function getJson(host, path, query = {}) {
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
   }
-  const response = await fetch(url, {
-    method: 'GET',
-    redirect: 'error',
-    signal: AbortSignal.timeout(12000),
-    headers: {
-      Accept: 'application/json',
-      'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
-      Origin: 'https://basalam.com',
-      Referer: 'https://basalam.com/',
-      'User-Agent': 'Mozilla/5.0 (compatible; OnlineStoreCatalogImporter/1.0)'
+  const headers = {
+    Accept: 'application/json',
+    'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+    Origin: 'https://basalam.com',
+    Referer: 'https://basalam.com/',
+    'User-Agent': 'Mozilla/5.0 (compatible; OnlineStoreCatalogImporter/1.0)'
+  };
+  let response;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000),
+        headers
+      });
+    } catch (error) {
+      if (attempt === 2) throw Object.assign(new Error('ارتباط با سرویس باسلام برقرار نشد؛ بعداً دوباره تلاش کنید.'), { status: 502 });
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+      continue;
     }
-  });
-  if (!response.ok) {
+    if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+      const retryAfter = Number(response.headers.get('retry-after'));
+      await response.body?.cancel();
+      await new Promise(resolve => setTimeout(resolve, Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 5000) : 500 * (attempt + 1)));
+      continue;
+    }
+    break;
+  }
+  if (!response || !response.ok) {
     const message = response.status === 403 ? 'باسلام دسترسی این درخواست را نپذیرفت.'
       : response.status === 429 ? 'باسلام تعداد درخواست‌ها را محدود کرده است؛ کمی بعد دوباره تلاش کنید.'
       : response.status >= 500 ? 'سرویس باسلام موقتاً پاسخ‌گو نیست.'
@@ -148,28 +166,36 @@ async function fetchBasalamBooth(boothUrl) {
   const cards = [];
   const total = Math.max(0, Number(vendor.product_count) || 0);
   const target = Math.min(total || MAX_PRODUCTS, MAX_PRODUCTS);
-  for (let start = 0; start < target; start += PAGE_SIZE) {
+  const seen = new Set();
+  let start = 0;
+  let searchTotal = null;
+  let pageAttempts = 0;
+  const maxPageAttempts = Math.ceil(MAX_PRODUCTS / PAGE_SIZE) * 5;
+  while (cards.length < target && pageAttempts < maxPageAttempts) {
+    const requested = Math.min(PAGE_SIZE, target - cards.length);
     const page = await getJson(SEARCH_HOST, '/web/v1/search/product/search', {
       sort: 'newest',
       from: start,
-      size: Math.min(PAGE_SIZE, target - start),
+      size: requested,
       'filters.vendorIdentifier': identifier
     });
+    pageAttempts++;
     const rows = Array.isArray(page?.products) ? page.products : [];
-    if (!rows.length) break;
-    cards.push(...rows);
-    if (cards.length >= target) break;
-  }
-
-  const unique = [];
-  const seen = new Set();
-  for (const card of cards) {
-    const id = Number(card?.id);
-    if (Number.isSafeInteger(id) && id > 0 && !seen.has(id)) {
-      seen.add(id);
-      unique.push(card);
+    const count = Number(page?.meta?.count);
+    if (Number.isSafeInteger(count) && count >= 0) searchTotal = count;
+    for (const card of rows) {
+      const id = Number(card?.id);
+      if (Number.isSafeInteger(id) && id > 0 && !seen.has(id)) {
+        seen.add(id);
+        cards.push(card);
+      }
     }
+    // Basalam can remove duplicate hits from a page. Advance by the requested
+    // window, then fetch the following rows to fill the missing slots.
+    start += requested;
+    if (!rows.length || (searchTotal !== null && start >= searchTotal)) break;
   }
+  const unique = cards;
 
   let detailFailures = 0;
   const items = await mapConcurrent(unique, 2, async (card) => {
