@@ -15,6 +15,7 @@ const money = value => new Intl.NumberFormat('fa-IR').format(value);
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0, liveCatalogOffset = 0, liveCatalogTotal = 0, liveCatalogLoadingMore = false;
 const variantCache = Object.create(null);
+let customerOrdersCache = [];
 const CART_STORAGE_KEY = 'online_store_cart_v1';
 function loadSavedCart(){
  try {
@@ -288,6 +289,7 @@ function ensureCustomerModal(){
   const newAddressButton=event.target.closest('[data-customer-new-address]');if(newAddressButton)showCustomerAddressForm(newAddressButton.dataset.customerNewAddress==='checkout');
   if(event.target.closest('[data-customer-logout]')){customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin();}
   if(event.target.closest('[data-customer-orders]'))showCustomerOrders();
+  const invoiceButton=event.target.closest('[data-customer-invoice]');if(invoiceButton)printCustomerInvoice(invoiceButton.dataset.customerInvoice);
   if(event.target.closest('[data-customer-wishlist]'))showCustomerWishlist();
   const wishlistRemove=event.target.closest('[data-wishlist-remove]');if(wishlistRemove){try{await customerRequest('/api/customer/wishlist/'+Number(wishlistRemove.dataset.wishlistRemove),{method:'DELETE'});wishlistIds.delete(Number(wishlistRemove.dataset.wishlistRemove));showCustomerWishlist();showToast('محصول از علاقه‌مندی‌ها حذف شد.')}catch(error){customerModal.querySelector('.customer-modal-error').textContent=error.message}}
   if(event.target.closest('[data-customer-support]'))showCustomerSupport();
@@ -343,14 +345,26 @@ async function showCustomerOrders(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='سفارش‌های من';
  try{
   const data=await customerRequest('/api/customer/orders');
-  customerModal.querySelector('.customer-modal-body').innerHTML=(data.items||[]).map(order=>{
+  customerOrdersCache=Array.isArray(data.items)?data.items:[];
+  customerModal.querySelector('.customer-modal-body').innerHTML=customerOrdersCache.map(order=>{
    const quoteStatus=order.shipping_quote_status||'awaiting_store_quote';
    const quoteText={awaiting_store_quote:'در انتظار تعیین هزینه ارسال فروشگاه',pending_customer:'هزینه ارسال در انتظار تأیید شما',accepted:'هزینه ارسال تأیید شده',rejected:'هزینه ارسال رد شده'}[quoteStatus]||quoteStatus;
    const quoteActions=quoteStatus==='pending_customer'?'<div class="customer-quote-actions"><button type="button" data-customer-quote="accepted" data-order-id="'+Number(order.id)+'">تأیید هزینه ارسال</button><button type="button" class="customer-secondary" data-customer-quote="rejected" data-order-id="'+Number(order.id)+'">رد هزینه ارسال</button></div>':'';
    const cancelAction=['pending_review','awaiting_payment'].includes(order.status)&&order.payment_status==='unpaid'?'<button type="button" class="customer-secondary" data-customer-cancel="'+Number(order.id)+'">لغو سفارش</button>':'';
-   return '<article class="customer-order"><strong>'+escapeText(order.order_number)+'</strong><span>'+escapeText(order.status)+'</span><p>مبلغ کالاها: '+money(Number(order.subtotal_toman)||0)+' تومان</p><p>هزینه ارسال: '+money(Number(order.shipping_fee_toman)||0)+' تومان</p><p>مبلغ نهایی: <b>'+money(Number(order.total_toman)||0)+' تومان</b></p><p class="customer-quote-status">'+escapeText(quoteText)+'</p>'+(order.shipping_quote_note?'<p>'+escapeText(order.shipping_quote_note)+'</p>':'')+quoteActions+cancelAction+'<div>'+((order.items||[]).map(item=>'<div class="customer-order-line">'+escapeText(item.product_name)+' × '+money(item.quantity)+(item.variant?' — '+escapeText(item.variant):'')+(order.status==='delivered'?'<div><button type="button" class="customer-secondary" data-customer-review="'+Number(item.id)+'">ثبت نظر</button></div>':'')+'</div>').join(''))+'</div>'+(order.status==='delivered'?'<button type="button" class="customer-secondary" data-customer-return="'+Number(order.id)+'">درخواست مرجوعی</button>':'')+'</article>';
+   const statusLabels={pending_review:'در انتظار بررسی فروشگاه',awaiting_payment:'در انتظار پرداخت',processing:'در حال آماده‌سازی',shipped:'ارسال‌شده',delivered:'تحویل‌شده',cancelled:'لغوشده',returned:'مرجوع‌شده'};
+   const statusText=statusLabels[order.status]||'در حال پیگیری';
+   return '<article class="customer-order"><strong>'+escapeText(order.order_number)+'</strong><span>'+escapeText(statusText)+'</span><p>مبلغ کالاها: '+money(Number(order.subtotal_toman)||0)+' تومان</p><p>هزینه ارسال: '+money(Number(order.shipping_fee_toman)||0)+' تومان</p><p>مبلغ نهایی: <b>'+money(Number(order.total_toman)||0)+' تومان</b></p><p class="customer-quote-status">'+escapeText(quoteText)+'</p>'+(order.shipping_quote_note?'<p>'+escapeText(order.shipping_quote_note)+'</p>':'')+quoteActions+cancelAction+'<div>'+((order.items||[]).map(item=>'<div class="customer-order-line">'+escapeText(item.product_name)+' × '+money(item.quantity)+(item.variant?' — '+escapeText(item.variant):'')+(order.status==='delivered'?'<div><button type="button" class="customer-secondary" data-customer-review="'+Number(item.id)+'">ثبت نظر</button></div>':'')+'</div>').join(''))+'</div>'+(order.status==='delivered'?'<button type="button" class="customer-secondary" data-customer-return="'+Number(order.id)+'">درخواست مرجوعی</button>':'')+'<button type="button" class="customer-secondary" data-customer-invoice="'+Number(order.id)+'">مشاهده / چاپ فاکتور</button></article>';
   }).join('')||'<p>هنوز سفارشی ثبت نکرده‌ای.</p>';
  }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
+}
+function printCustomerInvoice(orderId){
+ const order=customerOrdersCache.find(item=>Number(item.id)===Number(orderId));
+ if(!order){showToast('اطلاعات سفارش پیدا نشد؛ فهرست را دوباره باز کن.');return}
+ const printWindow=window.open('','_blank');
+ if(!printWindow){showToast('مرورگر بازشدن پنجره فاکتور را مسدود کرد؛ اجازه بازشدن پنجره را فعال کن.');return}
+ const rows=(order.items||[]).map(item=>'<tr><td>'+escapeText(item.product_name)+'</td><td>'+escapeText(item.sku||'—')+'</td><td>'+money(Number(item.quantity)||0)+'</td><td>'+money(Number(item.unit_price_toman)||0)+'</td><td>'+money(Number(item.line_total_toman)||0)+'</td></tr>').join('');
+ const html='<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاکتور '+escapeText(order.order_number)+'</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#222;margin:28px;line-height:1.8}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin:24px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}th{background:#f3f4f6}.total{font-size:18px;font-weight:bold}.muted{color:#555}@media print{button{display:none}body{margin:0}}</style><h1>فاکتور سفارش اینترنتی</h1><p>شماره سفارش: '+escapeText(order.order_number)+'</p><p>تاریخ ثبت: '+escapeText(new Date(order.created_at).toLocaleString('fa-IR'))+'</p><p>وضعیت: '+escapeText(order.status)+'</p><table><thead><tr><th>کالا</th><th>کد کالا</th><th>تعداد</th><th>قیمت واحد (تومان)</th><th>جمع (تومان)</th></tr></thead><tbody>'+rows+'</tbody></table><p>جمع کالاها: '+money(Number(order.subtotal_toman)||0)+' تومان</p><p>هزینه ارسال: '+money(Number(order.shipping_fee_toman)||0)+' تومان</p><p>تخفیف: '+money(Number(order.discount_toman)||0)+' تومان</p><p class="total">مبلغ نهایی: '+money(Number(order.total_toman)||0)+' تومان</p><p class="muted">این برگه خلاصه سفارش ثبت‌شده است و رسید پرداخت بانکی محسوب نمی‌شود.</p><button onclick="window.print()">چاپ / ذخیره PDF</button></html>';
+ printWindow.document.open();printWindow.document.write(html);printWindow.document.close();
 }
 async function respondToShippingQuote(orderId,decision){
  try{await customerRequest('/api/customer/orders/'+Number(orderId)+'/shipping-quote',{method:'POST',body:JSON.stringify({decision})});showToast(decision==='accepted'?'هزینه ارسال را تأیید کردی.':'هزینه ارسال را رد کردی.');showCustomerOrders()}
