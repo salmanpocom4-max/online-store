@@ -312,3 +312,12 @@ assert.match(productImportsSource, /30 \* 60 \* 1000/);
 assert.match(adminUi, /basalamBoothUrl/);
 assert.match(adminUi, /fetchBasalamBoothButton/);
 console.log('Basalam public booth extraction, signed preview and zero-stock safeguards assertions passed.');
+
+const { parseBoothUrl } = require('../src/basalam-public-import');
+assert.equal(parseBoothUrl('https://basalam.com/motortaybad'), 'motortaybad');
+assert.equal(parseBoothUrl('https://www.basalam.com/motortaybad'), 'motortaybad');
+assert.throws(() => parseBoothUrl('http://basalam.com/motortaybad'));
+assert.throws(() => parseBoothUrl('https://basalam.com.evil.example/motortaybad'));
+assert.throws(() => parseBoothUrl('https://basalam.com/motortaybad/product/1'));
+assert.throws(() => parseBoothUrl('https://basalam.com/motortaybad?next=https://evil.example'));
+console.log('Basalam booth URL allowlist and SSRF guard assertions passed.');

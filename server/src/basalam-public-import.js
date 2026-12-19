@@ -47,10 +47,25 @@ async function getJson(host, path, query = {}) {
       : 'دریافت اطلاعات غرفه از باسلام ناموفق بود (HTTP ' + response.status + ').';
     throw Object.assign(new Error(message), { status: response.status === 429 ? 429 : 502 });
   }
-  const text = await response.text();
-  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
+  const declaredLength = Number(response.headers.get('content-length') || 0);
+  if (declaredLength > MAX_BODY_BYTES) {
     throw Object.assign(new Error('پاسخ باسلام بیش از اندازه بزرگ بود و برای امنیت متوقف شد.'), { status: 502 });
   }
+  const reader = response.body?.getReader();
+  if (!reader) throw Object.assign(new Error('پاسخ باسلام خالی بود.'), { status: 502 });
+  const chunks = [];
+  let receivedBytes = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    receivedBytes += part.value.byteLength;
+    if (receivedBytes > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw Object.assign(new Error('پاسخ باسلام بیش از اندازه بزرگ بود و برای امنیت متوقف شد.'), { status: 502 });
+    }
+    chunks.push(Buffer.from(part.value));
+  }
+  const text = Buffer.concat(chunks).toString('utf8');
   try { return JSON.parse(text); }
   catch (_error) { throw Object.assign(new Error('پاسخ باسلام در قالب اطلاعات قابل‌خواندن نبود.'), { status: 502 }); }
 }
