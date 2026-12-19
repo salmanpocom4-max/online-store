@@ -162,3 +162,10 @@ The generic worker posts JSON `{ "to": "...", "subject": "...", "message": "..."
 - Return lifecycle: approve request → record physical receipt and resolution → optionally restock only after an explicit resalable-item confirmation → record a manually completed refund with a real transfer reference. The system never claims to transfer money automatically.
 - Online payment remains disabled. `database/migrations/20261222_checkout_returns_payments.sql` creates provider-neutral payment-attempt storage. See `PAYMENT_GATEWAY.md` for the backend adapter contract, currency handling, callback verification, and secret-management requirements. Zarinpal is only a possible provider; no merchant credentials or provider-specific behavior are assumed.
 - No migration has been applied to a live database, no gateway credentials have been configured, and no production deployment has occurred.
+
+## Product image uploads
+- Admin endpoint: `POST /api/admin/products/:id/images/upload` using multipart form field `image`; optional fields: `alt_text`, `source_url`, `rights_status`, `rights_note`, `sort_order`, and `is_primary`.
+- Allowed image formats are JPEG, PNG, and WebP only; each file is limited to 8 MiB. The server checks the file signature as well as the declared MIME type. SVG and arbitrary file uploads are not accepted.
+- Files are stored outside the database in `server/uploads/products` by default. Configure `PRODUCT_IMAGE_UPLOAD_DIR` to a persistent mounted directory in production. Configure `PUBLIC_BASE_URL` to the canonical HTTPS API origin when behind a reverse proxy or load balancer.
+- Public image URLs are served under `/uploads/products/`. Back up this directory together with PostgreSQL; database backups alone do not include image bytes. Do not use ephemeral container storage for production uploads.
+- Archived images are hidden from the product gallery but their files and database records are intentionally retained. No image cleanup or hard-delete job is enabled.
