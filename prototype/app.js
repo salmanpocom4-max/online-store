@@ -241,9 +241,12 @@ function ensureCustomerModal(){
     await refreshWishlist();
     if(pendingWishlistProductId){const pending=pendingWishlistProductId;pendingWishlistProductId=0;await customerRequest('/api/customer/wishlist',{method:'POST',body:JSON.stringify({product_id:pending})});wishlistIds.add(pending);showToast('محصول به علاقه‌مندی‌های حساب شما اضافه شد.');}
     customerModal.querySelector('.customer-modal-note').textContent='ورود با موفقیت انجام شد.';
-    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button><button type="button" class="customer-secondary" data-customer-wishlist>علاقه‌مندی‌های من</button><button type="button" class="customer-secondary" data-customer-orders>سفارش‌های من</button><button type="button" class="customer-secondary" data-customer-support>پشتیبانی</button><button type="button" class="customer-secondary" data-customer-wholesale>درخواست همکاری عمده</button>';
+    customerModal.querySelector('.customer-modal-body').innerHTML='<p class="customer-success">شماره موبایل تأیید شد.</p><button type="button" data-customer-checkout>ادامه ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-profile>پروفایل من</button><button type="button" class="customer-secondary" data-customer-addresses>مدیریت نشانی‌ها</button><button type="button" class="customer-secondary" data-customer-wishlist>علاقه‌مندی‌های من</button><button type="button" class="customer-secondary" data-customer-orders>سفارش‌های من</button><button type="button" class="customer-secondary" data-customer-support>پشتیبانی</button><button type="button" class="customer-secondary" data-customer-wholesale>درخواست همکاری عمده</button>';
     showToast('ورود مشتری با موفقیت انجام شد.');
     if(customerAfterLogin==='checkout')startCustomerCheckout();
+   }else if(form.dataset.customerForm==='profile-update'){
+    const data=await customerRequest('/api/customer/me',{method:'PATCH',body:JSON.stringify({full_name:form.elements.full_name.value})});
+    showToast(data.message||'پروفایل ذخیره شد.');showCustomerProfile();
    }else if(form.dataset.customerForm==='save-address'){
     const payload=Object.fromEntries(new FormData(form).entries());
     const address=await customerRequest('/api/customer/addresses',{method:'POST',body:JSON.stringify(payload)});
@@ -281,6 +284,7 @@ function ensureCustomerModal(){
   if(event.target.closest('[data-guest-checkout]'))showGuestCheckoutForm();
   if(event.target.closest('[data-account-checkout]')){customerAfterLogin='checkout';showCustomerLogin();}
   if(event.target.closest('[data-customer-addresses]'))showCustomerAddresses();
+  if(event.target.closest('[data-customer-profile]'))showCustomerProfile();
   const newAddressButton=event.target.closest('[data-customer-new-address]');if(newAddressButton)showCustomerAddressForm(newAddressButton.dataset.customerNewAddress==='checkout');
   if(event.target.closest('[data-customer-logout]')){customerToken='';sessionStorage.removeItem('store_customer_token');showCustomerLogin();}
   if(event.target.closest('[data-customer-orders]'))showCustomerOrders();
@@ -304,6 +308,14 @@ function showCustomerLogin(){
  customerModal.querySelector('.customer-modal-note').textContent='شماره موبایل ایران را وارد کن تا کد یک‌بارمصرف برایت ارسال شود.';
  customerModal.querySelector('.customer-modal-error').textContent='';
  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
+}
+async function showCustomerProfile(){
+ openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='پروفایل من';
+ customerModal.querySelector('.customer-modal-error').textContent='';
+ try{
+  const data=await customerRequest('/api/customer/me'),customer=data.customer||{};
+  customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="profile-update"><label>نام و نام خانوادگی<input name="full_name" maxlength="120" value="'+escapeText(customer.full_name||'')+'" placeholder="نام شما"></label><label>شماره موبایل تأییدشده<input value="'+escapeText(customer.phone||'')+'" readonly></label><button type="submit">ذخیره پروفایل</button></form>';
+ }catch(error){customerModal.querySelector('.customer-modal-error').textContent=error.message}
 }
 async function showCustomerWishlist(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='علاقه‌مندی‌های من';
