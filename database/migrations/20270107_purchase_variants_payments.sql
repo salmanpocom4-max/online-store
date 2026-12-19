@@ -4,9 +4,18 @@ ALTER TABLE purchase_order_items
   ALTER COLUMN product_id DROP NOT NULL;
 ALTER TABLE purchase_order_items
   ADD COLUMN IF NOT EXISTS variant_id BIGINT REFERENCES product_variants(id) ON DELETE RESTRICT;
-ALTER TABLE purchase_order_items
-  ADD CONSTRAINT purchase_order_items_product_or_variant_check
-  CHECK ((product_id IS NOT NULL)::int + (variant_id IS NOT NULL)::int = 1);
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname='purchase_order_items_product_or_variant_check'
+      AND conrelid='purchase_order_items'::regclass
+  ) THEN
+    ALTER TABLE purchase_order_items
+      ADD CONSTRAINT purchase_order_items_product_or_variant_check
+      CHECK ((product_id IS NOT NULL)::int + (variant_id IS NOT NULL)::int = 1);
+  END IF;
+END $;
 
 CREATE INDEX IF NOT EXISTS idx_purchase_order_items_variant
   ON purchase_order_items(variant_id) WHERE variant_id IS NOT NULL;
