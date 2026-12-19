@@ -1585,9 +1585,38 @@ $('refreshWarehouseTransfersButton').addEventListener('click',async()=>{try{awai
 
 let purchaseSuppliers=[],purchaseProducts=[],purchaseLocations=[];
 function purchaseStatusText(status){return ({ordered:'در انتظار دریافت',partially_received:'دریافت‌شده به‌صورت جزئی',received:'دریافت کامل'})[status]||status}
+function purchaseOptionsText(values){if(!values||typeof values!=='object')return '';return Object.entries(values).map(([k,v])=>k+': '+v).join('، ')}
+function addPurchaseOrderLine(){
+ const host=$('purchaseOrderLines'),row=document.createElement('div');row.className='sub-card purchase-order-line';row.style.cssText='display:grid;gap:8px;padding:10px';
+ const grid=document.createElement('div');grid.className='grid';
+ const productLabel=document.createElement('label');productLabel.className='field';productLabel.textContent='محصول اصلی';
+ const product=document.createElement('select');product.className='purchase-line-product';product.innerHTML='<option value="">انتخاب محصول</option>';
+ purchaseProducts.filter(x=>x.is_active).forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=(p.sku?p.sku+' · ':'')+p.name;product.append(o)});
+ productLabel.append(product);
+ const variantLabel=document.createElement('label');variantLabel.className='field';variantLabel.textContent='تنوع (در صورت وجود)';
+ const variant=document.createElement('select');variant.className='purchase-line-variant';variant.innerHTML='<option value="">خود محصول / بدون تنوع</option>';variant.disabled=true;variantLabel.append(variant);
+ const quantityLabel=document.createElement('label');quantityLabel.className='field';quantityLabel.textContent='تعداد سفارش';
+ const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.max='1000000';quantity.step='1';quantity.value='1';quantity.className='purchase-line-quantity';quantityLabel.append(quantity);
+ const costLabel=document.createElement('label');costLabel.className='field';costLabel.textContent='بهای خرید هر واحد (تومان، محرمانه)';
+ const cost=document.createElement('input');cost.type='number';cost.min='0';cost.step='1';cost.className='purchase-line-cost';costLabel.append(cost);
+ grid.append(productLabel,variantLabel,quantityLabel,costLabel);row.append(grid);
+ const actions=document.createElement('div');actions.className='actions';const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='حذف این قلم';remove.addEventListener('click',()=>{if(host.children.length>1)row.remove();else showStatus('purchaseOrderCreateStatus','سفارش باید حداقل یک قلم داشته باشد.')});actions.append(remove);row.append(actions);host.append(row);
+ product.addEventListener('change',async()=>{
+  variant.innerHTML='<option value="">خود محصول / بدون تنوع</option>';variant.disabled=true;
+  if(!product.value)return;
+  try{
+   const result=await request('/api/admin/products/'+product.value+'/variants');
+   const variants=result.items||result.variants||[];
+   variants.forEach(v=>{const option=document.createElement('option');option.value=String(v.id);option.textContent=(v.sku?v.sku+' · ':'')+purchaseOptionsText(v.option_values);variant.append(option)});
+   variant.disabled=variants.length===0;
+   if(variants.length)showStatus('purchaseOrderCreateStatus','این محصول '+variants.length+' تنوع فعال دارد؛ می‌توانی خود محصول یا یک تنوع مشخص را انتخاب کنی.');
+  }catch(e){showStatus('purchaseOrderCreateStatus','دریافت تنوع‌های محصول ناموفق بود: '+e.message)}
+ });
+}
 async function loadPurchaseWorkspace(){
  const manager=['owner','manager'].includes(currentAdmin?.role);
  $('purchaseManagerFields').classList.toggle('hidden',!manager);
+ $('supplierPayablesPanel').classList.toggle('hidden',!manager);
  showStatus('purchaseOrdersStatus','در حال دریافت سفارش‌های خرید و محل‌های انبار...');
  try{
   const [orders,locations]=await Promise.all([request('/api/admin/purchase-orders'),request('/api/admin/warehouse-locations')]);
@@ -1599,12 +1628,25 @@ async function loadPurchaseWorkspace(){
    const [suppliers,products]=await Promise.all([request('/api/admin/suppliers'),request('/api/admin/products?limit=100')]);
    purchaseSuppliers=suppliers.items||[];purchaseProducts=products.items||[];
    $('purchaseSupplierSelect').innerHTML='<option value="">انتخاب تأمین‌کننده</option>'+purchaseSuppliers.filter(x=>x.is_active).map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');
-   $('purchaseProductSelect').innerHTML='<option value="">انتخاب محصول</option>'+purchaseProducts.filter(x=>x.is_active).map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml((x.sku?x.sku+' · ':'')+x.name)+'</option>').join('');
+   if(!$('purchaseOrderLines').children.length)addPurchaseOrderLine();
+   renderSupplierPayables(await request('/api/admin/supplier-payables'));
    showStatus('purchaseSupplierStatus',purchaseSuppliers.length+' تأمین‌کننده دریافت شد.');
   }
   renderPurchaseOrders(orders.items||[]);
-  showStatus('purchaseOrdersStatus',(orders.items||[]).length+' سفارش خرید دریافت شد. مبالغ محرمانه فقط برای مدیران نمایش داده می‌شود.');
+  showStatus('purchaseOrdersStatus',(orders.items||[]).length+' سفارش خرید دریافت شد. مبالغ و بهای خرید فقط برای مدیران نمایش داده می‌شود.');
  }catch(e){showStatus('purchaseOrdersStatus','دریافت اطلاعات خرید ناموفق بود: '+e.message)}
+}
+function renderSupplierPayables(data){
+ const host=$('supplierPayablesList');host.innerHTML='';
+ const items=data.items||[];
+ if(!items.length){host.textContent='در حال حاضر بدهی ثبت‌شده‌ای به تأمین‌کنندگان وجود ندارد.';showStatus('supplierPayablesStatus','گزارش بدهی تأمین‌کنندگان به‌روز است.');return}
+ for(const item of items){
+  const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0';
+  const name=document.createElement('strong');name.textContent=item.supplier_name+' · '+Number(item.orders_count)+' سفارش';
+  const amount=document.createElement('span');amount.textContent='مانده بدهی: '+toman(Number(item.payable_toman))+' تومان';
+  row.append(name,amount);host.append(row);
+ }
+ showStatus('supplierPayablesStatus',items.length+' تأمین‌کننده دارای مانده بدهی هستند.');
 }
 function renderPurchaseOrders(items){
  const host=$('purchaseOrdersList');host.innerHTML='';
@@ -1613,13 +1655,13 @@ function renderPurchaseOrders(items){
   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px';
   const lines=order.items||[],manager=['owner','manager'].includes(currentAdmin?.role);
   const heading=document.createElement('strong');heading.textContent=order.purchase_number+' · '+(order.supplier_name||'تأمین‌کننده نامشخص')+' · '+purchaseStatusText(order.status);
-  const summary=document.createElement('small');summary.className='muted';summary.textContent='ثبت: '+new Date(order.created_at).toLocaleString('fa-IR')+(manager?' · جمع سفارش: '+toman(order.subtotal_toman):'');
+  const summary=document.createElement('small');summary.className='muted';summary.textContent='ثبت: '+new Date(order.created_at).toLocaleString('fa-IR')+(manager?' · جمع سفارش: '+toman(Number(order.subtotal_toman))+' · پرداخت‌شده: '+toman(Number(order.paid_toman||0))+' · مانده: '+toman(Number(order.remaining_toman||0)):'');
   card.append(heading,summary);
   const list=document.createElement('div');list.style.cssText='display:grid;gap:7px';
   lines.forEach(line=>{
    const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:7px';
    const info=document.createElement('div');info.style.cssText='font-size:12px;overflow-wrap:anywhere';
-   info.textContent=(line.product_name||'محصول')+' · سفارش: '+Number(line.quantity_ordered)+' · دریافت‌شده: '+Number(line.quantity_received)+' · باقی‌مانده: '+Math.max(0,Number(line.quantity_ordered)-Number(line.quantity_received))+(manager&&line.unit_cost_toman!==null?' · بهای واحد: '+toman(line.unit_cost_toman):'');
+   info.textContent=(line.product_name||'محصول')+(line.variant_id?' · تنوع: '+purchaseOptionsText(line.option_values):'')+' · سفارش: '+Number(line.quantity_ordered)+' · دریافت‌شده: '+Number(line.quantity_received)+' · باقی‌مانده: '+Math.max(0,Number(line.quantity_ordered)-Number(line.quantity_received))+(manager&&line.unit_cost_toman!==null?' · بهای واحد: '+toman(Number(line.unit_cost_toman)):'');
    const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(0,Number(line.quantity_ordered)-Number(line.quantity_received)));input.step='1';input.placeholder='تعداد دریافتی';input.dataset.receiveLine=String(line.id);input.style.cssText='width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px';input.disabled=order.status==='received'||Number(input.max)===0;
    row.append(info,input);list.append(row);
   });
@@ -1627,11 +1669,18 @@ function renderPurchaseOrders(items){
   if(order.status!=='received'){
    const button=document.createElement('button');button.type='button';button.textContent='ثبت دریافت انتخاب‌شده';button.dataset.receiveOrder=String(order.id);card.append(button);
   }
+  if(manager&&Number(order.remaining_toman)>0&&order.status!=='cancelled'){
+   const payment=document.createElement('div');payment.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:8px';
+   const amountLabel=document.createElement('label');amountLabel.className='field';amountLabel.textContent='مبلغ پرداختی (تومان)';const amount=document.createElement('input');amount.type='number';amount.min='1';amount.max=String(order.remaining_toman);amount.step='1';amount.dataset.paymentAmount='';amountLabel.append(amount);
+   const refLabel=document.createElement('label');refLabel.className='field';refLabel.textContent='شماره پیگیری (اختیاری)';const ref=document.createElement('input');ref.maxLength=120;ref.dataset.paymentReference='';refLabel.append(ref);
+   const pay=document.createElement('button');pay.type='button';pay.textContent='ثبت پرداخت';pay.dataset.payOrder=String(order.id);payment.append(amountLabel,refLabel,pay);card.append(payment);
+  }
   host.append(card);
  }
 }
 $('refreshPurchaseOrdersButton').addEventListener('click',loadPurchaseWorkspace);
 $('refreshPurchaseSuppliersButton').addEventListener('click',loadPurchaseWorkspace);
+$('addPurchaseOrderLineButton').addEventListener('click',()=>{if($('purchaseOrderLines').children.length>=100){showStatus('purchaseOrderCreateStatus','حداکثر ۱۰۰ قلم در هر سفارش مجاز است.');return}addPurchaseOrderLine()});
 $('createPurchaseSupplierButton').addEventListener('click',async()=>{
  const payload={name:$('purchaseSupplierName').value.trim(),phone:$('purchaseSupplierPhone').value.trim(),contact_name:$('purchaseSupplierContact').value.trim(),email:$('purchaseSupplierEmail').value.trim()};
  if(!payload.name){showStatus('purchaseSupplierStatus','نام تأمین‌کننده الزامی است.');return}
@@ -1639,13 +1688,31 @@ $('createPurchaseSupplierButton').addEventListener('click',async()=>{
  catch(e){showStatus('purchaseSupplierStatus','ثبت تأمین‌کننده ناموفق بود: '+e.message)}
 });
 $('createPurchaseOrderButton').addEventListener('click',async()=>{
- const supplier_id=Number($('purchaseSupplierSelect').value),product_id=Number($('purchaseProductSelect').value),quantity_ordered=Number(importDigits($('purchaseQuantity').value)),unit_cost_toman=Number(importDigits($('purchaseUnitCost').value));
- if(!Number.isSafeInteger(supplier_id)||supplier_id<1||!Number.isSafeInteger(product_id)||product_id<1||!Number.isSafeInteger(quantity_ordered)||quantity_ordered<1||quantity_ordered>1000000||!Number.isSafeInteger(unit_cost_toman)||unit_cost_toman<0){showStatus('purchaseOrderCreateStatus','تأمین‌کننده، محصول، تعداد و بهای خرید معتبر را وارد کن.');return}
- if(!confirm('سفارش خرید با بهای داخلی ثبت شود؟ بهای خرید فقط برای مدیران قابل مشاهده خواهد بود.'))return;
- try{const r=await request('/api/admin/purchase-orders',{method:'POST',body:JSON.stringify({supplier_id,items:[{product_id,quantity_ordered,unit_cost_toman}],notes:$('purchaseOrderNote').value.trim()})});showStatus('purchaseOrderCreateStatus','سفارش '+r.item.purchase_number+' ثبت شد.');$('purchaseQuantity').value='';$('purchaseUnitCost').value='';$('purchaseOrderNote').value='';await loadPurchaseWorkspace()}
+ const supplier_id=Number($('purchaseSupplierSelect').value),rows=[...$('purchaseOrderLines').querySelectorAll('.purchase-order-line')];
+ if(!Number.isSafeInteger(supplier_id)||supplier_id<1||!rows.length){showStatus('purchaseOrderCreateStatus','تأمین‌کننده و حداقل یک قلم لازم است.');return}
+ const items=[];
+ for(const row of rows){
+  const product_id=Number(row.querySelector('.purchase-line-product').value),variant_id=Number(row.querySelector('.purchase-line-variant').value)||null;
+  const quantity_ordered=Number(importDigits(row.querySelector('.purchase-line-quantity').value)),unit_cost_toman=Number(importDigits(row.querySelector('.purchase-line-cost').value));
+  if(!Number.isSafeInteger(product_id)||product_id<1||!Number.isSafeInteger(quantity_ordered)||quantity_ordered<1||quantity_ordered>1000000||!Number.isSafeInteger(unit_cost_toman)||unit_cost_toman<0){showStatus('purchaseOrderCreateStatus','در هر قلم محصول، تعداد و بهای خرید معتبر را تکمیل کن.');return}
+  items.push({...(variant_id?{variant_id}:{product_id}),quantity_ordered,unit_cost_toman});
+ }
+ if(items.length>100){showStatus('purchaseOrderCreateStatus','حداکثر ۱۰۰ قلم مجاز است.');return}
+ if(!confirm('سفارش خرید با '+items.length+' قلم و بهای داخلی ثبت شود؟ بهای خرید فقط برای مدیران قابل مشاهده خواهد بود.'))return;
+ try{const r=await request('/api/admin/purchase-orders',{method:'POST',body:JSON.stringify({supplier_id,items,notes:$('purchaseOrderNote').value.trim()})});showStatus('purchaseOrderCreateStatus','سفارش '+r.item.purchase_number+' با '+items.length+' قلم ثبت شد.');$('purchaseOrderNote').value='';$('purchaseOrderLines').innerHTML='';addPurchaseOrderLine();await loadPurchaseWorkspace()}
  catch(e){showStatus('purchaseOrderCreateStatus','ثبت سفارش خرید ناموفق بود: '+e.message)}
 });
 $('purchaseOrdersList').addEventListener('click',async e=>{
+ const pay=e.target.closest('[data-pay-order]');
+ if(pay){
+  const card=pay.closest('article'),amount=Number(importDigits(card.querySelector('[data-payment-amount]').value)),reference=card.querySelector('[data-payment-reference]').value.trim();
+  if(!Number.isSafeInteger(amount)||amount<1){showStatus('purchaseOrdersStatus','مبلغ پرداخت معتبر را وارد کن.');return}
+  if(!confirm('پرداخت '+toman(amount)+' تومان برای این سفارش ثبت شود؟'))return;
+  pay.disabled=true;
+  try{const result=await request('/api/admin/purchase-orders/'+pay.dataset.payOrder+'/payments',{method:'POST',body:JSON.stringify({amount_toman:amount,payment_method:'bank_transfer',reference})});showStatus('purchaseOrdersStatus','پرداخت ثبت شد. مانده این سفارش: '+toman(Number(result.remaining_toman))+' تومان.');await loadPurchaseWorkspace()}
+  catch(error){showStatus('purchaseOrdersStatus','ثبت پرداخت ناموفق بود: '+error.message);pay.disabled=false}
+  return;
+ }
  const button=e.target.closest('[data-receive-order]');if(!button)return;
  const card=button.closest('article'),items=[...card.querySelectorAll('[data-receive-line]')].map(input=>({id:Number(input.dataset.receiveLine),quantity_received:Number(importDigits(input.value))})).filter(x=>x.quantity_received>0);
  const location_id=Number($('purchaseReceiveLocation').value);
@@ -1656,6 +1723,7 @@ $('purchaseOrdersList').addEventListener('click',async e=>{
  try{const result=await request('/api/admin/purchase-orders/'+button.dataset.receiveOrder+'/receive',{method:'POST',body:JSON.stringify({location_id,items,supplier_delivery_note:$('purchaseDeliveryNote').value.trim(),note:$('purchaseReceiptNote').value.trim()})});showStatus('purchaseOrdersStatus',result.message+' شماره رسید: '+result.receipt_id);$('purchaseDeliveryNote').value='';$('purchaseReceiptNote').value='';await loadPurchaseWorkspace()}
  catch(error){showStatus('purchaseOrdersStatus','ثبت رسید انجام نشد: '+error.message);button.disabled=false}
 });
+
 
 </script>
 </body></html>
