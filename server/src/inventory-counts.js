@@ -33,6 +33,14 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
+      if (categoryId !== null) {
+        const category = await client.query('SELECT id FROM categories WHERE id=$1 AND is_active=TRUE', [categoryId]);
+        if (!category.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'دسته‌بندی فعال پیدا نشد.' }); }
+      }
+      if (assignedTo !== null) {
+        const staff = await client.query("SELECT id FROM admins WHERE id=$1 AND is_active=TRUE AND role='warehouse'", [assignedTo]);
+        if (!staff.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'فقط کارمند فعال با نقش انبار قابل تخصیص است.' }); }
+      }
       const session = await client.query(
         'INSERT INTO inventory_count_sessions(note,created_by,scope_category_id,assigned_to,location_label) VALUES($1,$2,$3,$4,$5) RETURNING id,status,note,created_at,scope_category_id,assigned_to,location_label',
         [note || null, req.admin.sub, categoryId, assignedTo, locationLabel || null]
