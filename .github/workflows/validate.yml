@@ -81,6 +81,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          # The hosted Ubuntu runner may include a Microsoft package source that
+          # returns HTTP 403. It is not needed for PostgreSQL client installation.
+          # Remove only that source from this disposable CI runner, not the repository
+          # or any production machine.
+          for source in $(grep -rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true); do
+            sudo rm -f "$source"
+          done
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Apply base schema to disposable test database
