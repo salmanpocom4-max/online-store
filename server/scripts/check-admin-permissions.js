@@ -198,7 +198,7 @@ assert.match(purchaseOperations, /INSERT INTO admin_audit_logs/);
 assert.match(purchaseReceiptMigration, /CREATE TABLE IF NOT EXISTS purchase_order_receipts/);
 assert.match(purchaseReceiptMigration, /CREATE TABLE IF NOT EXISTS purchase_order_receipt_items/);
 assert.match(purchaseReceiptMigration, /ON DELETE RESTRICT/);
-assert.doesNotMatch(purchaseOperations.slice(purchaseOperations.indexOf("router.post('/api/admin/purchase-orders/:id/receive'"), purchaseOperations.indexOf("router.get('/api/admin/purchase-orders/:id/receipts'")), /unit_cost_toman|subtotal_toman|cost_price_toman|profit/);
+assert.doesNotMatch(purchaseOperations.slice(purchaseOperations.indexOf("router.post('/api/admin/purchase-orders/:id/receive'"), purchaseOperations.indexOf("router.post('/api/admin/purchase-orders/:id/payments'")), /unit_cost_toman|subtotal_toman|cost_price_toman|profit/);
 const purchaseAdminUi = fs.readFileSync('prototype/admin-live.html', 'utf8');
 assert.match(purchaseAdminUi, /data-kind="purchases"/);
 assert.match(purchaseAdminUi, /purchaseManagerFields/);
