@@ -429,19 +429,25 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
             );
           }
           if (delta < 0) {
-            const source = await client.query(
+            const sources = await client.query(
               `WITH RECURSIVE location_scope(id) AS (
                  SELECT id FROM warehouse_locations WHERE id=$1
                  UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
                )
                SELECT wls.id,wls.quantity FROM warehouse_location_stock wls
                WHERE wls.${isProduct ? 'product_id' : 'variant_id'}=$2
-                 AND wls.location_id IN (SELECT id FROM location_scope) AND wls.quantity >= $3
-               ORDER BY wls.quantity DESC,wls.location_id LIMIT 1 FOR UPDATE`,
-              [session.rows[0].location_id,itemId,-delta]
+                 AND wls.location_id IN (SELECT id FROM location_scope) AND wls.quantity>0
+               ORDER BY wls.quantity DESC,wls.location_id FOR UPDATE`,
+              [session.rows[0].location_id,itemId]
             );
-            if (!source.rowCount) throw new Error('موجودی مکانی برای اعمال اختلاف منفی کافی نیست.');
-            await client.query('UPDATE warehouse_location_stock SET quantity=quantity-$1,updated_at=NOW() WHERE id=$2',[ -delta, source.rows[0].id ]);
+            let remaining = -delta;
+            for (const source of sources.rows) {
+              if (remaining <= 0) break;
+              const take = Math.min(remaining, Number(source.quantity));
+              await client.query('UPDATE warehouse_location_stock SET quantity=quantity-$1,updated_at=NOW() WHERE id=$2',[take,source.id]);
+              remaining -= take;
+            }
+            if (remaining > 0) throw new Error('موجودی مکانی برای اعمال اختلاف منفی کافی نیست.');
           } else if (delta > 0) {
             await client.query(
               `INSERT INTO warehouse_location_stock(location_id,${isProduct ? 'product_id' : 'variant_id'},quantity)
