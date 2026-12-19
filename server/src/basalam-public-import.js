@@ -249,7 +249,10 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
       city: String(vendor.city?.title || '').slice(0, 100)
     },
     booth_product_count: total,
-    scanned_count: unique.length,
+    // Cursor advancement must reflect consumed search slots, not only unique cards.
+    // Basalam may return duplicate rows inside a page; counting those slots avoids
+    // rescanning the same range or skipping products on the next import page.
+    scanned_count: Math.min(Math.max(0, start - offset), Math.max(0, total - offset)),
     extracted_count: validItems.length,
     truncated: total > offset + target,
     variant_product_count: validItems.filter(item => item.variant_count > 0).length,
