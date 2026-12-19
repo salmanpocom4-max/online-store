@@ -13,7 +13,7 @@ function normalizeItem(item, index) {
   }
   const name = cleanText(item.name, 240);
   const sku = cleanText(item.sku, 80) || null;
-  const fallbackSlug = (sku || name).toLowerCase().replace(/[^\\p{L}\\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 220) || 'product';
+  const fallbackSlug = (sku || name).toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 220) || 'product';
   const slug = cleanText(item.slug, 260) || (fallbackSlug + '-' + (index + 1));
   const price = Number(item.price_toman);
   const stock = item.stock_quantity === '' || item.stock_quantity == null ? 0 : Number(item.stock_quantity);
