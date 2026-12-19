@@ -42,6 +42,8 @@ jobs:
           node --check server/scripts/create-owner.js
       - name: Check admin permissions and stock safeguards
         run: node server/scripts/check-admin-permissions.js
+      - name: Check supplier synchronization behavior in isolation
+        run: node server/scripts/check-supplier-sync.js
       - name: Check storefront JavaScript
         run: |
           node --check prototype/app.js
