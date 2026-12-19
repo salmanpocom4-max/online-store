@@ -1,4 +1,5 @@
 const express = require('express');
+const { enqueueOrderNotification } = require('./notification-queue');
 
 module.exports = function createShippingQuotesRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
   const router = express.Router();
@@ -65,11 +66,27 @@ module.exports = function createShippingQuotesRouter({ pool, requireAdmin, allow
       const trackingUrl=typeof body.tracking_url==='string'?body.tracking_url.trim():'';
       if(carrier.length>100||tracking.length>100||trackingUrl.length>500||(trackingUrl&&!/^https:\/\//i.test(trackingUrl))||/[<>\u0000-\u001f]/.test(carrier+tracking)) return res.status(400).json({error:'اطلاعات رهگیری معتبر نیست.'});
       if(!carrier&&!tracking&&!trackingUrl) return res.status(400).json({error:'حداقل یکی از اطلاعات ارسال را وارد کن.'});
-      try {
-        const result=await pool.query('UPDATE orders SET shipping_carrier=$1,tracking_number=$2,tracking_url=$3,shipped_at=COALESCE(shipped_at,NOW()),updated_at=NOW() WHERE id=$4 AND status NOT IN (\'cancelled\',\'returned\') RETURNING id,order_number,status,shipping_carrier,tracking_number,tracking_url,shipped_at',[carrier||null,tracking||null,trackingUrl||null,req.params.id]);
-        if(!result.rowCount) return res.status(404).json({error:'سفارش پیدا نشد یا قابل ارسال نیست.'});
-        res.json({item:result.rows[0],message:'اطلاعات ارسال سفارش ثبت شد.'});
-      } catch(_error) { res.status(503).json({error:'ثبت اطلاعات ارسال ناموفق بود.'}); }
+      let client;
+      try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});}
+      try{
+        await client.query('BEGIN');
+        const current=await client.query('SELECT id,order_number,status,shipping_carrier,tracking_number,tracking_url FROM orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+        if(!current.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'سفارش پیدا نشد.'});}
+        if(['cancelled','returned'].includes(current.rows[0].status)){await client.query('ROLLBACK');return res.status(409).json({error:'سفارش لغوشده یا مرجوع‌شده قابل ارسال نیست.'});}
+        const previous=current.rows[0];
+        const changed=(previous.shipping_carrier||null)!==(carrier||null)||(previous.tracking_number||null)!==(tracking||null)||(previous.tracking_url||null)!==(trackingUrl||null);
+        const updated=await client.query(
+          'UPDATE orders SET shipping_carrier=$1,tracking_number=$2,tracking_url=$3,shipped_at=COALESCE(shipped_at,NOW()),updated_at=NOW() WHERE id=$4 RETURNING id,order_number,status,shipping_carrier,tracking_number,tracking_url,shipped_at',
+          [carrier||null,tracking||null,trackingUrl||null,req.params.id]
+        );
+        let notificationQueued=false;
+        if(changed) notificationQueued=await enqueueOrderNotification(client,req.params.id,'order.tracking_updated',{
+          tracking_number:tracking,carrier,tracking_url:trackingUrl,status:updated.rows[0].status
+        });
+        await client.query('COMMIT');
+        res.json({item:updated.rows[0],notification_queued:notificationQueued,message:'اطلاعات ارسال سفارش ثبت شد.'});
+      }catch(_error){await client.query('ROLLBACK');res.status(503).json({error:'ثبت اطلاعات ارسال ناموفق بود.'});}
+      finally{client.release();}
     });
 
   return router;
