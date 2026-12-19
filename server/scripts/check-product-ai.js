@@ -5,7 +5,8 @@ const {
   parseAssistantContent,
   buildGeminiRequest,
   parseGeminiResponse,
-  GEMINI_MODEL
+  GEMINI_MODEL,
+  getProductAiConfig
 } = require('../src/product-ai');
 
 assert.equal(hasImageSignature(Buffer.from([255,216,255,0]), 'image/jpeg'), true);
@@ -41,6 +42,11 @@ assert.equal(request.contents[0].parts[0].text.includes('چراغ جلو موت�
 assert.deepEqual(request.contents[0].parts[1].inlineData, { mimeType: 'image/jpeg', data: 'YWJj' });
 assert.equal(request.generationConfig.responseMimeType, 'application/json');
 assert.equal(GEMINI_MODEL, 'gemini-3.5-flash-lite');
+assert.deepEqual(getProductAiConfig({}), { provider: 'disabled', enabled: false, configured: false, mode: 'off' });
+assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'local' }), { provider: 'local', enabled: false, configured: false, mode: 'not-installed' });
+assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'gemini' }), { provider: 'gemini', enabled: false, configured: false, mode: 'remote-free-tier-only' });
+assert.deepEqual(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'test-key' }), { provider: 'gemini', enabled: true, configured: true, mode: 'remote-free-tier-only' });
+assert.equal(getProductAiConfig({ PRODUCT_AI_PROVIDER: 'openai', PRODUCT_AI_API_KEY: 'legacy-key' }).enabled, false);
 assert.equal(JSON.stringify(request).includes('"purchase_cost"'), false);
 assert.equal(JSON.stringify(request).includes('"profit_margin"'), false);
 
