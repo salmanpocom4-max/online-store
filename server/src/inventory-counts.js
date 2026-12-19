@@ -71,16 +71,24 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
       );
       const id = session.rows[0].id;
       await client.query(
-        `INSERT INTO inventory_count_items(session_id,item_type,product_id,system_quantity)
+        `WITH RECURSIVE location_scope(id) AS (
+           SELECT id FROM warehouse_locations WHERE id=$4::bigint
+           UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
+         )
+         INSERT INTO inventory_count_items(session_id,item_type,product_id,system_quantity)
          SELECT $1,'product',p.id,p.stock_quantity FROM products p
-         WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3) AND ($4::bigint IS NULL OR p.default_location_id=$4)
+         WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3) AND ($4::bigint IS NULL OR p.default_location_id IN (SELECT id FROM location_scope))
            AND NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)`,
         [id, categoryId, brandId, locationId]
       );
       await client.query(
-        `INSERT INTO inventory_count_items(session_id,item_type,variant_id,system_quantity)
+        `WITH RECURSIVE location_scope(id) AS (
+           SELECT id FROM warehouse_locations WHERE id=$4::bigint
+           UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
+         )
+         INSERT INTO inventory_count_items(session_id,item_type,variant_id,system_quantity)
          SELECT $1,'variant',pv.id,pv.stock_quantity FROM product_variants pv
-         JOIN products p ON p.id=pv.product_id WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3) AND ($4::bigint IS NULL OR pv.default_location_id=$4)`,
+         JOIN products p ON p.id=pv.product_id WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3) AND ($4::bigint IS NULL OR pv.default_location_id IN (SELECT id FROM location_scope))`,
         [id, categoryId, brandId, locationId]
       );
       const totals = await client.query(
