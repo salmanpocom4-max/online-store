@@ -69,6 +69,17 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
         [req.params.id]
       );
       if (!session.rowCount) return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
+      const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+      const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+      const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+      const count = await pool.query(
+        `SELECT COUNT(*)::integer AS total FROM inventory_count_items i
+         LEFT JOIN products p ON p.id=i.product_id
+         LEFT JOIN product_variants v ON v.id=i.variant_id
+         LEFT JOIN products vp ON vp.id=v.product_id
+         WHERE i.session_id=$1 AND ($2='' OR p.name ILIKE '%'||$2||'%' OR vp.name ILIKE '%'||$2||'%' OR COALESCE(p.sku,v.sku,'') ILIKE '%'||$2||'%')`,
+        [req.params.id, search]
+      );
       const items = await pool.query(
         `SELECT i.id,i.item_type,i.system_quantity,i.counted_quantity,i.note,i.counted_at,
           CASE WHEN i.item_type='product' THEN p.name ELSE vp.name END AS product_name,
@@ -78,10 +89,11 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
          LEFT JOIN products p ON p.id=i.product_id
          LEFT JOIN product_variants v ON v.id=i.variant_id
          LEFT JOIN products vp ON vp.id=v.product_id
-         WHERE i.session_id=$1 ORDER BY product_name,sku NULLS LAST,i.id`,
-        [req.params.id]
+         WHERE i.session_id=$1 AND ($2='' OR p.name ILIKE '%'||$2||'%' OR vp.name ILIKE '%'||$2||'%' OR COALESCE(p.sku,v.sku,'') ILIKE '%'||$2||'%')
+         ORDER BY product_name,sku NULLS LAST,i.id LIMIT $3 OFFSET $4`,
+        [req.params.id, search, limit, offset]
       );
-      res.json({ item: session.rows[0], items: items.rows });
+      res.json({ item: session.rows[0], items: items.rows, total: count.rows[0].total, limit, offset });
     } catch (_error) { res.status(500).json({ error: 'دریافت جزئیات شمارش ناموفق بود.' }); }
   });
 
