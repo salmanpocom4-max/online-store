@@ -1393,6 +1393,7 @@ async function loadPhysicalCountPlanningOptions(){
 }
 function applyPhysicalCountRole(){
  const manager=['owner','manager'].includes(currentAdmin?.role);
+ $('warehouseLocationManager').classList.toggle('hidden',!manager);
  $('physicalCountCreateFields').classList.toggle('hidden',!manager);
  $('createPhysicalCountButton').classList.toggle('hidden',!manager);
  $('finalizePhysicalCountButton').classList.toggle('hidden',!manager);
