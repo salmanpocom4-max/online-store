@@ -18,7 +18,7 @@ async function main(){
  const made=await invoke('POST','/api/admin/product-imports/basalam/runs',{body:{booth_url:'https://basalam.com/testbooth',booth_product_count:1000},admin:{sub:7}});assert.equal(made.status,201);assert.equal(made.payload.run.id,12);
  const list=await invoke('GET','/api/admin/product-imports/basalam/runs',{query:{},admin:{sub:7}});assert.equal(list.payload.items[0].imported_count,8);
  const detail=await invoke('GET','/api/admin/product-imports/basalam/runs/:id',{params:{id:'12'},admin:{sub:7}});assert.equal(detail.payload.pages.length,1);
- const changes=await invoke('POST','/api/admin/product-imports/basalam/changes',{body:{booth_url:'https://basalam.com/testbooth',offset:0},admin:{sub:7}});assert.equal(changes.payload.changed_count,4);assert.deepEqual(changes.payload.changes[0].fields.map(x=>x.field),['price','image','description','name']);
+ const changes=await invoke('POST','/api/admin/product-imports/basalam/changes',{body:{booth_url:'https://basalam.com/testbooth',offset:0},admin:{sub:7}});assert.equal(changes.payload.changed_count,1);assert.equal(changes.payload.changes[0].fields.length,4);assert.deepEqual(changes.payload.changes[0].fields.map(x=>x.field),['price','image','description','name']);
  console.log('Basalam history and change-detection checks passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
