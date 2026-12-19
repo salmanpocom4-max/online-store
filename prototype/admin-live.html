@@ -137,6 +137,10 @@
    <label class="field">جست‌وجوی کالا یا کد<input id="physicalCountSearch" maxlength="120" placeholder="نام یا کد فنی"></label>
   </div>
   <div class="actions"><button type="button" id="searchPhysicalCountButton" class="secondary">جست‌وجو</button><button type="button" id="nextPhysicalCountPageButton" class="secondary">ردیف‌های بعدی</button><button type="button" id="finalizePhysicalCountButton" class="danger">تأیید نهایی و اعمال اختلاف‌ها</button></div>
+  <div class="grid" style="margin-top:8px">
+   <label class="field">فایل شمارش CSV (قابل بازکردن با Excel)<input id="physicalCountCsvFile" type="file" accept=".csv,text/csv"></label>
+  </div>
+  <div class="actions"><button type="button" id="exportPhysicalCountCsvButton" class="secondary">خروجی Excel-compatible (CSV)</button><button type="button" id="importPhysicalCountCsvButton" class="secondary">ورود تعدادها از فایل</button></div>
   <div id="physicalCountItemsStatus" class="status"></div>
   <div id="physicalCountItems" style="display:grid;gap:8px;margin-top:10px"></div>
  </div>
@@ -1331,6 +1335,30 @@ $('createPhysicalCountButton').addEventListener('click',async()=>{
 $('refreshPhysicalCountsButton').addEventListener('click',loadPhysicalCountSessions);
 $('searchPhysicalCountButton').addEventListener('click',()=>{physicalCountOffset=0;$('physicalCountItems').innerHTML='';loadPhysicalCountPage(true)});
 $('nextPhysicalCountPageButton').addEventListener('click',()=>loadPhysicalCountPage(false));
+$('exportPhysicalCountCsvButton').addEventListener('click',async()=>{
+ if(!physicalCountId)return;
+ try{
+  const response=await fetch(base()+'/api/admin/inventory-counts/'+physicalCountId+'/export.csv',{headers:{Accept:'text/csv',Authorization:'Bearer '+token}});
+  if(!response.ok){let d={};try{d=await response.json()}catch{}throw new Error(d.error||'دریافت فایل ناموفق بود.')}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='inventory-count-'+physicalCountId+'.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+  showStatus('physicalCountItemsStatus','فایل شمارش دریافت شد. آن را با Excel باز کن و ستون counted_quantity و در صورت اختلاف ستون note را تکمیل کن.');
+ }catch(e){showStatus('physicalCountItemsStatus','خروجی فایل ناموفق بود: '+e.message)}
+});
+$('importPhysicalCountCsvButton').addEventListener('click',async()=>{
+ if(!physicalCountId)return;
+ const file=$('physicalCountCsvFile').files[0];
+ if(!file){showStatus('physicalCountItemsStatus','ابتدا فایل CSV تکمیل‌شده را انتخاب کن.');return}
+ const form=new FormData();form.append('file',file);
+ try{
+  const response=await fetch(base()+'/api/admin/inventory-counts/'+physicalCountId+'/import.csv',{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json'},body:form});
+  let data={};try{data=await response.json()}catch{}
+  if(!response.ok)throw new Error(data.error||'ورود فایل ناموفق بود.');
+  $('physicalCountCsvFile').value='';
+  showStatus('physicalCountItemsStatus',data.message+' · ردیف‌های واردشده: '+Number(data.imported_count||0).toLocaleString('fa-IR'));
+  await loadPhysicalCountPage(true);await loadPhysicalCountSessions();
+ }catch(e){showStatus('physicalCountItemsStatus','ورود فایل ناموفق بود: '+e.message)}
+});
 $('finalizePhysicalCountButton').addEventListener('click',async()=>{
  if(!physicalCountId||physicalCountFinalized)return;
  if(!confirm('آیا همه ردیف‌های این برگه شمارش شده‌اند؟ پس از تأیید، اختلاف‌ها به موجودی اصلی اعمال می‌شوند و برگه قابل ویرایش نخواهد بود.'))return;
