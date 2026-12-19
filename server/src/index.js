@@ -369,6 +369,24 @@ app.get('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'cat
   }
 });
 
+app.get('/api/admin/products/search', requireAdmin, allowRoles('owner', 'manager', 'catalog', 'warehouse'), async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  if (query.length < 2) return res.json({ items: [] });
+  try {
+    const result = await pool.query(
+      `SELECT id, name, sku, price_toman
+       FROM products
+       WHERE is_active=TRUE AND (name ILIKE '%' || $1 || '%' OR COALESCE(sku,'') ILIKE '%' || $1 || '%')
+       ORDER BY name
+       LIMIT 25`,
+      [query]
+    );
+    res.json({ items: result.rows });
+  } catch (_error) {
+    res.status(500).json({ error: 'جست‌وجوی محصولات برای ارتباط ناموفق بود.' });
+  }
+});
+
 function validateProduct(body, partial = false) {
   const fields = ['name', 'slug', 'price_toman', 'stock_quantity'];
   if (!partial && fields.some(key => body[key] === undefined)) return 'نام، نشانی، قیمت و موجودی محصول الزامی است.';
