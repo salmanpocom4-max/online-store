@@ -94,7 +94,7 @@
 <label class="field">توضیحات کوتاه (اختیاری)<input id="productDescription" maxlength="1000"></label><label class="field">مشخصات و مدل (اختیاری، JSON)<textarea id="productAttributes" rows="3" maxlength="5000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></label>
 <label class="field">قیمت اصلی قبل از تخفیف (تومان، اختیاری)<input id="productOriginalPrice" type="number" min="0" step="1"></label>
 <label class="field">کد فنی محصول (اختیاری)<input id="productTechnicalCode" maxlength="100"></label>
-<label class="field">تصاویر بیشتر محصول (هر نشانی HTTPS در یک خط)<textarea id="productExtraImages" rows="3" maxlength="12000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
+<label class="field">تصاویر بیشتر محصول (هر نشانی HTTPS در یک خط)<textarea id="productExtraImages" rows="3" maxlength="12000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label><label class="field">صفحه منبع تصاویر (اختیاری، HTTPS)<input id="productImageSource" type="url" maxlength="2000" placeholder="نشانی صفحه رسمی محصول یا تأمین‌کننده"></label><label class="field">وضعیت اجازه استفاده از تصاویر<select id="productImageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label><label class="field">یادداشت مجوز تصاویر (اختیاری)<input id="productImageRightsNote" maxlength="500"></label>
 <label class="field">شناسه محصولات مشابه (با کاما جدا کن)<input id="productSimilarIds" inputmode="numeric"></label>
 <label class="field">شناسه قطعات مکمل (با کاما جدا کن)<input id="productComplementaryIds" inputmode="numeric"></label>
 <div class="field" style="grid-column:1/-1"><span>اطلاعات تکمیلی فعلی</span><div id="productDetailExisting" class="status">برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.</div></div>
@@ -310,7 +310,7 @@ async function loadProductMeta(){
 }
 function resetProductForm(){
  editingProductId=null;
- ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes','productOriginalPrice','productTechnicalCode','productExtraImages','productSimilarIds','productComplementaryIds'].forEach(id=>$(id).value='');
+ ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes','productOriginalPrice','productTechnicalCode','productExtraImages','productImageSource','productImageRightsNote','productSimilarIds','productComplementaryIds'].forEach(id=>$(id).value='');
  $('productCategory').value='';$('productBrand').value='';$('productDetailExisting').textContent='برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.';
  $('saveProductButton').textContent='ثبت محصول';$('cancelProductButton').classList.add('hidden');
 }
@@ -350,7 +350,7 @@ $('saveProductButton').addEventListener('click',async()=>{
    if(new Set(similar).size!==similar.length||new Set(complementary).size!==complementary.length)throw new Error('شناسه تکراری در فهرست محصولات مرتبط وجود دارد.');
    await request('/api/admin/products/'+productId+'/detail',{method:'PATCH',body:JSON.stringify({
     original_price_toman:originalRaw?Number(originalRaw):null,technical_code:technical||null,
-    images:imageUrls.map((url,i)=>({url,alt_text:name,sort_order:i+1,is_primary:false})),
+    images:imageUrls.map((url,i)=>({url,alt_text:name,source_url:$('productImageSource').value.trim()||null,rights_status:$('productImageRights').value,rights_note:$('productImageRightsNote').value.trim()||null,sort_order:i+1,is_primary:false})),
     relations:[...similar.map((id,i)=>({product_id:id,type:'similar',sort_order:i})),...complementary.map((id,i)=>({product_id:id,type:'complementary',sort_order:i}))]
    })});
   }
