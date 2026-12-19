@@ -64,11 +64,12 @@ async function requireAdmin(req, res, next) {
     // Re-check the account on every request so disabled admins and changed roles
     // lose access immediately, even if an older JWT has not expired yet.
     const result = await pool.query(
-      'SELECT id, full_name, role FROM admins WHERE id=$1 AND is_active=TRUE LIMIT 1',
+      'SELECT id, full_name, role, token_version FROM admins WHERE id=$1 AND is_active=TRUE LIMIT 1',
       [payload.sub]
     );
     const admin = result.rows[0];
     if (!admin) return res.status(401).json({ error: 'حساب مدیر غیرفعال شده است؛ دوباره وارد شوید.' });
+    if (Number(payload.sv ?? 0) !== Number(admin.token_version ?? 0)) return res.status(401).json({ error: 'این نشست باطل شده است؛ دوباره وارد شوید.' });
     req.admin = { sub: String(admin.id), name: admin.full_name, role: admin.role };
     return next();
   } catch (_error) {
@@ -106,7 +107,7 @@ app.post('/api/admin/login', loginLimiter, async (req, res) => {
   }
   try {
     const result = await pool.query(
-      'SELECT id, full_name, phone, password_hash, role FROM admins WHERE phone = $1 AND is_active = TRUE LIMIT 1',
+      'SELECT id, full_name, phone, password_hash, role, token_version FROM admins WHERE phone = $1 AND is_active = TRUE LIMIT 1',
       [phone]
     );
     const admin = result.rows[0];
@@ -117,13 +118,22 @@ app.post('/api/admin/login', loginLimiter, async (req, res) => {
       return res.status(503).json({ error: 'تنظیمات امنیتی ورود مدیر کامل نشده است.' });
     }
     const token = jwt.sign(
-      { sub: String(admin.id), name: admin.full_name, role: admin.role },
+      { sub: String(admin.id), name: admin.full_name, role: admin.role, sv: Number(admin.token_version ?? 0) },
       secret,
       { algorithm: 'HS256', expiresIn: '2h', issuer: 'online-store-api', audience: 'online-store-admin' }
     );
     res.json({ token, token_type: 'Bearer', expires_in: 7200, admin: { id: admin.id, full_name: admin.full_name, phone: admin.phone, role: admin.role } });
   } catch (_error) {
     res.status(500).json({ error: 'ورود مدیر با خطا روبه‌رو شد.' });
+  }
+});
+
+app.post('/api/admin/logout', requireAdmin, async (req, res) => {
+  try {
+    await pool.query('UPDATE admins SET token_version=token_version+1,updated_at=NOW() WHERE id=$1', [req.admin.sub]);
+    res.json({ ok: true, message: 'نشست‌های ورود این حساب باطل شدند.' });
+  } catch (_error) {
+    res.status(500).json({ error: 'خروج امن انجام نشد؛ اتصال را بررسی کنید.' });
   }
 });
 
