@@ -69,9 +69,16 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button><button data-kind="notifications">پیام‌ها</button>
 </div>
-<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="reportTools" class="panel hidden">
+<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="notificationTools" class="panel hidden">
+<h2>مدیریت پیام‌ها و اعلان‌ها</h2>
+<p class="muted">هر قالب پیامک یا ایمیل را جداگانه فعال یا غیرفعال کن. با غیرفعال‌سازی، پیام‌های در صف همان قالب نیز متوقف می‌شوند؛ پیام در حال ارسال ممکن است تکمیل شود.</p>
+<div class="actions"><button type="button" id="loadNotificationTemplatesButton" class="secondary">به‌روزرسانی فهرست پیام‌ها</button></div>
+<div id="notificationTemplatesList" style="display:grid;gap:10px"></div>
+<div id="notificationTemplatesStatus" class="status">برای دیدن پیام‌ها، فهرست را دریافت کن.</div>
+</section>
+<section id="reportTools" class="panel hidden">
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
 <div class="grid"><label class="field">ماه گزارش<input id="reportMonth" type="month"></label><div class="field" style="align-self:end"><button type="button" id="applyReportMonthButton" class="secondary">انتخاب کل ماه</button></div><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
 <div class="actions"><button id="loadReportsButton">دریافت گزارش</button><button type="button" id="exportMonthlyReportButton" class="secondary">خروجی Excel گزارش مالی</button></div><div id="monthlyExportStatus" class="status">برای دریافت خروجی، ابتدا وارد حساب مدیر شو و بازه تاریخ را انتخاب کن.</div>
@@ -156,7 +163,7 @@
 <script>
 const $=id=>document.getElementById(id);
 let token='',kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
-const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها'};
+const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها',notifications:'پیام‌ها'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',returns:'/api/admin/returns',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory',reviews:'/api/admin/reviews'};
 const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
 const returnStatuses={requested:'در انتظار بررسی',approved:'تأیید اولیه',rejected:'ردشده',received:'دریافت‌شده',refunded:'بازپرداخت‌شده',closed:'بسته‌شده'};
@@ -206,7 +213,7 @@ $('logoutButton').addEventListener('click',()=>{token='';$('workspace').classLis
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');$('notificationTools').classList.toggle('hidden',kind!=='notifications');
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
@@ -424,6 +431,23 @@ $('comparePeriodsButton').addEventListener('click',async()=>{
 });
 $('loadReportsButton').addEventListener('click',loadReports);
 (function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('reportMonth').value=iso(today).slice(0,7);$('expenseDate').value=iso(today)})();
+async function loadNotificationTemplates(){
+  showStatus('notificationTemplatesStatus','در حال دریافت قالب‌های پیام...');
+  try{
+    const data=await request('/api/admin/notification-templates'),items=data.items||[];
+    $('notificationTemplatesList').innerHTML=items.map(t=>'<article style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+escapeHtml(t.event_key)+' · '+(t.channel==='sms'?'پیامک':'ایمیل')+'</strong><span style="font-size:12px;color:'+(t.is_active?'#246447':'#a53e36')+'">'+(t.is_active?'فعال':'غیرفعال')+'</span></div><div style="font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(t.body)+'</div><button type="button" class="'+(t.is_active?'danger':'secondary')+'" data-notification-toggle="'+t.id+'" data-next-active="'+(!t.is_active)+'">'+(t.is_active?'غیرفعال کردن این پیام':'فعال کردن این پیام')+'</button></article>').join('')||'هنوز قالب پیامی ثبت نشده است.';
+    showStatus('notificationTemplatesStatus',items.length+' قالب پیام دریافت شد.');
+  }catch(e){showStatus('notificationTemplatesStatus','دریافت پیام‌ها ناموفق بود: '+e.message)}
+}
+$('loadNotificationTemplatesButton').addEventListener('click',loadNotificationTemplates);
+$('notificationTemplatesList').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-notification-toggle]');if(!button)return;
+ const active=button.dataset.nextActive==='true';
+ if(!confirm(active?'این پیام فعال شود؟':'این پیام غیرفعال شود؟ پیام‌های در صف این قالب نیز متوقف می‌شوند.'))return;
+ button.disabled=true;
+ try{const result=await request('/api/admin/notification-templates/'+button.dataset.notificationToggle,{method:'PATCH',body:JSON.stringify({is_active:active})});showStatus('notificationTemplatesStatus',result.message+(result.cancelled_pending?' تعداد پیام‌های متوقف‌شده در صف: '+result.cancelled_pending:''));await loadNotificationTemplates()}
+ catch(err){showStatus('notificationTemplatesStatus','تغییر وضعیت پیام ناموفق بود: '+err.message);button.disabled=false}
+});
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  if(kind==='variants'){await loadVariants();return}
