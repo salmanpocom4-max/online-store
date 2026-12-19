@@ -22,6 +22,9 @@ function normalizeItem(item, index) {
   const stock = item.stock_quantity === '' || item.stock_quantity == null ? 0 : Number(item.stock_quantity);
   const description = cleanText(item.description, 1000) || null;
   const image = cleanText(item.image_url, 2000) || null;
+  const rawImageUrls = Array.isArray(item.image_urls) ? item.image_urls : [];
+  if (rawImageUrls.length > 30) return { error: 'ردیف ' + (index + 1) + ': هر محصول حداکثر ۳۰ تصویر می‌تواند داشته باشد.' };
+  const imageUrls = [...new Set([image, ...rawImageUrls].filter(value => typeof value === 'string').map(value => value.trim()).filter(Boolean))];
   const sourceProductId = /^\d{1,20}$/.test(String(item.source_product_id || '')) ? String(item.source_product_id) : null;
   const sourceName = cleanText(item.source_name ?? item.name, 240);
   const sourcePrice = item.source_price_toman != null && Number.isSafeInteger(Number(item.source_price_toman)) ? Number(item.source_price_toman) : price;
@@ -31,10 +34,12 @@ function normalizeItem(item, index) {
   if (!Number.isSafeInteger(price) || price < 0) return { error: 'ردیف ' + (index + 1) + ': قیمت فروش باید عدد صحیح و غیرمنفی باشد.' };
   if (!Number.isSafeInteger(stock) || stock < 0) return { error: 'ردیف ' + (index + 1) + ': موجودی باید عدد صحیح و غیرمنفی باشد.' };
   if (!slug || slug.length > 260) return { error: 'ردیف ' + (index + 1) + ': شناسه نشانی معتبر نیست.' };
-  if (image) {
-    try { if (new URL(image).protocol !== 'https:') throw new Error(); }
-    catch (_error) { return { error: 'ردیف ' + (index + 1) + ': تصویر باید نشانی HTTPS معتبر داشته باشد.' }; }
+  for (const imageUrl of imageUrls) {
+    try { if (imageUrl.length > 2000 || new URL(imageUrl).protocol !== 'https:') throw new Error(); }
+    catch (_error) { return { error: 'ردیف ' + (index + 1) + ': همه تصاویر باید نشانی HTTPS معتبر داشته باشند.' }; }
   }
+  const primaryImage = image && imageUrls.includes(image) ? image : (imageUrls[0] || null);
+  if (primaryImage && imageUrls[0] !== primaryImage) { imageUrls.splice(imageUrls.indexOf(primaryImage), 1); imageUrls.unshift(primaryImage); }
   const variants = [];
   if (Array.isArray(item.variants)) {
     if (item.variants.length > 100) return { error: 'ردیف ' + (index + 1) + ': تعداد تنوع‌ها بیش از حد مجاز است.' };
@@ -60,9 +65,10 @@ function normalizeItem(item, index) {
         stock_quantity: 0, image_url: null });
     }
   }
-  const normalizedItem = { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, variants };
+  const normalizedItem = { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: primaryImage, image_urls: imageUrls, variants };
   if (sourceProductId) Object.assign(normalizedItem, { source_product_id: sourceProductId, source_name: sourceName,
-    source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage });
+    source_price_toman: sourcePrice, source_description: sourceDescription, source_image_url: sourceImage,
+    source_image_urls: Array.isArray(item.source_image_urls) ? item.source_image_urls.slice(0, 30) : imageUrls });
   return { item: normalizedItem };
 }
 
@@ -83,7 +89,8 @@ function applyEditedItems(items, rawEdits) {
     const editedItem = { ...normalized.item };
     if (source.source_product_id) Object.assign(editedItem, { source_product_id: source.source_product_id,
       source_name: source.source_name || source.name, source_price_toman: source.source_price_toman ?? source.price_toman,
-      source_description: source.source_description ?? source.description, source_image_url: source.source_image_url ?? source.image_url });
+      source_description: source.source_description ?? source.description, source_image_url: source.source_image_url ?? source.image_url,
+      source_image_urls: source.source_image_urls ?? source.image_urls ?? [] });
     edits.set(edit.row, editedItem);
   }
   return { items: items.map((item, index) => edits.get(index + 1) || item) };
@@ -396,6 +403,13 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
           [req.admin.sub,String(result.rows[0].id),JSON.stringify({source,bulk_import:true,sku:item.sku,name:item.name}),
             req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
         );
+        for (let imageIndex = 0; imageIndex < (item.image_urls || []).length; imageIndex++) {
+          const imageUrl = item.image_urls[imageIndex];
+          await client.query(
+            'INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+            [result.rows[0].id, imageUrl, item.name, imageIndex, imageIndex === 0, null, 'unverified', 'تصویر دریافت‌شده از غرفه باسلام؛ وضعیت مجوز نیازمند بررسی است.']
+          );
+        }
         if(boothIdentifier&&item.source_product_id)await client.query('INSERT INTO basalam_product_links (booth_identifier,source_product_id,product_id,source_name,source_price_toman,source_description,source_image_url) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (booth_identifier,source_product_id) DO NOTHING',[boothIdentifier,item.source_product_id,result.rows[0].id,item.source_name,item.source_price_toman,item.source_description,item.source_image_url]);
         inserted++;
         importedRows.push({ row, name: item.name, sku: item.sku, variant_count: (item.variants || []).length });
