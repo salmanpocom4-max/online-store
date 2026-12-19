@@ -426,3 +426,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - The rating summary is hidden when there are no approved reviews, avoiding an empty-looking zero-star/zero-review row.
 - Existing per-field hiding for missing country, brand, technical code, stock, description, specifications, reviews, and related products is preserved.
 - This is a source change on the feature branch only. Browser verification and connected API testing remain pending; no deployment or database changes were made.
+
+
+## Real motorcycle part sample image gallery (2026-12-19)
+- Added `prototype/sample-images.html`, a static preview gallery with real product photographs for two brake-pad examples (SBS, TRW) and two headlight examples (Uno Minda HL-5253M, Yamaha FZ8 listing).
+- Each photo links to its source product/manufacturer/seller page. The gallery explicitly states that images are samples, not yet linked to database products, that commercial republication rights must be checked, and that photo appearance does not establish motorcycle compatibility.
+- Images are hotlinked from their source URLs; they have not been downloaded into repository storage. External hosts may change URLs or block hotlinking.
+- No production product records, database rows, or customer-facing live catalog were changed. No deployment was performed.
