@@ -5,6 +5,15 @@ const index = fs.readFileSync('server/src/index.js', 'utf8');
 const variants = fs.readFileSync('server/src/variants.js', 'utf8');
 const adminUi = fs.readFileSync('prototype/admin-live.html', 'utf8');
 const operations = fs.readFileSync('server/src/operations-extra.js', 'utf8');
+const customerCommerce = fs.readFileSync('server/src/customer-commerce.js', 'utf8');
+const customerTicketRoute = customerCommerce.slice(
+  customerCommerce.indexOf("router.post('/api/customer/support/tickets'"),
+  customerCommerce.indexOf("router.get('/api/customer/orders'")
+);
+assert.match(customerTicketRoute, /SELECT id FROM orders WHERE id=\\$1 AND customer_id=\\$2/);
+assert.match(customerTicketRoute, /orderId !== null && !\\/\^\[1-9\]\\\\d\*\$\//);
+assert.ok(customerTicketRoute.indexOf('SELECT id FROM orders') < customerTicketRoute.indexOf('INSERT INTO support_tickets'));
+
 
 assert.match(index, /req\.admin\.role === 'warehouse'[\s\S]{0,180}price_toman/);
 assert.match(index, /دلیل تغییر را وارد کن/);
