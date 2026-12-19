@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { fetchBasalamBooth } = require('./basalam-public-import');
+const { buildImportPreview } = require('./product-name-matching');
 
 const SOURCES = new Set(['basalam', 'digikala', 'telegram', 'rubika', 'snappshop']);
 const MAX_ITEMS = 500;
@@ -58,49 +59,6 @@ function normalizeItem(item, index) {
 }
 
 
-
-function normalizeComparableName(value) {
-  return String(value || '').normalize('NFKC').toLowerCase()
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
-    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
-}
-
-function compareProductNames(left, right) {
-  const a = normalizeComparableName(left).split(' ').filter(Boolean);
-  const b = normalizeComparableName(right).split(' ').filter(Boolean);
-  if (!a.length || !b.length) return 0;
-  const setA = new Set(a), setB = new Set(b);
-  let overlap = 0;
-  for (const token of setA) if (setB.has(token)) overlap++;
-  return (2 * overlap) / (setA.size + setB.size);
-}
-
-function buildImportPreview(items, existingRows) {
-  const existingSkus = new Set(existingRows.map(x => x.sku).filter(Boolean));
-  const existingSlugs = new Set(existingRows.map(x => x.slug).filter(Boolean));
-  const seenSkus = new Set(), seenSlugs = new Set();
-  const candidates = existingRows.filter(x => x.name).map(x => ({ name: x.name, sku: x.sku || null }));
-  return items.map((item, index) => {
-    const duplicate = Boolean((item.sku && (existingSkus.has(item.sku) || seenSkus.has(item.sku))) ||
-      existingSlugs.has(item.slug) || seenSlugs.has(item.slug));
-    const possibleDuplicates = duplicate ? [] : candidates
-      .map(candidate => ({ ...candidate, similarity: compareProductNames(item.name, candidate.name) }))
-      .filter(candidate => candidate.similarity >= 0.72)
-      .sort((a, b) => b.similarity - a.similarity)
-      .slice(0, 3)
-      .map(candidate => ({ name: candidate.name, sku: candidate.sku,
-        similarity: Math.round(candidate.similarity * 100) }));
-    if (item.sku) seenSkus.add(item.sku);
-    seenSlugs.add(item.slug);
-    candidates.push({ name: item.name, sku: item.sku });
-    return { row: index + 1, ...item, duplicate, possible_duplicate: possibleDuplicates.length > 0,
-      possible_duplicates: possibleDuplicates,
-      action: duplicate ? 'skip' : possibleDuplicates.length ? 'review' : 'create' };
-  });
-}
 
 function applyEditedItems(items, rawEdits) {
   if (rawEdits === undefined) return { items };
@@ -325,6 +283,3 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
 }
 
 module.exports = createProductImportsRouter;
-module.exports.normalizeComparableName = normalizeComparableName;
-module.exports.compareProductNames = compareProductNames;
-module.exports.buildImportPreview = buildImportPreview;
