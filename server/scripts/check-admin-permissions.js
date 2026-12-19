@@ -277,7 +277,7 @@ console.log('Warehouse variant update response privacy assertions passed.');
 
 const productImports = fs.readFileSync('server/src/product-imports.js', 'utf8');
 
-const productImportMatching = require('../src/product-imports');
+const productImportMatching = require('../src/product-name-matching');
 assert.equal(productImportMatching.normalizeComparableName('كالا يى'), 'کالا یی');
 assert.equal(productImportMatching.compareProductNames('لنت ترمز پراید', 'لنت پراید'), 0.8);
 const similarNamePreview = productImportMatching.buildImportPreview(
