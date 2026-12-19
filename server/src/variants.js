@@ -276,16 +276,33 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
   router.delete('/api/admin/variants/:variantId', requireAdmin,
     allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
       if (!validPositiveId(req.params.variantId)) return res.status(400).json({ error: 'شناسه تنوع معتبر نیست.' });
+      let client;
+      try { client = await pool.connect(); }
+      catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
       try {
-        const result = await pool.query(
-          'UPDATE product_variants SET is_active=FALSE, updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',
+        await client.query('BEGIN');
+        const current = await client.query(
+          'SELECT id,product_id,sku,option_values,price_toman,stock_quantity,image_url,is_active FROM product_variants WHERE id=$1 FOR UPDATE',
           [req.params.variantId]
         );
-        if (!result.rowCount) return res.status(404).json({ error: 'تنوع فعال پیدا نشد.' });
+        if (!current.rowCount || !current.rows[0].is_active) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'تنوع فعال پیدا نشد.' });
+        }
+        const result = await client.query(
+          'UPDATE product_variants SET is_active=FALSE, updated_at=NOW() WHERE id=$1 RETURNING id,product_id,sku,option_values,price_toman,stock_quantity,image_url,is_active',
+          [req.params.variantId]
+        );
+        await client.query(
+          'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+          [req.admin.sub,'variant.deactivate','product_variant',String(req.params.variantId),JSON.stringify(current.rows[0]),JSON.stringify(result.rows[0]),req.ip || null,req.get('user-agent') || null]
+        );
+        await client.query('COMMIT');
         res.json({ ok: true, message: 'تنوع غیرفعال شد؛ سوابق آن حذف نشد.' });
       } catch (_error) {
+        await client.query('ROLLBACK');
         res.status(500).json({ error: 'غیرفعال‌سازی تنوع ناموفق بود.' });
-      }
+      } finally { client.release(); }
     });
 
   return router;
