@@ -101,14 +101,46 @@ function safeImage(value) {
   } catch (_error) { return null; }
 }
 
+// Basalam exposes product images in slightly different shapes between its
+// search cards and detail responses. Inspect only known image-bearing fields.
+function findImageUrl(value, depth = 0) {
+  if (depth > 4 || value == null) return null;
+  const direct = safeImage(value);
+  if (direct) return direct;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const found = findImageUrl(entry, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof value !== 'object') return null;
+  const fields = ['large', 'medium', 'original', 'original_url', 'url', 'src', 'image_url', 'imageUrl',
+    'thumbnail', 'thumbnail_url', 'thumbnailUrl', 'photo', 'photo_url', 'photos', 'images', 'image',
+    'cover', 'cover_image', 'picture', 'picture_url', 'main_image', 'mainImage', 'large_image',
+    'medium_image', 'small_image', 'full', 'file', 'media'];
+  for (const field of fields) {
+    if (Object.prototype.hasOwnProperty.call(value, field)) {
+      const found = findImageUrl(value[field], depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 function mapProduct(detail, card) {
   const id = Number(detail?.id || card?.id);
   const name = String(detail?.title || card?.name || '').trim().slice(0, 240);
   const price = toman(detail?.price ?? card?.price);
   if (!Number.isSafeInteger(id) || id < 1 || !name || price === null) return null;
   const photos = Array.isArray(detail?.photos) ? detail.photos : [];
-  const firstPhoto = photos[0] || {};
-  const image = safeImage(firstPhoto.large || firstPhoto.medium);
+  const imageCandidates = [
+    photos,
+    detail?.images, detail?.image, detail?.photo, detail?.image_url, detail?.photo_url, detail?.thumbnail,
+    card?.photos, card?.images, card?.image, card?.photo, card?.image_url, card?.photo_url,
+    card?.thumbnail, card?.thumbnail_url, card?.picture
+  ];
+  const image = imageCandidates.map(candidate => findImageUrl(candidate)).find(Boolean) || null;
   const description = typeof detail?.description === 'string' ? detail.description.trim().slice(0, 1000) : '';
   const variants = (Array.isArray(detail?.variants) ? detail.variants : []).slice(0, 100).map((variant) => {
     const optionValues = {};
@@ -167,7 +199,7 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
   const total = Math.max(0, Number(vendor.product_count) || 0);
   const requestedLimit = Number.isSafeInteger(options.limit) ? Math.min(MAX_PRODUCTS, Math.max(1, options.limit)) : MAX_PRODUCTS;
   const offset = Number.isSafeInteger(options.offset) ? Math.max(0, options.offset) : 0;
-  const target = Math.min(Math.max(0, total - offset) || requestedLimit, requestedLimit);
+  const target = Math.min(Math.max(0, total - offset), requestedLimit);
   const seen = new Set();
   let start = offset;
   let searchTotal = null;
@@ -217,7 +249,10 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
       city: String(vendor.city?.title || '').slice(0, 100)
     },
     booth_product_count: total,
-    scanned_count: unique.length,
+    // Cursor advancement must reflect consumed search slots, not only unique cards.
+    // Basalam may return duplicate rows inside a page; counting those slots avoids
+    // rescanning the same range or skipping products on the next import page.
+    scanned_count: Math.min(Math.max(0, start - offset), Math.max(0, total - offset)),
     extracted_count: validItems.length,
     truncated: total > offset + target,
     variant_product_count: validItems.filter(item => item.variant_count > 0).length,
@@ -226,4 +261,4 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
   };
 }
 
-module.exports = { fetchBasalamBooth, parseBoothUrl };
+module.exports = { fetchBasalamBooth, parseBoothUrl, mapProduct, safeImage, findImageUrl, getJson };

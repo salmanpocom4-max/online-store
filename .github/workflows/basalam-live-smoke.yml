@@ -27,15 +27,34 @@ jobs:
           const assert = require('node:assert/strict');
           const { fetchBasalamBooth } = require('./server/src/basalam-public-import');
           (async () => {
-            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 90 });
-            const nextPage = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30, offset: 90 });
+            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 500 });
+            const nextPage = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30, offset: 500 });
             assert.equal(result.vendor.identifier, 'motortaybad');
-            assert.ok(result.items.length >= 90, 'The first three catalog pages were not fully extracted');
+            assert.ok(result.items.length >= 500, 'The first 500-product import page was not fully extracted');
             assert.ok(nextPage.items.length > 0, 'The next catalog page was empty');
             const firstIds = new Set(result.items.map(item => String(item.source_product_id)));
             assert.ok(nextPage.items.every(item => !firstIds.has(String(item.source_product_id))), 'Pagination returned duplicate products');
             assert.ok(result.items.length > 0, 'No public products were extracted');
-            assert.ok(result.items.some(item => item.image_url), 'No product image URL was extracted from the sample');
+            const missingImageIds = [...result.items, ...nextPage.items]
+              .filter(item => !item.image_url)
+              .map(item => item.source_product_id);
+            if (missingImageIds.length) {
+              console.error('Products without an extracted image:', missingImageIds.join(','));
+              const { getJson } = require('./server/src/basalam-public-import');
+              for (const id of missingImageIds.slice(0, 5)) {
+                const detail = await getJson('core.basalam.com', '/api_v2/product/' + Number(id));
+                console.error('Image diagnostic', id, JSON.stringify({
+                  topLevelKeys: Object.keys(detail || {}),
+                  photo: detail?.photo,
+                  photos: detail?.photos,
+                  images: detail?.images,
+                  image: detail?.image,
+                  image_url: detail?.image_url,
+                  thumbnail: detail?.thumbnail
+                }).slice(0, 1800));
+              }
+            }
+            assert.equal(missingImageIds.length, 0, 'Every product in an importable Basalam page must include its image');
             assert.ok(result.items.some(item => item.variants.length > 0), 'No product variants were extracted from the sample');
             for (const item of result.items) {
               assert.ok(Number.isSafeInteger(item.price_toman) && item.price_toman >= 0);
