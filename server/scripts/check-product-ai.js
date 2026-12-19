@@ -1,5 +1,12 @@
 const assert = require('node:assert/strict');
-const { hasImageSignature, normalizeSuggestion, parseAssistantContent } = require('../src/product-ai');
+const {
+  hasImageSignature,
+  normalizeSuggestion,
+  parseAssistantContent,
+  buildGeminiRequest,
+  parseGeminiResponse,
+  GEMINI_MODEL
+} = require('../src/product-ai');
 
 assert.equal(hasImageSignature(Buffer.from([255,216,255,0]), 'image/jpeg'), true);
 assert.equal(hasImageSignature(Buffer.from([0,1,2]), 'image/jpeg'), false);
@@ -23,4 +30,23 @@ assert.equal(suggestion.technical_code, '');
 assert.throws(() => normalizeSuggestion([]));
 assert.equal(parseAssistantContent('{"name":"نمونه","attributes":{}}').name, 'نمونه');
 assert.throws(() => parseAssistantContent('not-json'));
+
+const request = buildGeminiRequest({
+  prompt: 'چراغ جلو موتور',
+  categories: ['چراغ موتورسیکلت'],
+  brands: ['هوندا'],
+  image: { mimeType: 'image/jpeg', data: 'YWJj' }
+});
+assert.equal(request.contents[0].parts[0].text.includes('چراغ جلو موتور'), true);
+assert.deepEqual(request.contents[0].parts[1].inlineData, { mimeType: 'image/jpeg', data: 'YWJj' });
+assert.equal(request.generationConfig.responseMimeType, 'application/json');
+assert.equal(GEMINI_MODEL, 'gemini-3.5-flash-lite');
+assert.equal(JSON.stringify(request).includes('"purchase_cost"'), false);
+assert.equal(JSON.stringify(request).includes('"profit_margin"'), false);
+
+const parsed = parseGeminiResponse({
+  candidates: [{ content: { parts: [{ text: '{"name":"نمونه محصول","description":"توضیح"}' }] } }]
+});
+assert.equal(parsed.name, 'نمونه محصول');
+assert.throws(() => parseGeminiResponse({ candidates: [] }));
 console.log('AI product suggestion validation checks passed.');
