@@ -24,8 +24,8 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
 
   async function writeAudit(client, req, action, id, beforeData, afterData) {
     await client.query(
-      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,\\'admin_account\\',$3,$4::jsonb,$5::jsonb,$6,$7)',
-      [req.admin.sub, action, String(id), beforeData ? JSON.stringify(beforeData) : null,
+      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+      [req.admin.sub, action, 'admin_account', String(id), beforeData ? JSON.stringify(beforeData) : null,
        afterData ? JSON.stringify(afterData) : null, req.ip || null,
        typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 1000) : null]
     );
