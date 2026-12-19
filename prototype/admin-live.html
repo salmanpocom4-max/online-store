@@ -961,7 +961,7 @@ $('generateProductAiButton').addEventListener('click',async()=>{
  if(imageFile&&imageFile.size>5*1024*1024){showStatus('productAiPreview','حجم عکس باید حداکثر ۵ مگابایت باشد.');return}
  const data=new FormData();if(imageFile)data.append('image',imageFile);data.append('prompt',prompt);
  data.append('categories',JSON.stringify([...$('productCategory').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100)));
- data.append('brands',JSON.stringify([...$('productBrand').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,200)));
+ data.append('brands',JSON.stringify([...$('productBrand').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100)));
  $('generateProductAiButton').disabled=true;$('applyProductAiButton').disabled=true;productAiDraft=null;
  showStatus('productAiPreview','در حال بررسی عکس و آماده‌سازی پیشنهادها…');
  try{
