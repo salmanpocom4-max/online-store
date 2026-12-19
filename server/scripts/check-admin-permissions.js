@@ -291,13 +291,13 @@ assert.equal((productImports.match(/اتصال به پایگاه داده موق
 assert.match(productImports, /admin_audit_logs/);
 assert.equal((productImports.match(/const selectedRows = req\.body\?\.selected_rows/g) || []).length, 2);
 assert.equal((productImports.match(/for \(const item of itemsToImport\)/g) || []).length, 2);
-assert.match(productImports, /selectedRows\.map\(row => items\[row - 1\]\)/);
+assert.match(productImports, /selectedRows\.map\(row => finalItems\[row - 1\]\)/);\nassert.match(productImports, /function applyEditedItems\(items, rawEdits\)/);\nassert.equal((productImports.match(/const edited = applyEditedItems\(items, req\.body\?\.edited_items\)/g) || []).length, 2);\nassert.match(productImports, /edits\.has\(edit\.row\)/);
 assert.match(productImports, /new Set\(selectedRows\)\.size !== selectedRows\.length/);
 assert.match(adminUi, /function renderBulkImportPreview/);
 assert.match(adminUi, /bulk-import-row-select/);
 assert.match(adminUi, /انتخاب همه محصولات آماده/);
 assert.match(adminUi, /لغو انتخاب همه/);
-assert.match(adminUi, /selected_rows:selectedRows/);
+assert.match(adminUi, /selected_rows:selectedRows/);\nassert.match(adminUi, /data-bulk-edit=\\"name\\"/);\nassert.match(adminUi, /data-bulk-edit=\\"price_toman\\"/);\nassert.match(adminUi, /edited_items:bulkImportDraftItems/);
 assert.match(adminUi, /x\.image_url/);
 assert.match(adminUi, /x\.variants\)\?x\.variants\.length:0/);
 assert.match(adminUi, /updateBulkImportSelectionUI/);
