@@ -97,7 +97,8 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       res.json({
         source: 'basalam', vendor: extracted.vendor, total: preview.length,
         booth_product_count: extracted.booth_product_count, truncated: extracted.truncated,
-        variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,\n        imported_variant_count: items.reduce((sum, item) => sum + (item.variants?.length || 0), 0),
+        variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,
+        imported_variant_count: items.reduce((sum, item) => sum + (item.variants?.length || 0), 0),
         ready_count: preview.filter(x => !x.duplicate).length,
         duplicate_count: preview.filter(x => x.duplicate).length,
         items: preview, import_token: timestamp + '.' + signature
