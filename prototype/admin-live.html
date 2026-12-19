@@ -282,7 +282,6 @@ $('importProductsButton').addEventListener('click',async()=>{
  if(!token){showStatus('productImportStatus','ابتدا وارد حساب مدیر شو.');return}
  const file=$('productImportFile').files[0];if(!file){showStatus('productImportStatus','ابتدا فایل Excel یا CSV را انتخاب کن.');return}
  const mode=$('productImportMode').value;
- if(mode==='update'&&!window.confirm('فقط محصولاتی به‌روزرسانی می‌شوند که کد کالای آن‌ها دقیقاً با فایل یکسان باشد. خانه‌های خالی تغییر نمی‌کنند. ادامه می‌دهی؟'))return;
  $('importProductsButton').disabled=true;showStatus('productImportStatus','در حال خواندن فایل...');
  let completed=0;
  try{
@@ -321,6 +320,9 @@ $('importProductsButton').addEventListener('click',async()=>{
    }
   });
   if(!records.length)throw new Error('هیچ ردیف قابل عملیاتی پیدا نشد.');
+  const sample=records.slice(0,5).map((item,index)=>(index+1)+') '+(item.sku||'بدون SKU')+' — '+(item.name||'فقط فیلدهای انتخابی')).join('\\n');
+  const summary='پیش‌نمایش فایل\\nحالت: '+(mode==='update'?'به‌روزرسانی بر اساس SKU':'ثبت محصولات جدید')+'\\nتعداد ردیف معتبر: '+records.length+'\\nنمونه پنج ردیف اول:\\n'+sample+'\\n\\n'+(mode==='update'?'فقط SKU دقیقاً منطبق تغییر می‌کند و خانه‌های خالی بدون تغییر می‌مانند.':'محصولات موجود تغییر نمی‌کنند.')+'\\n\\nآیا عملیات را شروع می‌کنی؟';
+  if(!window.confirm(summary))throw new Error('عملیات با درخواست مدیر لغو شد.');
   for(let offset=0;offset<records.length;offset+=25){
    const batch=records.slice(offset,offset+25);
    const result=await request(mode==='update'?'/api/admin/products/import-by-sku':'/api/admin/products/import',{method:mode==='update'?'PATCH':'POST',body:JSON.stringify({items:batch})});
