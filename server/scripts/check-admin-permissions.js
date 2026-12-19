@@ -136,7 +136,7 @@ const productDetailAdminSource = fs.readFileSync('server/src/product-detail-admi
 const productAdminUi = fs.readFileSync('prototype/product-detail-admin.html', 'utf8');
 assert.match(index, /createWarehouseLocationsRouter/);
 assert.match(warehouseLocationsSource, /warehouse_locations/);
-assert.match(warehouseLocationsSource, /allowRoles\('owner','manager'\)/);
+assert.ok(warehouseLocationsSource.includes("const managers = [requireAdmin, allowRoles('owner', 'manager')];"));
 assert.match(warehouseLocationsSource, /warehouse-location/);
 assert.match(warehouseLocationsSource, /location_type/);
 assert.match(warehouseMigration, /CREATE TABLE IF NOT EXISTS warehouse_locations/);
