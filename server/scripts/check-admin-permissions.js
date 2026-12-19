@@ -262,3 +262,8 @@ assert.ok(cancellationStockMigration.includes("SET status='released'"));
 assert.ok(cancellationStockMigration.includes("movement_type,quantity_change,note"));
 assert.ok(cancellationStockMigration.includes("'release'"));
 console.log('Prepared-order cancellation stock-release assertions passed.');
+
+const warehouseVariantPatch = variants.slice(variants.indexOf("router.patch('/api/admin/variants/:variantId'"), variants.indexOf("router.get('/api/admin/variants/:variantId/history'"));
+assert.match(warehouseVariantPatch, /req\.admin\.role === 'warehouse'[\s\S]{0,180}price_toman[\s\S]{0,180}warehouseSafe/);
+assert.match(warehouseVariantPatch, /res\.json\(\{ item: responseItem \}\)/);
+console.log('Warehouse variant update response privacy assertions passed.');
