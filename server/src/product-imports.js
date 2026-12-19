@@ -54,7 +54,7 @@ function normalizeItem(item, index) {
         stock_quantity: 0, image_url: null });
     }
   }
-  return { item: { name, sku, slug, price_toman: price, stock_quantity: 0, description, image_url: image, variants } };
+  return { item: { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image, variants } };
 }
 
 function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
