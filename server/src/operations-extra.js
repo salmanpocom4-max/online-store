@@ -115,11 +115,15 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
         'INSERT INTO purchase_order_receipts(purchase_order_id,location_id,received_by,supplier_delivery_note,note) VALUES($1,$2,$3,$4,$5) RETURNING id,received_at',
         [req.params.id,locationId,req.admin.sub,deliveryNote||null,note||null]
       );
-      const orderedItems=[...items].sort((a,b)=>Number(a.id)-Number(b.id));
-      for(const entry of orderedItems){
-        const line=await client.query('SELECT id,product_id,quantity_ordered,quantity_received FROM purchase_order_items WHERE id=$1 AND purchase_order_id=$2 FOR UPDATE',[entry.id,req.params.id]);
-        if(!line.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ردیف‌های سفارش خرید معتبر نیست.'});}
-        const row=line.rows[0],remaining=row.quantity_ordered-row.quantity_received;
+      const entriesById=new Map(items.map(item=>[String(item.id),item]));
+      const lockedLines=await client.query(
+        'SELECT id,product_id,quantity_ordered,quantity_received FROM purchase_order_items WHERE purchase_order_id=$1 AND id=ANY($2::bigint[]) ORDER BY product_id,id FOR UPDATE',
+        [req.params.id,items.map(item=>item.id)]
+      );
+      if(lockedLines.rowCount!==items.length){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از ردیف‌های سفارش خرید معتبر نیست.'});}
+      for(const row of lockedLines.rows){
+        const entry=entriesById.get(String(row.id));
+        const remaining=row.quantity_ordered-row.quantity_received;
         if(entry.quantity_received>remaining){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار دریافتی از مقدار باقی‌مانده بیشتر است.'});}
         const product=await client.query('SELECT stock_quantity,default_location_id FROM products WHERE id=$1 FOR UPDATE',[row.product_id]);
         if(!product.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'محصول این ردیف دیگر در دسترس نیست.'});}
