@@ -943,6 +943,17 @@ app.patch('/api/admin/customers/:id', requireAdmin, allowRoles('owner', 'manager
 });
 
 
+app.patch('/api/admin/products/:id/reorder-point', requireAdmin, allowRoles('owner','manager','warehouse'), async (req,res)=>{
+ if(!validPositiveId(req.params.id))return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
+ const value=req.body&&req.body.reorder_point;
+ if(value!==null&&(!Number.isSafeInteger(value)||value<0||value>1000000))return res.status(400).json({error:'نقطه سفارش باید عدد صحیح بین صفر تا یک میلیون یا خالی باشد.'});
+ try{
+  const result=await pool.query('UPDATE products SET reorder_point=$1,updated_at=NOW() WHERE id=$2 AND is_active=TRUE RETURNING id,reorder_point',[value,req.params.id]);
+  if(!result.rowCount)return res.status(404).json({error:'محصول فعال پیدا نشد.'});
+  res.json({item:result.rows[0],message:value===null?'حد هشدار اختصاصی پاک شد و حد عمومی اعمال می‌شود.':'نقطه سفارش اختصاصی ذخیره شد.'});
+ }catch(_error){res.status(503).json({error:'ذخیره نقطه سفارش ناموفق بود؛ migration مربوط باید اجرا شده باشد.'});}
+});
+
 app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'warehouse'), async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
@@ -952,7 +963,7 @@ app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'wa
   const threshold = Number.isSafeInteger(thresholdRaw) && thresholdRaw >= 0 && thresholdRaw <= 1000000 ? thresholdRaw : 5;
   try {
     const result = await pool.query(
-      `SELECT p.id, p.sku, p.name, p.stock_quantity, p.is_active,
+      `SELECT p.id, p.sku, p.name, p.stock_quantity, p.reorder_point, p.is_active,
               c.name AS category_name,
               COALESCE(last_move.created_at, p.created_at) AS last_stock_activity
        FROM products p
@@ -962,7 +973,7 @@ app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'wa
          WHERE sm.product_id = p.id ORDER BY sm.created_at DESC LIMIT 1
        ) last_move ON TRUE
        WHERE ($1 = '' OR p.name ILIKE '%' || $1 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $1 || '%')
-         AND (NOT $2 OR p.stock_quantity <= $5)
+         AND (NOT $2 OR p.stock_quantity <= COALESCE(p.reorder_point,$5))
        ORDER BY p.stock_quantity ASC, p.name ASC
        LIMIT $3 OFFSET $4`,
       [search, lowStockOnly, limit, offset, threshold]
@@ -970,7 +981,7 @@ app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'wa
     const summary = await pool.query(
       `SELECT COUNT(*) FILTER (WHERE is_active=TRUE)::int AS active_products,
               COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity=0)::int AS out_of_stock,
-              COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity>0 AND stock_quantity<=$1)::int AS low_stock
+              COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity>0 AND stock_quantity<=COALESCE(reorder_point,$1))::int AS low_stock
        FROM products`,
       [threshold]
     );
