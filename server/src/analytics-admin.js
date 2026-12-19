@@ -239,7 +239,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
                   COUNT(*) FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NULL)::integer AS lines_missing_cost,
                   COUNT(*)::integer AS total_lines
            FROM orders o JOIN order_items oi ON oi.order_id=o.id
-           WHERE o.payment_status='paid' AND o.created_at >= $1::date AND o.created_at < $2::timestamptz`,
+           WHERE o.payment_status IN ('paid','refunded') AND o.created_at >= $1::date AND o.created_at < $2::timestamptz`,
           [dates.from, dates.endExclusive]
         ),
         pool.query(`SELECT COALESCE(SUM(amount_toman),0)::text AS expenses_toman FROM operating_expenses WHERE expense_date >= $1::date AND expense_date < $2::date`,[dates.from,dates.endExclusive]),
