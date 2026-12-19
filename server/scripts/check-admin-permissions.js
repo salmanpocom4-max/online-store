@@ -205,4 +205,5 @@ assert.match(purchaseAdminUi, /purchaseManagerFields/);
 assert.match(purchaseAdminUi, /purchaseReceiveLocation/);
 assert.match(purchaseAdminUi, /data-receive-line/);
 assert.match(purchaseAdminUi, /data-receive-order/);
+assert.match(purchaseOperations, /ORDER BY product_id,id FOR UPDATE/);
 console.log('Purchase access, receipt ledger and cost confidentiality assertions passed.');
