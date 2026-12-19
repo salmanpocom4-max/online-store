@@ -266,6 +266,23 @@
 </div><div class="actions"><button id="saveCategoryButton">ثبت دسته‌بندی</button><button id="cancelCategoryButton" class="secondary hidden">لغو ویرایش</button></div>
 <p class="muted">غیرفعال‌کردن دسته‌بندی، اطلاعات و محصولات را حذف نمی‌کند.</p></section>
 <section id="productTools" class="panel hidden">
+<section class="panel" id="bulkProductImport" style="background:#fbfdfb;border:1px solid var(--line);margin-bottom:18px">
+<h3 style="font-size:15px;margin-top:0">ورود گروهی محصولات از پلتفرم‌ها</h3>
+<p class="muted">منبع را انتخاب کن، فایل CSV خروجی یا اطلاعات کپی‌شده را وارد کن، پیش‌نمایش را بررسی کن و فقط موارد تأییدشده را ثبت کن. ورود گروهی فعلاً محصول جدید می‌سازد و محصولات تکراری را رد می‌کند؛ محصول قبلی را خودکار بازنویسی نمی‌کند.</p>
+<div class="grid">
+<label class="field">منبع محصولات<select id="bulkImportSource">
+<option value="basalam">باسلام</option><option value="digikala">دیجی‌کالا</option><option value="telegram">تلگرام</option><option value="rubika">روبیکا</option><option value="snappshop">اسنپ‌شاپ</option>
+</select></label>
+<label class="field">انتخاب فایل CSV یا TXT<input id="bulkImportFile" type="file" accept=".csv,.txt,text/csv,text/plain"></label>
+</div>
+<label class="field">اطلاعات محصولات (CSV یا متن جدولی)
+<textarea id="bulkImportText" rows="7" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder="نام محصول,کد کالا,قیمت فروش,موجودی,توضیحات,تصویر HTTPS"></textarea></label>
+<p class="muted">ستون‌های قابل‌شناسایی: نام محصول، کد کالا، قیمت فروش به تومان، موجودی، توضیحات، تصویر HTTPS و شناسه نشانی. اگر شناسه نشانی خالی باشد، به‌صورت خودکار ساخته می‌شود.</p>
+<div class="actions"><button type="button" id="previewBulkImportButton">بررسی و پیش‌نمایش</button><button type="button" id="commitBulkImportButton" class="secondary" disabled>ثبت محصولات تأییدشده</button></div>
+<div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
+<div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
+</section>
+
 <h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
 <div class="grid">
 <label class="field">نام محصول<input id="productName" maxlength="240"></label>
@@ -1747,6 +1764,40 @@ $('purchaseOrdersList').addEventListener('click',async e=>{
  catch(error){showStatus('purchaseOrdersStatus','ثبت رسید انجام نشد: '+error.message);button.disabled=false}
 });
 
+
+
+const bulkImportSources = {basalam:'باسلام',digikala:'دیجی‌کالا',telegram:'تلگرام',rubika:'روبیکا',snappshop:'اسنپ‌شاپ'};
+let bulkImportRows=[],bulkImportPreview=null;
+function parseBulkCsv(text){
+ const delimiter=text.includes('\t')&&!text.includes(',')?'\t':',', rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell='';}else cell+=ch;}
+ row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);
+ if(rows.length<2)throw new Error('حداقل یک ردیف محصول همراه با سطر عنوان لازم است.');
+ const normalizeHeader=v=>String(v||'').trim().toLowerCase().replace(/[\s_\-]/g,'');
+ const aliases={name:['نام','ناممحصول','عنوان','title','name','productname'],sku:['کدکالا','کد','شناسهکالا','sku','productsku'],price_toman:['قیمت','قیمتفروش','قیمتتومان','price','pricetoman','saleprice'],stock_quantity:['موجودی','تعداد','stock','quantity','stockquantity'],description:['توضیحات','شرح','description'],image_url:['تصویر','عکس','تصویرمحصول','image','imageurl','image_url'],slug:['شناسهنشانی','slug','urlkey']};
+ const headers=rows[0].map(normalizeHeader), map={};
+ for(const [key,names] of Object.entries(aliases)){const at=headers.findIndex(h=>names.map(normalizeHeader).includes(h));if(at>=0)map[key]=at;}
+ if(map.name===undefined||map.price_toman===undefined)throw new Error('ستون نام محصول و قیمت فروش الزامی است.');
+ return rows.slice(1).map((cells,i)=>{const get=k=>map[k]===undefined?'':(cells[map[k]]||'');const digits=v=>String(v).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[،٬,\s]/g,'');return {name:get('name'),sku:get('sku'),price_toman:Number(digits(get('price_toman'))),stock_quantity:get('stock_quantity')?Number(digits(get('stock_quantity'))):0,description:get('description'),image_url:get('image_url'),slug:get('slug')};});
+}
+$('bulkImportFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showStatus('bulkImportStatus','حجم فایل نباید بیشتر از ۲ مگابایت باشد.');e.target.value='';return;}$('bulkImportText').value=await file.text();showStatus('bulkImportStatus','فایل خوانده شد؛ اکنون پیش‌نمایش را اجرا کن.');});
+$('previewBulkImportButton').addEventListener('click',async()=>{
+ try{bulkImportRows=parseBulkCsv($('bulkImportText').value);if(bulkImportRows.length>500)throw new Error('حداکثر ۵۰۰ محصول در هر نوبت مجاز است.');
+ showStatus('bulkImportStatus','در حال بررسی '+bulkImportRows.length+' محصول از '+bulkImportSources[$('bulkImportSource').value]+'...');
+ const result=await request('/api/admin/product-imports/preview',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
+ bulkImportPreview=result;const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ $('bulkImportPreview').innerHTML='<table><thead><tr><th>ردیف</th><th>نام محصول</th><th>کد کالا</th><th>قیمت</th><th>وضعیت</th></tr></thead><tbody>'+result.items.map(x=>'<tr><td>'+x.row+'</td><td>'+safe(x.name)+'</td><td>'+safe(x.sku||'—')+'</td><td>'+new Intl.NumberFormat('fa-IR').format(x.price_toman)+'</td><td>'+(x.duplicate?'تکراری؛ رد می‌شود':'آماده ثبت')+'</td></tr>').join('')+'</tbody></table>';
+ $('commitBulkImportButton').disabled=result.ready_count===0;showStatus('bulkImportStatus','بررسی تمام شد: '+result.ready_count+' محصول آماده ثبت و '+result.duplicate_count+' مورد تکراری.');}
+ catch(error){bulkImportPreview=null;$('commitBulkImportButton').disabled=true;showStatus('bulkImportStatus','بررسی انجام نشد: '+error.message);}
+});
+$('commitBulkImportButton').addEventListener('click',async()=>{
+ if(!bulkImportPreview||!bulkImportPreview.ready_count)return;
+ if(!confirm('فقط محصولات جدید ثبت شوند و موارد تکراری رد شوند؟'))return;
+ $('commitBulkImportButton').disabled=true;
+ try{const result=await request('/api/admin/product-imports/commit',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
+ showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
+ catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
+});
 
 </script>
 </body></html>
