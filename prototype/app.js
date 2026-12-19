@@ -275,7 +275,7 @@ function ensureCustomerModal(){
   }catch(err){error.textContent=err.message||'عملیات انجام نشد.';}
   finally{if(submit)submit.disabled=false;}
  });
- customerModal.addEventListener('click',event=>{
+ customerModal.addEventListener('click',async event=>{
   if(event.target.closest('[data-customer-back]'))showCustomerLogin();
   if(event.target.closest('[data-customer-checkout]'))startCustomerCheckout();
   if(event.target.closest('[data-guest-checkout]'))showGuestCheckoutForm();
