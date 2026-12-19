@@ -111,7 +111,7 @@
 <div class="grid">
 <label class="field">محصول<select id="variantProduct" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white"></select></label>
 <label class="field">کد فنی / SKU<input id="variantSku" maxlength="80"></label>
-<label class="field">ویژگی‌ها (JSON)<input id="variantOptions" maxlength="1500" value='{"رنگ":"مشکی","سایز":"۴۲"}'></label>
+<div class="field" style="grid-column:1/-1"><span>ویژگی‌های این تنوع</span><div id="variantOptionRows" style="display:grid;gap:8px;margin-top:8px"></div><button type="button" id="addVariantOptionButton" class="secondary" style="margin-top:8px">افزودن ویژگی</button><small class="muted">مثلاً رنگ: مشکی، سایز: ۴۲ یا مدل: هوندا کلیک</small></div>
 <label class="field">قیمت (تومان)<input id="variantPrice" type="number" min="0" step="1"></label>
 <label class="field">موجودی<input id="variantStock" type="number" min="0" step="1"></label>
 <label class="field">نشانی تصویر HTTPS (اختیاری)<input id="variantImage" type="url" maxlength="2000"></label>
@@ -357,6 +357,32 @@ $('saveProductButton').addEventListener('click',async()=>{
   showStatus('dataStatus',editingProductId?'محصول و همه جزئیات آن ویرایش شد.':'محصول و همه جزئیات آن ثبت شد.');resetProductForm();$('refreshButton').click();
  }catch(e){showStatus('dataStatus','ذخیره محصول یا مشخصات آن ناموفق بود: '+e.message)}
 });
+function addVariantOptionRow(key='',value=''){
+ const row=document.createElement('div');row.className='variant-option-row';row.style.cssText='display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center';
+ const keyInput=document.createElement('input');keyInput.className='variant-option-key';keyInput.placeholder='نام ویژگی؛ مثلاً رنگ';keyInput.maxLength=60;keyInput.value=key;
+ const valueInput=document.createElement('input');valueInput.className='variant-option-value';valueInput.placeholder='مقدار؛ مثلاً مشکی';valueInput.maxLength=100;valueInput.value=value;
+ const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='حذف';remove.addEventListener('click',()=>row.remove());
+ row.append(keyInput,valueInput,remove);$('variantOptionRows').appendChild(row);
+}
+function readVariantOptions(){
+ const rows=[...$('variantOptionRows').querySelectorAll('.variant-option-row')],options={};
+ for(const row of rows){
+  const key=row.querySelector('.variant-option-key').value.trim(),value=row.querySelector('.variant-option-value').value.trim();
+  if(!key&&!value)continue;
+  if(!key||!value)throw new Error('نام و مقدار هر ویژگی باید هر دو تکمیل شوند.');
+  if(Object.prototype.hasOwnProperty.call(options,key))throw new Error('نام ویژگی تکراری است: '+key);
+  options[key]=value;
+ }
+ if(!Object.keys(options).length)throw new Error('حداقل یک ویژگی برای تنوع وارد کن.');
+ return options;
+}
+function fillVariantOptions(options){
+ $('variantOptionRows').innerHTML='';
+ const entries=Object.entries(options&&typeof options==='object'&&!Array.isArray(options)?options:{});
+ (entries.length?entries:[['رنگ','']]).forEach(([key,value])=>addVariantOptionRow(String(key),String(value)));
+}
+$('addVariantOptionButton').addEventListener('click',()=>addVariantOptionRow());
+fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
 async function loadVariantProducts(){
  const data=await request('/api/admin/products?limit=100');
  variantProducts=Array.isArray(data.items)?data.items:[];
@@ -377,7 +403,7 @@ async function loadVariants(){
  }catch(e){showStatus('dataStatus','دریافت تنوع‌ها ناموفق بود: '+e.message)}
 }
 function resetVariantForm(){
- editingVariantId=null;$('variantSku').value='';$('variantOptions').value='{"رنگ":"مشکی","سایز":"۴۲"}';
+ editingVariantId=null;$('variantSku').value='';fillVariantOptions({رنگ:'مشکی',سایز:'۴۲'});
  $('variantPrice').value='';$('variantStock').value='';$('variantImage').value='';
  $('saveVariantButton').textContent='ثبت تنوع';$('cancelVariantButton').classList.add('hidden');
 }
@@ -388,7 +414,7 @@ $('saveVariantButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  const productId=$('variantProduct').value,price=Number($('variantPrice').value),stock=Number($('variantStock').value);
  const sku=$('variantSku').value.trim(),image=$('variantImage').value.trim();
- let option_values;try{option_values=JSON.parse($('variantOptions').value)}catch{showStatus('dataStatus','ساختار ویژگی‌ها باید JSON معتبر باشد.');return}
+ let option_values;try{option_values=readVariantOptions()}catch(err){showStatus('dataStatus',err.message);return}
  if(!productId||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','محصول، قیمت و موجودی معتبر را وارد کن.');return}
  const body={option_values,price_toman:price,stock_quantity:stock,sku:sku||null,image_url:image||null};
  try{
@@ -455,7 +481,7 @@ $('tableBody').addEventListener('click',async e=>{
   try{
    const data=await request('/api/admin/products/'+$('variantProduct').value+'/variants');
    const item=(data.items||[]).find(v=>String(v.id)===variantEdit.dataset.variantEdit);if(!item)return;
-   editingVariantId=item.id;$('variantSku').value=item.sku||'';$('variantOptions').value=JSON.stringify(item.option_values||{},null,2);
+   editingVariantId=item.id;$('variantSku').value=item.sku||'';fillVariantOptions(item.option_values||{});
    $('variantPrice').value=item.price_toman;$('variantStock').value=item.stock_quantity;$('variantImage').value=item.image_url||'';
    $('saveVariantButton').textContent='ذخیره تغییرات';$('cancelVariantButton').classList.remove('hidden');
    $('variantTools').scrollIntoView({behavior:'smooth',block:'start'});
