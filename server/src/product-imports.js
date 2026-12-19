@@ -325,3 +325,6 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
 }
 
 module.exports = createProductImportsRouter;
+module.exports.normalizeComparableName = normalizeComparableName;
+module.exports.compareProductNames = compareProductNames;
+module.exports.buildImportPreview = buildImportPreview;
