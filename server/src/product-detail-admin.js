@@ -325,7 +325,10 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
         sets.push(key + '=$' + values.length);
       }
       values.push(req.params.imageId, req.params.id);
-      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=
+      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=$' + (values.length - 1) + ' AND product_id=$' + values.length, values);
+      const updatedImage = await client.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE id=$1 AND product_id=$2', [req.params.imageId, req.params.id]);
+      await writeProductDetailAudit(client, req, 'product.image.update', req.params.imageId, image.rows[0], updatedImage.rows[0]);
+      await client.query('COMMIT');
       res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
     } catch (error) {
       await client.query('ROLLBACK'); console.error('Admin product image update failed:', error.message);
