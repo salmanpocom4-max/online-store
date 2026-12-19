@@ -254,3 +254,11 @@ assert.match(index, /const historyEvent = await client\.query/);
 assert.match(index, /RETURNING id/);
 assert.match(index, /Number\(historyEvent\.rows\[0\]\.id\)/);
 console.log('Notification event-occurrence deduplication assertions passed.');
+
+const cancellationStockMigration = fs.readFileSync('database/migrations/20270108_release_consumed_stock_on_cancel.sql', 'utf8');
+assert.ok(index.includes("preparing: ['shipped', 'cancelled']"));
+assert.ok(cancellationStockMigration.includes("status IN ('reserved','consumed')"));
+assert.ok(cancellationStockMigration.includes("SET status='released'"));
+assert.ok(cancellationStockMigration.includes("movement_type,quantity_change,note"));
+assert.ok(cancellationStockMigration.includes("'release'"));
+console.log('Prepared-order cancellation stock-release assertions passed.');
