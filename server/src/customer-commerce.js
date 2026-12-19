@@ -307,6 +307,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
          RETURNING id,order_number,status,payment_method,payment_status,subtotal_toman,shipping_fee_toman,total_toman,created_at`,
         [orderNumber,customer.id,addressId,method,subtotal,typeof b.customer_note==='string'?b.customer_note.slice(0,1000):null,req.guestCheckout?'guest':'account']
       );
+      await client.query("INSERT INTO order_status_history(order_id,from_status,to_status,actor_type,note) VALUES($1,NULL,'pending_review','system','ثبت اولیه سفارش')",[order.rows[0].id]);
       const notificationTemplate = await client.query(
         `SELECT nt.subject,nt.body FROM notification_templates nt
          LEFT JOIN notification_preferences np ON np.customer_id=$1 AND np.channel='sms'
