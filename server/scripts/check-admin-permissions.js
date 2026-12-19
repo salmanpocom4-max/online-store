@@ -205,7 +205,7 @@ assert.match(purchaseAdminUi, /purchaseManagerFields/);
 assert.match(purchaseAdminUi, /purchaseReceiveLocation/);
 assert.match(purchaseAdminUi, /data-receive-line/);
 assert.match(purchaseAdminUi, /data-receive-order/);
-assert.match(purchaseOperations, /ORDER BY product_id,id FOR UPDATE/);
+assert.match(purchaseOperations, /ORDER BY COALESCE\(product_id,variant_id\),id FOR UPDATE/);
 
 const purchaseVariantMigration = fs.readFileSync('database/migrations/20270107_purchase_variants_payments.sql', 'utf8');
 assert.ok(purchaseOperations.includes('validPositiveId(item.variant_id)'));
