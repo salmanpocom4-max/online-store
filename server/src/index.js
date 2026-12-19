@@ -382,6 +382,43 @@ function validateProduct(body, partial = false) {
   return null;
 }
 
+
+app.post('/api/admin/products/bulk-price', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+  const ids = req.body && req.body.product_ids, operation = req.body && req.body.operation, amount = req.body && req.body.amount;
+  const allowed = ['set','increase','decrease','increase_percent','decrease_percent'];
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || ids.some(id => !validPositiveId(id)) ||
+      new Set(ids.map(String)).size !== ids.length || !allowed.includes(operation) ||
+      !Number.isSafeInteger(amount) || amount < 0 || (operation.includes('percent') && amount > 10000)) {
+    return res.status(400).json({error:'فهرست محصولات یا مقدار تغییر قیمت معتبر نیست؛ حداکثر ۱۰۰ محصول انتخاب کنید.'});
+  }
+  const client = await pool.connect().catch(() => null);
+  if (!client) return res.status(503).json({error:'اتصال به پایگاه داده موقتاً در دسترس نیست.'});
+  try {
+    await client.query('BEGIN');
+    const selected = await client.query('SELECT id,price_toman FROM products WHERE id=ANY($1::bigint[]) AND is_active=TRUE FOR UPDATE',[ids]);
+    if (selected.rowCount !== ids.length) { await client.query('ROLLBACK'); return res.status(400).json({error:'بعضی محصولات فعال نیستند؛ هیچ قیمتی تغییر نکرد.'}); }
+    const changed=[];
+    for (const product of selected.rows) {
+      let next=amount, old=Number(product.price_toman);
+      if(operation==='increase') next=old+amount;
+      if(operation==='decrease') next=old-amount;
+      if(operation==='increase_percent') next=Math.round(old*(1+amount/100));
+      if(operation==='decrease_percent') next=Math.round(old*(1-amount/100));
+      if(!Number.isSafeInteger(next)||next<0) throw Object.assign(new Error('قیمت نهایی نامعتبر است.'),{code:'INVALID_PRICE'});
+      await client.query('UPDATE products SET price_toman=$1,updated_at=NOW() WHERE id=$2',[next,product.id]);
+      changed.push({id:product.id,before:old,after:next});
+      await client.query('INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+        [req.admin.sub,'product.bulk_price','product',String(product.id),JSON.stringify({price_toman:old}),JSON.stringify({price_toman:next,operation,amount}),req.ip,req.get('user-agent')||null]);
+    }
+    await client.query('COMMIT');
+    res.json({ok:true,updated_count:changed.length,items:changed});
+  } catch(error) {
+    await client.query('ROLLBACK');
+    if(error.code==='INVALID_PRICE') return res.status(400).json({error:error.message});
+    res.status(500).json({error:'به‌روزرسانی گروهی قیمت‌ها ناموفق بود.'});
+  } finally { client.release(); }
+});
+
 app.post('/api/admin/products/import', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
   const items = req.body && req.body.items;
   if (!Array.isArray(items) || items.length < 1 || items.length > 25) {
