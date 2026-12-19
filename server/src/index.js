@@ -744,18 +744,26 @@ app.post('/api/admin/notification-templates', requireAdmin, allowRoles('owner','
     return res.status(400).json({error:'متن پیام الزامی است و باید حداکثر ۵۰۰۰ نویسه باشد.'});
   if(typeof subject!=='string'||subject.length>200||(channel==='email'&&!subject.trim()))
     return res.status(400).json({error:'عنوان ایمیل الزامی و حداکثر ۲۰۰ نویسه است.'});
+  let client;
+  try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده در دسترس نیست.'});}
   try{
-    const result=await pool.query(
+    await client.query('BEGIN');
+    const result=await client.query(
       `INSERT INTO notification_templates(event_key,channel,subject,body,is_active)
        VALUES($1,$2,$3,$4,FALSE)
        RETURNING id,event_key,channel,subject,body,is_active,updated_at`,
       [eventKey,channel,subject.trim()||null,message.trim()]
     );
-    res.status(201).json({item:result.rows[0],message:'قالب جدید ساخته شد و برای جلوگیری از ارسال ناخواسته، غیرفعال است.'});
+    const item=result.rows[0];
+    await writeNotificationAudit(client,req,'notification_template.created',item.id,null,
+      {event_key:item.event_key,channel:item.channel,subject:item.subject,body:item.body,is_active:item.is_active});
+    await client.query('COMMIT');
+    res.status(201).json({item,message:'قالب جدید ساخته شد و برای جلوگیری از ارسال ناخواسته، غیرفعال است.'});
   }catch(error){
+    await client.query('ROLLBACK');
     if(error.code==='23505')return res.status(409).json({error:'برای این رویداد و کانال، قالبی از قبل وجود دارد.'});
     res.status(503).json({error:'ساخت قالب پیام ناموفق بود.'});
-  }
+  }finally{client.release();}
 });
 
 app.post('/api/admin/notification-templates/preview', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
