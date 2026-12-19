@@ -103,6 +103,69 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
       } finally { client.release(); }
     });
 
+  router.post('/api/admin/products/:productId/variants/bulk', requireAdmin,
+    allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
+      if (!validPositiveId(req.params.productId)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+      const items = req.body && req.body.items;
+      if (!Array.isArray(items) || items.length < 1 || items.length > 25) {
+        return res.status(400).json({ error: 'در هر مرحله بین ۱ تا ۲۵ تنوع وارد کنید.' });
+      }
+      const signatures = new Set(), skus = new Set();
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index];
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': اطلاعات تنوع معتبر نیست.' });
+        const optionError = validateOptions(item.option_values);
+        if (optionError) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ' + optionError });
+        if (!Number.isSafeInteger(item.price_toman) || item.price_toman < 0) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': قیمت معتبر نیست.' });
+        if (!Number.isSafeInteger(item.stock_quantity) || item.stock_quantity < 0 || item.stock_quantity > 2147483647) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': موجودی معتبر نیست.' });
+        if (item.sku !== undefined && item.sku !== null && (typeof item.sku !== 'string' || !item.sku.trim() || item.sku.trim().length > 80)) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': کد فنی معتبر نیست.' });
+        if (item.image_url !== undefined && item.image_url !== null && (typeof item.image_url !== 'string' || item.image_url.length > 2000 || !/^https:\/\//i.test(item.image_url))) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': تصویر باید نشانی HTTPS داشته باشد.' });
+        const signature = stableOptionSignature(item.option_values);
+        if (signatures.has(signature)) return res.status(409).json({ error: 'ردیف ' + (index + 1) + ': ترکیب ویژگی‌ها در همین فایل تکراری است.' });
+        signatures.add(signature);
+        const sku = item.sku ? item.sku.trim().toLocaleLowerCase('en') : '';
+        if (sku && skus.has(sku)) return res.status(409).json({ error: 'ردیف ' + (index + 1) + ': کد فنی در همین فایل تکراری است.' });
+        if (sku) skus.add(sku);
+      }
+      let client;
+      try { client = await pool.connect(); }
+      catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
+      try {
+        await client.query('BEGIN');
+        const product = await client.query('SELECT id, is_active FROM products WHERE id=$1 FOR UPDATE', [req.params.productId]);
+        if (!product.rowCount || !product.rows[0].is_active) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+        }
+        const insertedItems = [];
+        for (const item of items) {
+          const signature = stableOptionSignature(item.option_values);
+          const inserted = await client.query(
+            `INSERT INTO product_variants
+              (product_id, sku, option_values, option_signature, price_toman, stock_quantity, image_url)
+             VALUES ($1,$2,$3::jsonb,$4,$5,$6,$7)
+             RETURNING id, product_id, sku, option_values, price_toman, stock_quantity, image_url, is_active`,
+            [req.params.productId, item.sku ? item.sku.trim() : null, JSON.stringify(item.option_values), signature, item.price_toman, item.stock_quantity, item.image_url || null]
+          );
+          insertedItems.push(inserted.rows[0]);
+          if (item.stock_quantity > 0) {
+            await client.query(
+              `INSERT INTO variant_stock_movements (variant_id, admin_id, movement_type, quantity_change, note)
+               VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ورود گروهی تنوع‌ها')`,
+              [inserted.rows[0].id, req.admin.sub, item.stock_quantity]
+            );
+          }
+        }
+        await client.query('COMMIT');
+        res.status(201).json({ items: insertedItems, imported_count: insertedItems.length });
+      } catch (error) {
+        await client.query('ROLLBACK');
+        if (error.code === '23505') return res.status(409).json({ error: 'یکی از ترکیب‌ها یا کدهای فنی قبلاً ثبت شده است؛ هیچ تنوعی از این بسته ثبت نشد.' });
+        if (error.code === '23503') return res.status(400).json({ error: 'محصول معتبر نیست.' });
+        res.status(500).json({ error: 'ورود گروهی تنوع‌ها ناموفق بود.' });
+      } finally { client.release(); }
+    });
+
   router.patch('/api/admin/variants/:variantId', requireAdmin,
     allowRoles('owner', 'manager', 'catalog', 'warehouse'), async (req, res) => {
       if (!validPositiveId(req.params.variantId)) return res.status(400).json({ error: 'شناسه تنوع معتبر نیست.' });
