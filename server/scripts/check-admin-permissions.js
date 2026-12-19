@@ -276,6 +276,24 @@ assert.match(warehouseVariantPatch, /res\.json\(\{ item: responseItem \}\)/);
 console.log('Warehouse variant update response privacy assertions passed.');
 
 const productImports = fs.readFileSync('server/src/product-imports.js', 'utf8');
+
+const productImportMatching = require('../src/product-imports');
+assert.equal(productImportMatching.normalizeComparableName('كالا يى'), 'کالا یی');
+assert.equal(productImportMatching.compareProductNames('لنت ترمز پراید', 'لنت پراید'), 0.8);
+const similarNamePreview = productImportMatching.buildImportPreview(
+  [{ name: 'لنت ترمز پراید جلو', sku: 'NEW-SKU', slug: 'new-brake-pad' }],
+  [{ name: 'لنت ترمز پراید', sku: 'OLD-SKU', slug: 'old-brake-pad' }]
+);
+assert.equal(similarNamePreview[0].duplicate, false);
+assert.equal(similarNamePreview[0].possible_duplicate, true);
+assert.equal(similarNamePreview[0].possible_duplicates[0].similarity, 86);
+const exactDuplicatePreview = productImportMatching.buildImportPreview(
+  [{ name: 'روغن موتور', sku: 'SAME-SKU', slug: 'new-oil' }],
+  [{ name: 'فیلتر هوا', sku: 'SAME-SKU', slug: 'old-filter' }]
+);
+assert.equal(exactDuplicatePreview[0].duplicate, true);
+assert.equal(exactDuplicatePreview[0].possible_duplicate, false);
+
 assert.match(index, /createProductImportsRouter/);
 assert.match(index, /app\.use\(createProductImportsRouter/);
 assert.match(productImports, /\/api\/admin\/product-imports\/preview/);
