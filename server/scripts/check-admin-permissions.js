@@ -91,3 +91,18 @@ assert.match(adminUi, /finalizePhysicalCountButton/);
 assert.match(adminUi, /تأیید نهایی و اعمال اختلاف‌ها/);
 
 console.log('Admin role, stock safeguards and physical count assertions passed.');
+
+const inventoryCountsSource = fs.readFileSync('server/src/inventory-counts.js', 'utf8');
+assert.match(inventoryCountsSource, /export\.csv/);
+assert.match(inventoryCountsSource, /import\.csv/);
+assert.match(inventoryCountsSource, /csvUpload\.single\('file'\)/);
+assert.match(inventoryCountsSource, /2 \* 1024 \* 1024/);
+assert.match(inventoryCountsSource, /BEGIN/);
+assert.match(inventoryCountsSource, /ROLLBACK/);
+assert.match(inventoryCountsSource, /item_id/);
+assert.match(inventoryCountsSource, /counted_quantity/);
+assert.match(inventoryCountsSource, /برگه نهایی‌شده قابل ورود اطلاعات نیست/);
+assert.doesNotMatch(inventoryCountsSource, /cost_price_toman|cost_unit_price|profit/);
+assert.match(adminUi, /exportPhysicalCountCsvButton/);
+assert.match(adminUi, /importPhysicalCountCsvButton/);
+assert.match(adminUi, /accept="\.csv,text\/csv"/);
