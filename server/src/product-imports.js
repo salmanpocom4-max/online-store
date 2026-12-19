@@ -80,6 +80,128 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
 
+  router.get('/api/admin/product-imports/drafts', ...access, async (req, res) => {
+    try {
+      const result = await pool.query(
+        'SELECT id,source,jsonb_array_length(items)::integer AS item_count,created_at,updated_at,expires_at FROM product_import_drafts WHERE admin_id=$1 AND expires_at>NOW() ORDER BY updated_at DESC LIMIT 50',
+        [req.admin.sub]
+      );
+      res.json({ items: result.rows });
+    } catch (_error) {
+      res.status(500).json({ error: 'دریافت پیش‌نویس‌های ورود گروهی ناموفق بود.' });
+    }
+  });
+
+  router.post('/api/admin/product-imports/drafts', ...access, async (req, res) => {
+    const source = cleanText(req.body?.source, 30);
+    const rawItems = req.body?.items;
+    const token = cleanText(req.body?.import_token, 200);
+    if (!SOURCES.has(source) || !Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > MAX_ITEMS) {
+      return res.status(400).json({ error: 'اطلاعات پیش‌نویس ورود گروهی معتبر نیست.' });
+    }
+    const items = [];
+    for (let i = 0; i < rawItems.length; i++) {
+      const normalized = normalizeItem(rawItems[i], i);
+      if (normalized.error) return res.status(400).json({ error: normalized.error });
+      items.push(normalized.item);
+    }
+    if (source === 'basalam') {
+      const parts = token.split('.');
+      const timestamp = Number(parts[0]);
+      const secret = process.env.JWT_SECRET;
+      if (parts.length !== 2 || !Number.isSafeInteger(timestamp) || Date.now() - timestamp > 30 * 60 * 1000 ||
+          timestamp > Date.now() + 60 * 1000 || !secret || secret.length < 32) {
+        return res.status(400).json({ error: 'اعتبار پیش‌نمایش باسلام تمام شده است؛ دوباره محصولات را دریافت کنید.' });
+      }
+      const expected = crypto.createHmac('sha256', secret)
+        .update(String(timestamp) + '.' + JSON.stringify(items)).digest();
+      let received;
+      try { received = Buffer.from(parts[1], 'hex'); } catch (_error) { received = Buffer.alloc(0); }
+      if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+        return res.status(400).json({ error: 'اطلاعات اولیه باسلام معتبر نیست؛ دوباره محصولات را دریافت کنید.' });
+      }
+    }
+    const edited = applyEditedItems(items, req.body?.edited_items);
+    if (edited.error) return res.status(400).json({ error: edited.error });
+    const selectedRows = req.body?.selected_rows === undefined ? [] : req.body.selected_rows;
+    if (!Array.isArray(selectedRows) || selectedRows.length > items.length ||
+        selectedRows.some(row => !Number.isInteger(row) || row < 1 || row > items.length) ||
+        new Set(selectedRows).size !== selectedRows.length) {
+      return res.status(400).json({ error: 'انتخاب‌های پیش‌نویس معتبر نیستند.' });
+    }
+    try {
+      const result = await pool.query(
+        'INSERT INTO product_import_drafts (admin_id,source,items,draft_items,selected_rows) VALUES ($1,$2,$3::jsonb,$4::jsonb,$5::jsonb) RETURNING id,source,created_at,expires_at',
+        [req.admin.sub, source, JSON.stringify(items), JSON.stringify(edited.items), JSON.stringify(selectedRows)]
+      );
+      res.status(201).json({ ok: true, draft: result.rows[0], message: 'پیش‌نویس ورود گروهی ذخیره شد؛ تا ۱۴ روز قابل بازیابی است.' });
+    } catch (_error) {
+      res.status(500).json({ error: 'ذخیره پیش‌نویس ورود گروهی ناموفق بود.' });
+    }
+  });
+
+  router.get('/api/admin/product-imports/drafts/:id', ...access, async (req, res) => {
+    const draftId = Number(req.params.id);
+    if (!Number.isSafeInteger(draftId) || draftId < 1) return res.status(400).json({ error: 'شناسه پیش‌نویس معتبر نیست.' });
+    try {
+      const found = await pool.query(
+        'SELECT id,source,items,draft_items,selected_rows,created_at,updated_at,expires_at FROM product_import_drafts WHERE id=$1 AND admin_id=$2 AND expires_at>NOW()',
+        [draftId, req.admin.sub]
+      );
+      if (!found.rowCount) return res.status(404).json({ error: 'پیش‌نویس پیدا نشد یا مهلت آن تمام شده است.' });
+      const draft = found.rows[0];
+      if (!Array.isArray(draft.items) || !Array.isArray(draft.draft_items) || draft.items.length !== draft.draft_items.length) {
+        return res.status(422).json({ error: 'اطلاعات ذخیره‌شده پیش‌نویس معتبر نیست.' });
+      }
+      const items = [], draftItems = [];
+      for (let i = 0; i < draft.items.length; i++) {
+        const original = normalizeItem(draft.items[i], i);
+        const edited = normalizeItem(draft.draft_items[i], i);
+        if (original.error || edited.error) return res.status(422).json({ error: 'اطلاعات یکی از محصولات پیش‌نویس معتبر نیست.' });
+        items.push(original.item);
+        draftItems.push(edited.item);
+      }
+      const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
+      const preview = buildImportPreview(items, existing.rows);
+      const selectedRows = (Array.isArray(draft.selected_rows) ? draft.selected_rows : [])
+        .filter(row => preview.some(item => item.row === row && !item.duplicate));
+      let importToken = null;
+      if (draft.source === 'basalam') {
+        const timestamp = Date.now();
+        const secret = process.env.JWT_SECRET;
+        if (!secret || secret.length < 32) return res.status(503).json({ error: 'تنظیمات امنیتی ورود گروهی کامل نیست.' });
+        const signature = crypto.createHmac('sha256', secret)
+          .update(String(timestamp) + '.' + JSON.stringify(items)).digest('hex');
+        importToken = timestamp + '.' + signature;
+      }
+      res.json({
+        id: draft.id, source: draft.source, total: preview.length, items: preview,
+        draft_items: draftItems, selected_rows: selectedRows,
+        ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
+        duplicate_count: preview.filter(x => x.duplicate).length,
+        review_required_count: preview.filter(x => !x.duplicate && x.possible_duplicate).length,
+        import_token: importToken, created_at: draft.created_at, expires_at: draft.expires_at
+      });
+    } catch (_error) {
+      res.status(500).json({ error: 'بازیابی پیش‌نویس ورود گروهی ناموفق بود.' });
+    }
+  });
+
+  router.delete('/api/admin/product-imports/drafts/:id', ...access, async (req, res) => {
+    const draftId = Number(req.params.id);
+    if (!Number.isSafeInteger(draftId) || draftId < 1) return res.status(400).json({ error: 'شناسه پیش‌نویس معتبر نیست.' });
+    try {
+      const result = await pool.query(
+        'DELETE FROM product_import_drafts WHERE id=$1 AND admin_id=$2 RETURNING id',
+        [draftId, req.admin.sub]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'پیش‌نویس پیدا نشد.' });
+      res.json({ ok: true, message: 'پیش‌نویس انتخاب‌شده حذف شد.' });
+    } catch (_error) {
+      res.status(500).json({ error: 'حذف پیش‌نویس ناموفق بود.' });
+    }
+  });
+
 
   router.post('/api/admin/product-imports/basalam/preview', ...access, async (req, res) => {
     const boothUrl = cleanText(req.body?.booth_url, 500);

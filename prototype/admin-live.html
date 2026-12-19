@@ -282,6 +282,13 @@
 <p class="muted">ستون‌های قابل‌شناسایی: نام محصول، کد کالا، قیمت فروش به تومان، موجودی، توضیحات، تصویر HTTPS و شناسه نشانی. اگر شناسه نشانی خالی باشد، به‌صورت خودکار ساخته می‌شود.</p>
 <div class="actions"><button type="button" id="previewBulkImportButton">بررسی و پیش‌نمایش</button><button type="button" id="commitBulkImportButton" class="secondary" disabled>ثبت محصولات تأییدشده</button></div>
 <div id="bulkImportSelectionControls" class="actions" style="display:none;margin-top:10px"><button type="button" id="selectAllBulkImportButton" class="secondary">انتخاب همه محصولات آماده</button><button type="button" id="clearBulkImportSelectionButton" class="secondary">لغو انتخاب همه</button><span id="bulkImportSelectionCount" class="muted" aria-live="polite"></span></div>
+<div class="actions" style="margin-top:10px">
+ <button type="button" id="saveBulkImportDraftButton" class="secondary" disabled>ذخیره پیش‌نویس</button>
+ <button type="button" id="refreshBulkImportDraftsButton" class="secondary">دریافت پیش‌نویس‌های ذخیره‌شده</button>
+ <select id="bulkImportDraftSelect" aria-label="پیش‌نویس‌های ذخیره‌شده"><option value="">پیش‌نویسی انتخاب نشده است</option></select>
+ <button type="button" id="loadBulkImportDraftButton" class="secondary" disabled>بازکردن پیش‌نویس</button>
+ <button type="button" id="deleteBulkImportDraftButton" class="secondary" disabled>حذف پیش‌نویس</button>
+</div>
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
 <div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
@@ -1775,14 +1782,14 @@ let bulkImportRows=[],bulkImportPreview=null,bulkImportImportToken=null,bulkImpo
 function renderBulkImportPreview(result){
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  bulkImportOriginalItems=result.items.map(x=>({name:x.name,sku:x.sku||'',slug:x.slug||'',price_toman:x.price_toman,stock_quantity:x.stock_quantity??0,description:x.description||'',image_url:x.image_url||'',variants:Array.isArray(x.variants)?x.variants:[]}));
- bulkImportDraftItems=bulkImportOriginalItems.map(x=>({...x,variants:x.variants.map(v=>({...v,option_values:{...v.option_values}}))}));
- bulkImportSelectedRows=new Set(result.items.filter(x=>!x.duplicate&&!x.possible_duplicate).map(x=>x.row));
+ bulkImportDraftItems=(Array.isArray(result.draft_items)?result.draft_items:bulkImportOriginalItems).map(x=>({...x,variants:(x.variants||[]).map(v=>({...v,option_values:{...v.option_values}}))}));
+ bulkImportSelectedRows=new Set(Array.isArray(result.selected_rows)?result.selected_rows:result.items.filter(x=>!x.duplicate&&!x.possible_duplicate).map(x=>x.row));
  const rows=result.items.map((x,index)=>{
   const draft=bulkImportDraftItems[index];
   const image=draft.image_url?'<img src="'+safe(draft.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:54px;height:54px;object-fit:contain;border-radius:7px">':'—';
   const disabled=x.duplicate?' disabled':'',stockDisabled=(x.duplicate||$('bulkImportSource').value==='basalam')?' disabled':'';
   const variants=Array.isArray(draft.variants)&&draft.variants.length?'<details><summary>'+draft.variants.length+' تنوع — قابل ویرایش</summary>'+draft.variants.map((v,variantIndex)=>'<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;min-width:220px"><strong>تنوع '+(variantIndex+1)+'</strong><label class="field">کد تنوع<input data-bulk-variant-edit="sku" data-row="'+x.row+'" data-variant-index="'+variantIndex+'" value="'+safe(v.sku||'')+'" maxlength="80" style="width:160px"'+disabled+'></label><label class="field">قیمت فروش تنوع (تومان)<input data-bulk-variant-edit="price_toman" data-row="'+x.row+'" data-variant-index="'+variantIndex+'" type="number" min="0" step="1" value="'+safe(v.price_toman)+'" style="width:160px"'+disabled+'></label>'+Object.entries(v.option_values||{}).map(([key,value])=>'<label class="field">'+safe(key)+'<input data-bulk-variant-option="1" data-row="'+x.row+'" data-variant-index="'+variantIndex+'" data-option-key="'+safe(key)+'" value="'+safe(value)+'" maxlength="160" style="width:160px"'+disabled+'></label>').join('')+'<small class="muted">موجودی این تنوع هنگام ورود صفر خواهد بود.</small></div>').join('')+'</details>':'بدون تنوع';
-  const selection=x.duplicate?'—':'<input type="checkbox" class="bulk-import-row-select" data-row="'+x.row+'" '+(x.possible_duplicate?'':'checked')+' aria-label="انتخاب '+safe(x.name)+'">';
+  const selection=x.duplicate?'—':'<input type="checkbox" class="bulk-import-row-select" data-row="'+x.row+'" '+(bulkImportSelectedRows.has(x.row)?'checked':'')+' aria-label="انتخاب '+safe(x.name)+'">';
   return '<tr><td>'+selection+'</td><td>'+x.row+'</td><td>'+image+'</td><td><input data-bulk-edit="name" data-row="'+x.row+'" value="'+safe(draft.name)+'" maxlength="240" aria-label="نام محصول" style="width:180px"'+disabled+'></td><td><input data-bulk-edit="sku" data-row="'+x.row+'" value="'+safe(draft.sku)+'" maxlength="80" aria-label="کد کالا" style="width:110px"'+disabled+'></td><td><input data-bulk-edit="price_toman" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.price_toman)+'" aria-label="قیمت فروش به تومان" style="width:125px"'+disabled+'></td><td><input data-bulk-edit="stock_quantity" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.stock_quantity)+'" aria-label="موجودی" style="width:90px"'+stockDisabled+'></td><td><input data-bulk-edit="slug" data-row="'+x.row+'" value="'+safe(draft.slug)+'" maxlength="260" aria-label="شناسه نشانی" style="width:140px"'+disabled+'></td><td><input data-bulk-edit="image_url" data-row="'+x.row+'" type="url" value="'+safe(draft.image_url)+'" maxlength="2000" aria-label="نشانی تصویر HTTPS" style="width:180px"'+disabled+'></td><td><textarea data-bulk-edit="description" data-row="'+x.row+'" maxlength="1000" rows="2" aria-label="توضیحات" style="width:190px"'+disabled+'>'+safe(draft.description)+'</textarea></td><td>'+variants+'</td><td>'+(x.duplicate?'تکراری قطعی؛ رد می‌شود':x.possible_duplicate?'<strong>مشابه محصول موجود؛ نیازمند بررسی</strong><details><summary>مشاهده موارد مشابه</summary>'+(x.possible_duplicates||[]).map(match=>'<div class="muted">'+safe(match.name)+(match.sku?' — کد: '+safe(match.sku):'')+' — شباهت '+safe(match.similarity)+'٪</div>').join('')+'</details>':'آماده ثبت')+'</td></tr>';
  }).join('');
  $('bulkImportPreview').innerHTML=(result.vendor?'<p><strong>'+safe(result.vendor.name||'غرفه باسلام')+'</strong> — '+safe(result.vendor.city||'')+'</p>':'')+
@@ -1795,6 +1802,7 @@ function updateBulkImportSelectionUI(){
  const count=bulkImportSelectedRows.size;
  $('bulkImportSelectionCount').textContent=count+' محصول انتخاب شده';
  $('commitBulkImportButton').disabled=!bulkImportPreview||count===0;
+ $('saveBulkImportDraftButton').disabled=!bulkImportPreview;
 }
 $('bulkImportPreview').addEventListener('input',event=>{
  const optionField=event.target.closest('[data-bulk-variant-option]');
@@ -1835,10 +1843,64 @@ $('clearBulkImportSelectionButton').addEventListener('click',()=>{
  $('bulkImportPreview').querySelectorAll('.bulk-import-row-select').forEach(input=>{input.checked=false;});
  updateBulkImportSelectionUI();
 });
-$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; });
+
+function updateBulkImportDraftButtons(){
+ const selected=Boolean($('bulkImportDraftSelect').value);
+ $('loadBulkImportDraftButton').disabled=!selected;
+ $('deleteBulkImportDraftButton').disabled=!selected;
+}
+async function loadBulkImportDraftList(selectedId){
+ try{
+  const result=await request('/api/admin/product-imports/drafts');
+  const select=$('bulkImportDraftSelect');
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  select.innerHTML='<option value="">پیش‌نویسی انتخاب نشده است</option>'+result.items.map(item=>'<option value="'+item.id+'">'+safe(bulkImportSources[item.source]||item.source)+' — '+item.item_count+' محصول — '+safe(new Date(item.updated_at).toLocaleDateString('fa-IR'))+'</option>').join('');
+  if(selectedId)select.value=String(selectedId);
+  updateBulkImportDraftButtons();
+  if(!result.items.length)showStatus('bulkImportStatus','هنوز پیش‌نویس ذخیره‌شده‌ای وجود ندارد.');
+ }catch(error){showStatus('bulkImportStatus','دریافت فهرست پیش‌نویس‌ها انجام نشد: '+error.message);}
+}
+$('bulkImportDraftSelect').addEventListener('change',updateBulkImportDraftButtons);
+$('refreshBulkImportDraftsButton').addEventListener('click',()=>loadBulkImportDraftList());
+$('saveBulkImportDraftButton').addEventListener('click',async()=>{
+ if(!bulkImportPreview)return;
+ const editedItems=bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean);
+ $('saveBulkImportDraftButton').disabled=true;
+ try{
+  const result=await request('/api/admin/product-imports/drafts',{method:'POST',body:JSON.stringify({
+   source:$('bulkImportSource').value,items:bulkImportRows,selected_rows:Array.from(bulkImportSelectedRows).sort((a,b)=>a-b),
+   edited_items:editedItems,import_token:bulkImportImportToken
+  })});
+  showStatus('bulkImportStatus',result.message);
+  await loadBulkImportDraftList(result.draft.id);
+ }catch(error){showStatus('bulkImportStatus','ذخیره پیش‌نویس انجام نشد: '+error.message);}
+ finally{$('saveBulkImportDraftButton').disabled=!bulkImportPreview;}
+});
+$('loadBulkImportDraftButton').addEventListener('click',async()=>{
+ const id=$('bulkImportDraftSelect').value;if(!id)return;
+ try{
+  const result=await request('/api/admin/product-imports/drafts/'+encodeURIComponent(id));
+  $('bulkImportSource').value=result.source;
+  $('basalamBoothImportFields').classList.toggle('hidden',result.source!=='basalam');
+  bulkImportRows=result.items.map(({row,duplicate,possible_duplicate,possible_duplicates,action,...item})=>item);
+  bulkImportImportToken=result.import_token;bulkImportPreview=result;
+  $('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';
+  renderBulkImportPreview(result);
+  showStatus('bulkImportStatus','پیش‌نویس ذخیره‌شده بازیابی شد؛ ویرایش‌ها و انتخاب‌های قبلی حفظ شده‌اند.');
+ }catch(error){showStatus('bulkImportStatus','بازیابی پیش‌نویس انجام نشد: '+error.message);}
+});
+$('deleteBulkImportDraftButton').addEventListener('click',async()=>{
+ const id=$('bulkImportDraftSelect').value;if(!id)return;
+ if(!confirm('این پیش‌نویس ذخیره‌شده حذف شود؟ محصولات فروشگاه حذف یا تغییر نمی‌کنند.'))return;
+ try{
+  const result=await request('/api/admin/product-imports/drafts/'+encodeURIComponent(id),{method:'DELETE'});
+  showStatus('bulkImportStatus',result.message);await loadBulkImportDraftList();
+ }catch(error){showStatus('bulkImportStatus','حذف پیش‌نویس انجام نشد: '+error.message);}
+});
+$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; updateBulkImportSelectionUI(); });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 $('fetchBasalamBoothButton').addEventListener('click',async()=>{
- const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('commitBulkImportButton').disabled=true;
+ const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('commitBulkImportButton').disabled=true; updateBulkImportSelectionUI();
  try{
   showStatus('bulkImportStatus','در حال دریافت فهرست عمومی غرفه از باسلام؛ ممکن است کمی زمان ببرد...');
   const result=await request('/api/admin/product-imports/basalam/preview',{method:'POST',body:JSON.stringify({booth_url:$('basalamBoothUrl').value.trim()})});
@@ -1878,12 +1940,12 @@ function parseBulkCsv(text){
 }
 $('bulkImportFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showStatus('bulkImportStatus','حجم فایل نباید بیشتر از ۲ مگابایت باشد.');e.target.value='';return;}$('bulkImportText').value=await file.text();showStatus('bulkImportStatus','فایل خوانده شد؛ اکنون پیش‌نمایش را اجرا کن.');});
 $('previewBulkImportButton').addEventListener('click',async()=>{
- bulkImportImportToken=null;$('bulkImportReport').innerHTML='';
+ bulkImportImportToken=null;bulkImportPreview=null;bulkImportRows=[];bulkImportSelectedRows.clear();$('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('bulkImportPreview').innerHTML='';$('bulkImportSelectionControls').style.display='none';updateBulkImportSelectionUI();
  try{bulkImportRows=parseBulkCsv($('bulkImportText').value);if(bulkImportRows.length>500)throw new Error('حداکثر ۵۰۰ محصول در هر نوبت مجاز است.');
  showStatus('bulkImportStatus','در حال بررسی '+bulkImportRows.length+' محصول از '+bulkImportSources[$('bulkImportSource').value]+'...');
  const result=await request('/api/admin/product-imports/preview',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
  bulkImportPreview=result;renderBulkImportPreview(result);showStatus('bulkImportStatus','بررسی تمام شد: '+result.ready_count+' محصول آماده ثبت، '+(result.review_required_count||0)+' مورد نیازمند بررسی و '+result.duplicate_count+' مورد تکراری قطعی.');}
- catch(error){bulkImportPreview=null;$('commitBulkImportButton').disabled=true;showStatus('bulkImportStatus','بررسی انجام نشد: '+error.message);}
+ catch(error){bulkImportPreview=null;$('commitBulkImportButton').disabled=true;updateBulkImportSelectionUI();showStatus('bulkImportStatus','بررسی انجام نشد: '+error.message);}
 });
 $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!bulkImportPreview)return;
@@ -1893,7 +1955,7 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'+(reviewCount?'\nتوجه: '+reviewCount+' مورد مشابه پس از بررسی دستی انتخاب شده‌اند.':'')))return;
  $('commitBulkImportButton').disabled=true;
  try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows,edited_items:bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean)})});
- showStatus('bulkImportStatus',result.message);const reportHtml=renderBulkImportResultReport(result);$('bulkImportReport').innerHTML=reportHtml;$('bulkImportReport').style.display=reportHtml?'grid':'none';bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
+ showStatus('bulkImportStatus',result.message);const reportHtml=renderBulkImportResultReport(result);$('bulkImportReport').innerHTML=reportHtml;$('bulkImportReport').style.display=reportHtml?'grid':'none';bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';updateBulkImportSelectionUI();$('refreshButton').click();}
  catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
 });
 
