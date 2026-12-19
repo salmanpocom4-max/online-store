@@ -220,24 +220,38 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
            RETURNING id, product_id, sku, option_values, price_toman, stock_quantity, image_url, is_active`,
           values
         );
-        await client.query(
-          'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
-          [req.admin.sub,'variant.update','product_variant',String(req.params.variantId),
-           JSON.stringify({id:before.id,product_id:before.product_id,sku:before.sku,option_values:before.option_values,price_toman:before.price_toman,stock_quantity:before.stock_quantity,image_url:before.image_url,is_active:before.is_active}),
-           JSON.stringify(updated.rows[0]),req.ip || null,req.get('user-agent') || null]
-        );
-        if (b.stock_quantity !== undefined && b.stock_quantity !== before.stock_quantity) {
+        let stockMovement = null;
+        const stockChanged = b.stock_quantity !== undefined && b.stock_quantity !== before.stock_quantity;
+        if (stockChanged) {
           const stockNote = typeof b.note === 'string' ? b.note.trim() : '';
           if (!stockNote) {
             await client.query('ROLLBACK');
             return res.status(400).json({ error: 'برای تغییر موجودی تنوع، دلیل تغییر را وارد کن.' });
           }
-          await client.query(
+          const movement = await client.query(
             `INSERT INTO variant_stock_movements (variant_id, admin_id, movement_type, quantity_change, note)
-             VALUES ($1,$2,'adjustment',$3,$4)`,
+             VALUES ($1,$2,'adjustment',$3,$4)
+             RETURNING id, quantity_change, note, created_at`,
             [req.params.variantId, req.admin.sub, b.stock_quantity - before.stock_quantity, stockNote]
           );
+          stockMovement = movement.rows[0];
         }
+        const auditBefore = {
+          id:before.id,product_id:before.product_id,sku:before.sku,
+          option_values:before.option_values,price_toman:before.price_toman,
+          stock_quantity:before.stock_quantity,image_url:before.image_url,is_active:before.is_active
+        };
+        const auditAfter = {
+          ...updated.rows[0],
+          ...(stockChanged ? {stock_change_note:stockMovement.note,stock_movement_id:stockMovement.id} : {})
+        };
+        const stockOnly = stockChanged && keys.every(key => key === 'stock_quantity');
+        await client.query(
+          'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+          [req.admin.sub,stockOnly?'variant.stock_adjustment':'variant.update','product_variant',String(req.params.variantId),
+           JSON.stringify(auditBefore),JSON.stringify(auditAfter),req.ip || null,
+           typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
+        );
         await client.query('COMMIT');
         res.json({ item: updated.rows[0] });
       } catch (error) {
