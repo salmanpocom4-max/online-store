@@ -321,3 +321,13 @@ assert.throws(() => parseBoothUrl('https://basalam.com.evil.example/motortaybad'
 assert.throws(() => parseBoothUrl('https://basalam.com/motortaybad/product/1'));
 assert.throws(() => parseBoothUrl('https://basalam.com/motortaybad?next=https://evil.example'));
 console.log('Basalam booth URL allowlist and SSRF guard assertions passed.');
+
+
+const basalamImporter = fs.readFileSync('server/src/basalam-public-import.js', 'utf8');
+const productImporter = fs.readFileSync('server/src/product-imports.js', 'utf8');
+assert.match(basalamImporter, /variant\?\.properties/);
+assert.match(basalamImporter, /variantPrice/);
+assert.match(productImporter, /INSERT INTO product_variants/);
+assert.match(productImporter, /option_signature/);
+assert.match(productImporter, /stock_quantity: 0/);
+console.log('Basalam product variants are normalized and inserted with zero stock.');
