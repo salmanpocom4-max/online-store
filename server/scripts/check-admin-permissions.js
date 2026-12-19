@@ -276,6 +276,7 @@ assert.match(warehouseVariantPatch, /res\.json\(\{ item: responseItem \}\)/);
 console.log('Warehouse variant update response privacy assertions passed.');
 
 const productImports = fs.readFileSync('server/src/product-imports.js', 'utf8');
+const productNameMatching = fs.readFileSync('server/src/product-name-matching.js', 'utf8');
 
 const productImportMatching = require('../src/product-name-matching');
 assert.equal(productImportMatching.normalizeComparableName('كالا يى'), 'کالا یی');
@@ -314,11 +315,11 @@ assert.match(productImports, /function applyEditedItems\(items, rawEdits\)/);
 assert.equal((productImports.match(/const edited = applyEditedItems\(items, req\.body\?\.edited_items\)/g) || []).length, 2);
 assert.match(productImports, /edits\.has\(edit\.row\)/);
 assert.match(productImports, /new Set\(selectedRows\)\.size !== selectedRows\.length/);
-assert.match(productImports, /function normalizeComparableName\(value\)/);
-assert.match(productImports, /function compareProductNames\(left, right\)/);
-assert.match(productImports, /similarity >= 0\.72/);
+assert.match(productNameMatching, /function normalizeComparableName\(value\)/);
+assert.match(productNameMatching, /function compareProductNames\(left, right\)/);
+assert.match(productNameMatching, /similarity >= 0\.72/);
 assert.equal((productImports.match(/review_required_count:/g) || []).length, 2);
-assert.match(productImports, /possible_duplicate: possibleDuplicates\.length > 0/);
+assert.match(productNameMatching, /possible_duplicate: possibleDuplicates\.length > 0/);
 assert.match(adminUi, /function renderBulkImportPreview/);
 assert.match(adminUi, /bulk-import-row-select/);
 assert.match(adminUi, /انتخاب همه محصولات آماده/);
