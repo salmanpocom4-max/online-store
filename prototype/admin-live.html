@@ -198,6 +198,23 @@
 </div>
 <div class="actions"><button id="inventoryApplyButton">اعمال فیلتر و دریافت موجودی</button></div>
 <div id="inventorySummary" class="status">برای دریافت آمار انبار، دکمه دریافت اطلاعات را بزن.</div>
+<div id="warehouseTransferPanel" class="sub-card" style="margin-top:18px">
+ <h3 style="font-size:15px;margin:0 0 8px">انتقال کالا بین انبارها</h3>
+ <p class="muted">درخواست انتقال را ثبت کن. موجودی فقط پس از تأیید نهایی مدیر تغییر می‌کند؛ انتقال داخلی جمع کل موجودی فروشگاه را تغییر نمی‌دهد.</p>
+ <div class="grid">
+  <label class="field">مبدأ<select id="transferSource"><option value="">انتخاب محل مبدأ</option></select></label>
+  <label class="field">مقصد<select id="transferDestination"><option value="">انتخاب محل مقصد</option></select></label>
+  <label class="field">جست‌وجوی کالا یا کد<input id="transferItemSearch" maxlength="100" placeholder="حداقل دو حرف از نام یا کد"></label>
+  <label class="field">دلیل انتقال<input id="transferNote" maxlength="500" placeholder="مثلاً جابه‌جایی به قفسه فروش"></label>
+ </div>
+ <div id="transferSearchResults" style="display:grid;gap:6px;margin:8px 0"></div>
+ <h4 style="font-size:13px;margin:12px 0 6px">اقلام درخواست</h4>
+ <div id="transferDraftItems" class="status">هنوز کالایی اضافه نشده است.</div>
+ <div class="actions"><button type="button" id="createWarehouseTransferButton">ثبت درخواست انتقال</button><button type="button" class="secondary" id="clearWarehouseTransferButton">پاک‌کردن فهرست</button><button type="button" class="secondary" id="refreshWarehouseTransfersButton">به‌روزرسانی سوابق</button></div>
+ <div id="warehouseTransferStatus" class="status"></div>
+ <h4 style="font-size:13px;margin:16px 0 6px">سوابق انتقال</h4>
+ <div id="warehouseTransferHistory" style="display:grid;gap:8px"></div>
+</div>
 </section>
 <section id="categoryTools" class="panel hidden">
 <h2>مدیریت دسته‌بندی‌ها</h2><div class="grid">
@@ -1443,5 +1460,84 @@ $('finalizePhysicalCountButton').addEventListener('click',async()=>{
  catch(e){showStatus('physicalCountItemsStatus','نهایی‌سازی انجام نشد: '+e.message+' · هیچ تغییر ناقصی ثبت نشد.')}
 });
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+let warehouseTransferDraft=[];
+function renderWarehouseTransferDraft(){
+ const box=$('transferDraftItems');box.innerHTML='';
+ if(!warehouseTransferDraft.length){box.textContent='هنوز کالایی اضافه نشده است.';return}
+ warehouseTransferDraft.forEach((item,index)=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-radius:8px';
+  const label=document.createElement('span');label.textContent=item.label+' · '+item.quantity+' عدد';
+  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:5px;align-items:center';
+  const minus=document.createElement('button');minus.type='button';minus.className='secondary';minus.textContent='−';minus.onclick=()=>{item.quantity--;if(item.quantity<=0)warehouseTransferDraft.splice(index,1);renderWarehouseTransferDraft()};
+  const plus=document.createElement('button');plus.type='button';plus.className='secondary';plus.textContent='+';plus.onclick=()=>{if(item.quantity<1000000)item.quantity++;renderWarehouseTransferDraft()};
+  const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='حذف ردیف';remove.onclick=()=>{warehouseTransferDraft.splice(index,1);renderWarehouseTransferDraft()};
+  controls.append(minus,plus,remove);row.append(label,controls);box.append(row);
+ });
+}
+async function loadWarehouseTransferLocations(){
+ const data=await request('/api/admin/warehouse-locations');
+ const locations=(data.items||[]).filter(x=>x.is_active);
+ for(const id of ['transferSource','transferDestination']){
+  const select=$(id),selected=select.value;select.innerHTML='<option value="">انتخاب محل</option>';
+  locations.forEach(x=>{const option=document.createElement('option');option.value=x.id;option.textContent=x.code+' · '+x.name;select.append(option)});
+  select.value=selected;
+ }
+}
+async function searchWarehouseTransferItems(){
+ const q=$('transferItemSearch').value.trim(),box=$('transferSearchResults');box.innerHTML='';
+ if(q.length<2)return;
+ try{
+  const data=await request('/api/admin/warehouse-transfer-items?q='+encodeURIComponent(q));
+  (data.items||[]).forEach(item=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px';
+   const label=document.createElement('span');label.textContent=item.label+' · '+(item.sku||'بدون کد')+' · موجودی کل '+Number(item.stock_quantity).toLocaleString('fa-IR');
+   const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='افزودن';
+   add.onclick=()=>{
+    const key=item.item_type+':'+item.item_id,existing=warehouseTransferDraft.find(x=>x.key===key);
+    if(existing){if(existing.quantity<1000000)existing.quantity++}
+    else warehouseTransferDraft.push({key,item_type:item.item_type,item_id:Number(item.item_id),quantity:1,label:item.label});
+    renderWarehouseTransferDraft();
+   };
+   row.append(label,add);box.append(row);
+  });
+  if(!data.items?.length)box.textContent='کالایی با این عبارت پیدا نشد.';
+ }catch(e){showStatus('warehouseTransferStatus','جست‌وجو ناموفق بود: '+e.message)}
+}
+async function loadWarehouseTransferHistory(){
+ const box=$('warehouseTransferHistory');box.textContent='در حال دریافت سوابق...';
+ try{
+  const data=await request('/api/admin/warehouse-transfers');box.innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const row=document.createElement('div');row.className='sub-card';
+   const title=document.createElement('strong');title.textContent='انتقال #'+item.id+' · '+item.source_code+' به '+item.destination_code;
+   const details=document.createElement('div');details.className='muted';details.textContent=(item.source_name||'')+' ← '+(item.destination_name||'')+' · '+item.item_count+' ردیف · '+item.total_quantity+' عدد · '+(item.created_by_name||'')+' · '+item.note;
+   const state=document.createElement('div');state.className='status';state.textContent=item.status==='completed'?'تکمیل‌شده':item.status==='cancelled'?'لغوشده':'در انتظار تأیید مدیر';
+   row.append(title,details,state);
+   if(item.status==='draft'&&['owner','manager'].includes(currentAdmin?.role)){
+    const complete=document.createElement('button');complete.type='button';complete.className='danger';complete.textContent='تأیید و انتقال واقعی موجودی';
+    complete.onclick=async()=>{if(!confirm('پس از تأیید، موجودی مکانی مبدأ و مقصد تغییر می‌کند. ادامه می‌دهی؟'))return;try{await request('/api/admin/warehouse-transfers/'+item.id+'/complete',{method:'POST',body:JSON.stringify({})});showStatus('warehouseTransferStatus','انتقال با موفقیت تکمیل شد.');await loadWarehouseTransferHistory()}catch(e){showStatus('warehouseTransferStatus','انتقال انجام نشد: '+e.message)}};
+    row.append(complete);
+   }
+   box.append(row);
+  });
+  if(!data.items?.length)box.textContent='هنوز انتقالی ثبت نشده است.';
+ }catch(e){box.textContent='دریافت سوابق ناموفق بود: '+e.message}
+}
+$('transferItemSearch').addEventListener('input',()=>searchWarehouseTransferItems());
+$('createWarehouseTransferButton').addEventListener('click',async()=>{
+ const source=$('transferSource').value,destination=$('transferDestination').value,note=$('transferNote').value.trim();
+ if(!source||!destination||source===destination){showStatus('warehouseTransferStatus','مبدأ و مقصد متفاوت را انتخاب کن.');return}
+ if(!warehouseTransferDraft.length){showStatus('warehouseTransferStatus','حداقل یک کالا به درخواست اضافه کن.');return}
+ try{
+  const items=warehouseTransferDraft.map(x=>x.item_type==='product'?{product_id:x.item_id,quantity:x.quantity}:{variant_id:x.item_id,quantity:x.quantity});
+  const data=await request('/api/admin/warehouse-transfers',{method:'POST',body:JSON.stringify({source_location_id:Number(source),destination_location_id:Number(destination),note,items})});
+  warehouseTransferDraft=[];renderWarehouseTransferDraft();$('transferNote').value='';
+  showStatus('warehouseTransferStatus',data.message||'درخواست انتقال ثبت شد.');await loadWarehouseTransferHistory();
+ }catch(e){showStatus('warehouseTransferStatus','ثبت درخواست ناموفق بود: '+e.message)}
+});
+$('clearWarehouseTransferButton').addEventListener('click',()=>{warehouseTransferDraft=[];renderWarehouseTransferDraft()});
+$('refreshWarehouseTransfersButton').addEventListener('click',async()=>{try{await loadWarehouseTransferLocations();await loadWarehouseTransferHistory()}catch(e){showStatus('warehouseTransferStatus',e.message)}});
+
 </script>
 </body></html>
