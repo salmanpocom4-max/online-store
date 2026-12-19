@@ -268,7 +268,7 @@ app.get('/api/products', async (req, res) => {
   const model = typeof req.query.model === 'string' ? req.query.model.trim().slice(0,100) : '';
   const country = typeof req.query.country === 'string' ? req.query.country.trim().slice(0,100) : '';
   const inStock = req.query.in_stock === 'true' ? true : req.query.in_stock === 'false' ? false : null;
-  const sort = ['price_asc','price_desc','popular','newest'].includes(req.query.sort) ? req.query.sort : 'newest';
+  const sort = ['price_asc','price_desc','popular','newest','name_asc'].includes(req.query.sort) ? req.query.sort : 'newest';
   if (categoryRaw !== undefined && (typeof categoryRaw !== 'string' || !/^[1-9]\\d*$/.test(categoryRaw) || !Number.isSafeInteger(categoryId)))
     return res.status(400).json({ error: 'شناسه دسته‌بندی معتبر نیست.' });
   if (brandRaw !== undefined && (typeof brandRaw !== 'string' || !/^[1-9]\\d*$/.test(brandRaw) || !Number.isSafeInteger(brandId)))
@@ -339,6 +339,7 @@ app.get('/api/products', async (req, res) => {
          CASE WHEN $10='price_asc' THEN f.effective_price_toman END ASC,
          CASE WHEN $10='price_desc' THEN f.effective_price_toman END DESC,
          CASE WHEN $10='popular' THEN f.popularity END DESC,
+         CASE WHEN $10='name_asc' THEN lower(f.name) END ASC,
          f.created_at DESC,f.id DESC
        LIMIT $11 OFFSET $12`,
       [search,categoryId,brandId,minPrice,maxPrice,inStock,country,search,model,sort,limit,offset]
