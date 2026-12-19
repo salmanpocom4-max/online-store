@@ -131,3 +131,23 @@ body.customer-modal-open{overflow:hidden}
 .catalog-pagination button:hover{background:#f1f7f3}
 .catalog-pagination button:disabled{opacity:.55;cursor:wait}
 #paginationStatus{font-size:.84rem;color:#64748b;text-align:center;line-height:1.8}
+
+
+.compare-product-button{border:1px solid #d5e2da;background:#fff;color:#245b43;border-radius:9px;padding:8px 10px;font:inherit;font-size:.82rem;cursor:pointer}
+.compare-product-button.selected{background:#e8f4ec;border-color:#76a98a}
+.product-bottom{flex-wrap:wrap}
+.compare-tray{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px auto;padding:12px 14px;max-width:900px;background:#fff;border:1px solid #d5e2da;border-radius:14px;box-shadow:0 8px 28px rgba(15,23,42,.12)}
+.compare-tray p{margin:4px 0 0;color:#64748b;font-size:.84rem}
+.compare-tray-actions{display:flex;gap:8px;flex-wrap:wrap}
+.compare-tray-actions button{border:0;border-radius:9px;padding:9px 13px;background:#17613f;color:#fff;font:inherit;cursor:pointer}
+.compare-tray-actions .compare-clear{background:#eef2f0;color:#334155}
+.compare-modal-shell{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.55);display:grid;place-items:center;padding:16px}
+.compare-modal-shell[hidden],.compare-tray[hidden]{display:none}
+.compare-modal-card{width:min(900px,100%);max-height:85vh;overflow:auto;background:#fff;border-radius:16px;padding:18px}
+.compare-modal-card>button{float:left;border:0;background:#f1f5f9;border-radius:8px;width:36px;height:36px;font-size:22px;cursor:pointer}
+.compare-modal-card h2{margin:4px 0 18px}
+.compare-table-wrap{overflow-x:auto}
+.compare-table-wrap table{border-collapse:collapse;width:100%;min-width:500px}
+.compare-table-wrap th,.compare-table-wrap td{border:1px solid #e2e8f0;padding:10px;text-align:right;vertical-align:top}
+.compare-table-wrap thead th{background:#f5f8f6}
+@media(max-width:600px){.compare-tray{align-items:stretch}.compare-tray-actions{width:100%}.compare-tray-actions button{flex:1}.compare-modal-card{padding:12px}}
