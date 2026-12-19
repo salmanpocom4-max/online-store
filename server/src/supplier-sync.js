@@ -1,6 +1,5 @@
 'use strict';
 
-const express = require('express');
 const { fetchBasalamBooth, parseBoothUrl } = require('./basalam-public-import');
 
 const WORKER_LOCK_ID = 731904211;
@@ -25,12 +24,12 @@ function sellingPrice(sourcePrice, markupPercent) {
   return result;
 }
 
-async function syncConnection(pool, connection) {
-  const firstPage = await fetchBasalamBooth(connection.booth_url, { limit: PAGE_SIZE, offset: 0 });
+async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) {
+  const firstPage = await fetchBooth(connection.booth_url, { limit: PAGE_SIZE, offset: 0 });
   const extracted = { ...firstPage, items: [...(firstPage.items || [])] };
   const totalToFetch = Math.min(Number(firstPage.booth_product_count || 0), MAX_PRODUCTS_PER_SYNC);
   for (let offset = PAGE_SIZE; offset < totalToFetch; offset += PAGE_SIZE) {
-    const page = await fetchBasalamBooth(connection.booth_url, { limit: PAGE_SIZE, offset });
+    const page = await fetchBooth(connection.booth_url, { limit: PAGE_SIZE, offset });
     extracted.items.push(...(page.items || []));
     if (!page.items?.length) break;
   }
@@ -119,6 +118,7 @@ async function syncConnection(pool, connection) {
 }
 
 function createSupplierSyncRouter({ pool, requireAdmin, allowRoles }) {
+  const express = require('express');
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
 
