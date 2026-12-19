@@ -59,7 +59,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
   router.get('/api/admin/products/:id/detail', ...canEdit, async (req, res) => {
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
     try {
-      const product = await pool.query('SELECT id,name,technical_code,price_toman,original_price_toman FROM products WHERE id=$1', [req.params.id]);
+      const product = await pool.query('SELECT id,name,technical_code,price_toman,original_price_toman,default_location_id FROM products WHERE id=$1', [req.params.id]);
       if (!product.rowCount) return res.status(404).json({ error: 'محصول پیدا نشد.' });
       const [images, archivedImages, relations] = await Promise.all([
         pool.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE product_id=$1 AND is_active=TRUE ORDER BY is_primary DESC,sort_order,id', [req.params.id]),
