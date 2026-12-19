@@ -190,7 +190,7 @@ $('login').onclick=async()=>{try{if(!base())throw Error('نشانی API را و�
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function loadDetail(){
  relations=[];archivedImages=[];renderRelations();
- if(demoMode){const d=demoStore[$('product').value];$('original').value=d.original_price_toman||'';$('technical').value=d.technical_code||'';images=d.images.map(x=>({...x}));archivedImages=(d.archivedImages||[]).map(x=>({...x}));relations=d.relations.map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات نمونه بارگذاری شد؛ این داده‌ها واقعی نیستند.');return}
+ if(demoMode){$('warehouseAssignments').classList.add('hidden');const d=demoStore[$('product').value];$('original').value=d.original_price_toman||'';$('technical').value=d.technical_code||'';images=d.images.map(x=>({...x}));archivedImages=(d.archivedImages||[]).map(x=>({...x}));relations=d.relations.map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات نمونه بارگذاری شد؛ این داده‌ها واقعی نیستند.');return}
  const d=await req('/api/admin/products/'+$('product').value+'/detail');window.currentProductLocationId=d.item.default_location_id||'';await loadWarehouseAssignments($('product').value);$('original').value=d.item.original_price_toman??'';$('technical').value=d.item.technical_code??'';images=d.images||[];archivedImages=d.archivedImages||[];relations=(d.relations||[]).map(x=>({...x}));renderRelations();renderImages();status('saveStatus','اطلاعات فعلی بارگذاری شد. '+images.length+' تصویر فعال، '+archivedImages.length+' تصویر آرشیوشده و '+relations.length+' ارتباط فعال وجود دارد.')
 }
 $('product').onchange=()=>loadDetail().catch(e=>status('saveStatus',e.message));
