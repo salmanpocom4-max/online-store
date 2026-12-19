@@ -130,10 +130,23 @@
   <label class="field">محدوده دسته‌بندی<select id="physicalCountCategory"><option value="">همه دسته‌بندی‌ها</option></select></label>
   <label class="field">محدوده برند<select id="physicalCountBrand"><option value="">همه برندها</option></select></label>
   <label class="field">کارمند مسئول شمارش<select id="physicalCountAssignee"><option value="">بدون تخصیص</option></select></label>
-  <label class="field">محل انبار / قفسه<input id="physicalCountLocation" maxlength="120" placeholder="مثلاً انبار اصلی، قفسه A-2"></label>
+  <label class="field">محل واقعی انبار<select id="physicalCountLocationId"><option value="">همه محل‌ها</option></select></label>
+  <label class="field">توضیح تکمیلی محل<input id="physicalCountLocation" maxlength="120" placeholder="مثلاً شمارش بخش شرقی"></label>
   <label class="field">توضیح برگه شمارش<input id="physicalCountNote" maxlength="500" placeholder="مثلاً شمارش دوره‌ای نوبت اول"></label>
  </div>
  <div class="actions"><button type="button" id="createPhysicalCountButton">ایجاد برنامه شمارش</button><button type="button" id="refreshPhysicalCountsButton" class="secondary">به‌روزرسانی فهرست</button></div>
+ <div id="warehouseLocationManager" class="sub-card">
+  <h4>مدیریت انبار، راهرو و قفسه</h4>
+  <p class="muted">ابتدا انبار اصلی را بساز؛ سپس بخش، راهرو، قفسه و جایگاه را به ترتیب زیرمجموعه آن تعریف کن. حذف فیزیکی وجود ندارد و محل‌های استفاده‌شده فقط غیرفعال می‌شوند.</p>
+  <div class="grid">
+   <label class="field">نوع محل<select id="warehouseLocationType"><option value="warehouse">انبار اصلی</option><option value="zone">بخش</option><option value="aisle">راهرو</option><option value="shelf">قفسه</option><option value="bin">جایگاه</option></select></label>
+   <label class="field">محل والد<select id="warehouseLocationParent"><option value="">بدون والد (فقط انبار اصلی)</option></select></label>
+   <label class="field">کد محل<input id="warehouseLocationCode" maxlength="40" placeholder="مثلاً WH1-A02-S03"></label>
+   <label class="field">نام محل<input id="warehouseLocationName" maxlength="120" placeholder="مثلاً قفسه شماره ۳"></label>
+  </div>
+  <div class="actions"><button type="button" id="createWarehouseLocationButton">ثبت محل جدید</button><button type="button" id="refreshWarehouseLocationsButton" class="secondary">به‌روزرسانی محل‌ها</button></div>
+  <div id="warehouseLocationStatus" class="status"></div><div id="warehouseLocationList" style="display:grid;gap:6px"></div>
+ </div>
  <div id="physicalCountStatus" class="status">هنوز برگه‌ای انتخاب نشده است.</div>
  <div id="physicalCountSessions" style="display:grid;gap:8px;margin-top:10px"></div>
  <div id="physicalCountWorkspace" class="hidden" style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
@@ -1284,7 +1297,7 @@ async function loadPhysicalCountSessions(){
    const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
    const info=document.createElement('div');info.style.cssText='display:grid;gap:4px';
    const title=document.createElement('strong');title.textContent='برگه شماره '+s.id+' · '+(s.status==='finalized'?'نهایی‌شده':'پیش‌نویس');
-   const meta=document.createElement('small');meta.className='muted';meta.textContent=[s.category_name||'همه دسته‌بندی‌ها',s.brand_name||'همه برندها',s.location_label||'محل نامشخص',s.assigned_to_name?'مسئول: '+s.assigned_to_name:'بدون مسئول',s.note||'بدون توضیح','ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0)].join(' · ');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=[s.category_name||'همه دسته‌بندی‌ها',s.brand_name||'همه برندها',(s.warehouse_location_name?(s.warehouse_location_code+' · '+s.warehouse_location_name):'همه محل‌ها'),s.location_label||'بدون توضیح محل',s.assigned_to_name?'مسئول: '+s.assigned_to_name:'بدون مسئول',s.note||'بدون توضیح','ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0)].join(' · ');
    info.append(title,meta);
    const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='بازکردن';open.addEventListener('click',()=>openPhysicalCount(s.id));
    card.append(info,open);$('physicalCountSessions').append(card);
@@ -1334,9 +1347,33 @@ async function loadPhysicalCountPage(reset=false){
   showStatus('physicalCountItemsStatus','نمایش '+(data.items||[]).length+' ردیف از '+physicalCountTotal+' مورد. ثبت تعدادها به‌تنهایی موجودی را تغییر نمی‌دهد.');
  }catch(e){showStatus('physicalCountItemsStatus','دریافت ردیف‌ها ناموفق بود: '+e.message)}
 }
+let warehouseLocations=[];
+function renderWarehouseLocations(items){
+ warehouseLocations=items;
+ const type=$('warehouseLocationType').value;
+ const parents={zone:'warehouse',aisle:'zone',shelf:'aisle',bin:'shelf'};
+ $('warehouseLocationParent').innerHTML=type==='warehouse'?'<option value="">بدون والد</option>':'<option value="">انتخاب والد</option>';
+ items.filter(x=>x.is_active&&x.location_type===parents[type]).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.code+' · '+x.name;$('warehouseLocationParent').append(o)});
+ $('warehouseLocationList').innerHTML='';
+ items.forEach(x=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:8px';
+  const label=document.createElement('span');label.textContent=[x.code,x.name,x.parent_name||'ریشه',x.is_active?'فعال':'غیرفعال'].join(' · ');
+  row.append(label);
+  if(x.is_active){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='غیرفعال‌سازی';b.addEventListener('click',async()=>{if(!confirm('این محل فقط غیرفعال شود؟ سوابق و انتساب کالاها حذف نمی‌شوند.'))return;try{await request('/api/admin/warehouse-locations/'+x.id,{method:'PATCH',body:JSON.stringify({is_active:false})});await loadPhysicalCountPlanningOptions();}catch(e){showStatus('warehouseLocationStatus',e.message)}});row.append(b)}
+  $('warehouseLocationList').append(row);
+ });
+}
+$('warehouseLocationType').addEventListener('change',()=>renderWarehouseLocations(warehouseLocations));
+$('createWarehouseLocationButton').addEventListener('click',async()=>{
+ const type=$('warehouseLocationType').value,parent=$('warehouseLocationParent').value;
+ const body={location_type:type,parent_id:type==='warehouse'?null:Number(parent),code:$('warehouseLocationCode').value.trim(),name:$('warehouseLocationName').value.trim()};
+ if(type!=='warehouse'&&!parent){showStatus('warehouseLocationStatus','برای این نوع محل باید والد انتخاب کنی.');return}
+ try{await request('/api/admin/warehouse-locations',{method:'POST',body:JSON.stringify(body)});$('warehouseLocationCode').value='';$('warehouseLocationName').value='';showStatus('warehouseLocationStatus','محل جدید ثبت شد.');await loadPhysicalCountPlanningOptions()}catch(e){showStatus('warehouseLocationStatus','ثبت محل ناموفق بود: '+e.message)}
+});
+$('refreshWarehouseLocationsButton').addEventListener('click',()=>loadPhysicalCountPlanningOptions());
 async function loadPhysicalCountPlanningOptions(){
  try{
-  const [categories,brands,staff]=await Promise.all([request('/api/admin/categories'),request('/api/admin/inventory-counts/assignable-brands'),request('/api/admin/inventory-counts/assignable-staff')]);
+  const [categories,brands,staff,locations]=await Promise.all([request('/api/admin/categories'),request('/api/admin/inventory-counts/assignable-brands'),request('/api/admin/inventory-counts/assignable-staff'),request('/api/admin/warehouse-locations')]);
   const categorySelect=$('physicalCountCategory'),brandSelect=$('physicalCountBrand'),staffSelect=$('physicalCountAssignee');
   const selectedCategory=categorySelect.value,selectedBrand=brandSelect.value,selectedStaff=staffSelect.value;
   categorySelect.innerHTML='<option value="">همه دسته‌بندی‌ها</option>';
@@ -1344,6 +1381,11 @@ async function loadPhysicalCountPlanningOptions(){
   staffSelect.innerHTML='<option value="">بدون تخصیص</option>';
   (staff.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.full_name;staffSelect.append(option)});
   categorySelect.value=selectedCategory;
+  const locationSelect=$('physicalCountLocationId'),selectedLocation=locationSelect.value;
+  locationSelect.innerHTML='<option value="">همه محل‌ها</option>';
+  (locations.items||[]).filter(x=>x.is_active).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.code+' · '+item.name;locationSelect.append(option)});
+  locationSelect.value=selectedLocation;
+  renderWarehouseLocations(locations.items||[]);
   brandSelect.innerHTML='<option value="">همه برندها</option>';
   (brands.items||[]).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=item.name;brandSelect.append(option)});
   brandSelect.value=selectedBrand;staffSelect.value=selectedStaff;
@@ -1358,7 +1400,8 @@ function applyPhysicalCountRole(){
 $('createPhysicalCountButton').addEventListener('click',async()=>{
  const category=$('physicalCountCategory').value,brand=$('physicalCountBrand').value,assignee=$('physicalCountAssignee').value;
  try{
-  const body={note:$('physicalCountNote').value,location_label:$('physicalCountLocation').value,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,assigned_to:assignee?Number(assignee):null};
+  const selectedLocation=$('physicalCountLocationId').value;
+  const body={note:$('physicalCountNote').value,location_label:$('physicalCountLocation').value,location_id:selectedLocation?Number(selectedLocation):null,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,assigned_to:assignee?Number(assignee):null};
   const data=await request('/api/admin/inventory-counts',{method:'POST',body:JSON.stringify(body)});
   $('physicalCountNote').value='';$('physicalCountLocation').value='';
   showStatus('physicalCountStatus','برنامه شمارش شماره '+data.item.id+' ایجاد شد؛ موجودی سیستم هنوز تغییر نکرده است.');
