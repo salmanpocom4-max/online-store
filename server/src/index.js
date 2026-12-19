@@ -19,6 +19,7 @@ const createSearchRouter = require('./search');
 const createCustomerCommerceRouter = require('./customer-commerce');
 const createShippingQuotesRouter = require('./shipping-quotes');
 const createAnalyticsAdminRouter = require('./analytics-admin');
+const { enqueueOrderNotification } = require('./notification-queue');
 
 const app = express();
 app.disable('x-powered-by');
@@ -796,6 +797,7 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
       [nextStatus, approved, req.admin.sub, req.params.id]
     );
     await client.query('INSERT INTO order_status_history(order_id,from_status,to_status,changed_by,actor_type,note) VALUES($1,$2,$3,$4,\'admin\',$5)',[req.params.id,previousStatus,nextStatus,req.admin.sub,typeof req.body.note==='string'?req.body.note.trim().slice(0,500)||null:null]);
+    await enqueueOrderNotification(client,req.params.id,'order.status.'+nextStatus,{status:nextStatus});
     await client.query('COMMIT');
     res.json({ ok: true, item: updated.rows[0] });
   } catch (_error) {
