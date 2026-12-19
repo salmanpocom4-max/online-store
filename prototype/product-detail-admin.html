@@ -88,13 +88,13 @@ $('product').onchange=()=>loadDetail().catch(e=>status('saveStatus',e.message));
 $('uploadImages').onclick=async()=>{
  const files=[...($('imageFiles').files||[])];if(!files.length){status('uploadStatus','ابتدا یک یا چند عکس انتخاب کن.');return}
  if((!token&&!demoMode)||!$('product').value){status('uploadStatus','ابتدا وارد شو و محصول را انتخاب کن.');return}
+ const source=$('imageSource').value.trim(),rights=$('imageRights').value,note=$('imageRightsNote').value.trim(),alt=$('imageAlt').value.trim();
+ if(source&&!/^https:\/\//i.test(source)){status('uploadStatus','نشانی صفحه منبع باید با HTTPS شروع شود.');return}
  if(demoMode){
   let added=0;for(const file of files){if(file.size>8*1024*1024){status('uploadStatus','حجم '+file.name+' بیشتر از ۸ مگابایت است.');return}const url=URL.createObjectURL(file);images.push({id:'D'+Date.now()+added,image_url:url,alt_text:alt||file.name,sort_order:images.length,is_primary:images.length===0,rights_status:rights,rights_note:note});added++}
   demoStore[$('product').value].images=images.map(x=>({...x}));renderImages();$('imageFiles').value='';status('uploadStatus',added+' تصویر فقط برای پیش‌نمایش اضافه شد؛ در سرور ذخیره نشده است.');return
  }
  if(images.length+files.length>30){status('uploadStatus','با این انتخاب، تعداد عکس‌های فعال از سقف ۳۰ عدد بیشتر می‌شود.');return}
- const source=$('imageSource').value.trim(),rights=$('imageRights').value,note=$('imageRightsNote').value.trim(),alt=$('imageAlt').value.trim();
- if(source&&!/^https:\/\//i.test(source)){status('uploadStatus','نشانی صفحه منبع باید با HTTPS شروع شود.');return}
  $('uploadImages').disabled=true;let done=0;
  try{
   for(const file of files){
