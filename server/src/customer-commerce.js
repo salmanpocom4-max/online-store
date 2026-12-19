@@ -159,7 +159,7 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
   });
 
   router.delete('/api/customer/wishlist/:productId', requireCustomer, async (req,res)=>{
-    if(!/^[1-9]\\d*$/.test(req.params.productId))return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
+    if(!/^[1-9]\d*$/.test(req.params.productId))return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
     try{
       await pool.query('DELETE FROM customer_wishlist WHERE customer_id=$1 AND product_id=$2',[req.customer.id,req.params.productId]);
       res.json({ok:true,removed:true});
