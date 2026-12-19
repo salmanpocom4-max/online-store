@@ -152,37 +152,91 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
     } catch (_error) { res.status(503).json({ error: 'ذخیره بهای خرید تنوع ناموفق بود.' }); }
   });
 
+
+  router.post('/api/admin/costs/bulk', requireAdmin, managers, async (req, res) => {
+    const items = req.body && req.body.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 100) return res.status(400).json({ error: 'در هر بار بین ۱ تا ۱۰۰ ردیف بهای خرید وارد کنید.' });
+    const seen = new Set();
+    for (let i=0;i<items.length;i++) {
+      const item=items[i];
+      if (!item || !['product','variant'].includes(item.target_type) || typeof item.sku!=='string' || !item.sku.trim() || item.sku.trim().length>80 || !validCost(item.cost_price_toman)) return res.status(400).json({ error: 'ردیف '+(i+1)+': نوع کالا، SKU و بهای خرید معتبر نیست.' });
+      const key=item.target_type+':'+item.sku.trim().toLocaleLowerCase('en');
+      if(seen.has(key)) return res.status(409).json({ error: 'SKU تکراری در فایل: '+item.sku });
+      seen.add(key);
+    }
+    let client;
+    try { client=await pool.connect(); } catch(_error) { return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'}); }
+    try {
+      await client.query('BEGIN');
+      const updated=[];
+      for(let i=0;i<items.length;i++){
+        const item=items[i],sku=item.sku.trim();
+        const table=item.target_type==='product'?'products':'product_variants';
+        const result=await client.query('UPDATE '+table+' SET cost_price_toman=$1 WHERE sku=$2 AND is_active=TRUE RETURNING id',[item.cost_price_toman,sku]);
+        if(result.rowCount!==1) throw Object.assign(new Error('ردیف '+(i+1)+': SKU پیدا نشد یا یکتا نیست ('+sku+').'),{code:'BULK_ROW'});
+        updated.push({target_type:item.target_type,sku,id:result.rows[0].id});
+      }
+      await client.query('COMMIT');
+      res.json({ok:true,updated_count:updated.length,items:updated});
+    } catch(error) {
+      await client.query('ROLLBACK');
+      if(error.code==='BULK_ROW') return res.status(409).json({error:error.message});
+      res.status(503).json({error:'ثبت گروهی بهای خرید انجام نشد؛ هیچ ردیفی از این بسته تغییر نکرد.'});
+    } finally { client.release(); }
+  });
+
+  router.post('/api/admin/expenses', requireAdmin, managers, async (req,res)=>{
+    const b=req.body||{};
+    if(!validDate(b.expense_date)||typeof b.category!=='string'||!['rent','shipping','packaging','marketing','salary','tax','fees','other'].includes(b.category)||typeof b.description!=='string'||!b.description.trim()||b.description.trim().length>500||!Number.isSafeInteger(b.amount_toman)||b.amount_toman<1||b.amount_toman>9000000000000) return res.status(400).json({error:'تاریخ، دسته، شرح و مبلغ هزینه معتبر نیست.'});
+    try{
+      const result=await pool.query('INSERT INTO operating_expenses(expense_date,category,description,amount_toman,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id,expense_date,category,description,amount_toman,created_at',[b.expense_date,b.category,b.description.trim(),b.amount_toman,req.admin.sub]);
+      res.status(201).json({item:result.rows[0]});
+    }catch(_error){res.status(503).json({error:'ثبت هزینه انجام نشد.'});}
+  });
+
+  router.get('/api/admin/expenses', requireAdmin, managers, async (req,res)=>{
+    const dates=range(req,res);if(!dates)return;
+    try{
+      const result=await pool.query('SELECT id,expense_date,category,description,amount_toman FROM operating_expenses WHERE expense_date >= $1::date AND expense_date < $2::date ORDER BY expense_date DESC,id DESC LIMIT 500',[dates.from,dates.endExclusive]);
+      res.json({items:result.rows});
+    }catch(_error){res.status(503).json({error:'دریافت هزینه‌ها انجام نشد.'});}
+  });
+
   router.get('/api/admin/reports/profit', requireAdmin, managers, async (req, res) => {
     const dates = range(req, res);
     if (!dates) return;
     try {
-      const result = await pool.query(
-        `SELECT COUNT(DISTINCT o.id)::integer AS paid_orders,
-                COALESCE(SUM(oi.line_total_toman),0)::text AS item_revenue_toman,
-                COALESCE(SUM(oi.cost_unit_price_snapshot_toman * oi.quantity)
-                  FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS known_cost_toman,
-                COALESCE(SUM(oi.line_total_toman)
-                  FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS revenue_with_known_cost_toman,
-                COUNT(*) FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NULL)::integer AS lines_missing_cost,
-                COUNT(*)::integer AS total_lines
-         FROM orders o JOIN order_items oi ON oi.order_id=o.id
-         WHERE o.payment_status='paid' AND o.created_at >= $1::date AND o.created_at < $2::timestamptz`,
-        [dates.from, dates.endExclusive]
-      );
-      const row = result.rows[0];
-      const coveredRevenue = Number(row.revenue_with_known_cost_toman || 0);
-      const knownCost = Number(row.known_cost_toman || 0);
+      const [result, expenses, refunds] = await Promise.all([
+        pool.query(
+          `SELECT COUNT(DISTINCT o.id)::integer AS paid_orders,
+                  COALESCE(SUM(oi.line_total_toman),0)::text AS item_revenue_toman,
+                  COALESCE(SUM(oi.cost_unit_price_snapshot_toman * oi.quantity)
+                    FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS known_cost_toman,
+                  COALESCE(SUM(oi.line_total_toman)
+                    FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS revenue_with_known_cost_toman,
+                  COUNT(*) FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NULL)::integer AS lines_missing_cost,
+                  COUNT(*)::integer AS total_lines
+           FROM orders o JOIN order_items oi ON oi.order_id=o.id
+           WHERE o.payment_status='paid' AND o.created_at >= $1::date AND o.created_at < $2::timestamptz`,
+          [dates.from, dates.endExclusive]
+        ),
+        pool.query(`SELECT COALESCE(SUM(amount_toman),0)::text AS expenses_toman FROM operating_expenses WHERE expense_date >= $1::date AND expense_date < $2::date`,[dates.from,dates.endExclusive]),
+        pool.query(`SELECT COALESCE(SUM(refund_amount_toman),0)::text AS refunds_toman FROM return_requests WHERE refunded_at >= $1::date AND refunded_at < $2::timestamptz`,[dates.from,dates.endExclusive])
+      ]);
+      const row = result.rows[0], coveredRevenue = Number(row.revenue_with_known_cost_toman || 0), knownCost = Number(row.known_cost_toman || 0);
+      const gross = coveredRevenue-knownCost, expenseTotal=Number(expenses.rows[0].expenses_toman||0), refundTotal=Number(refunds.rows[0].refunds_toman||0);
       res.json({
         from: dates.from, to: dates.to, paid_orders: row.paid_orders,
-        item_revenue_toman: row.item_revenue_toman,
-        known_cost_toman: row.known_cost_toman,
-        gross_profit_on_costed_lines_toman: String(coveredRevenue - knownCost),
+        item_revenue_toman: row.item_revenue_toman, known_cost_toman: row.known_cost_toman,
+        gross_profit_on_costed_lines_toman: String(gross),
         revenue_with_known_cost_toman: row.revenue_with_known_cost_toman,
         lines_missing_cost: row.lines_missing_cost, total_lines: row.total_lines,
         completeness: Number(row.total_lines) ? Number(row.total_lines-row.lines_missing_cost)/Number(row.total_lines) : 1,
-        note: 'این گزارش فقط برای مدیران مجاز است. سود ناخالص اقلامی است که بهای خریدشان در زمان سفارش ثبت شده؛ هزینه ارسال، سربار، مالیات و مرجوعی‌ها در آن منظور نشده‌اند. سفارش‌های قدیمی فاقد snapshot در محاسبه سود وارد نمی‌شوند.'
+        operating_expenses_toman: String(expenseTotal), refunds_toman: String(refundTotal),
+        provisional_net_profit_toman: String(gross-expenseTotal-refundTotal),
+        note: 'سود خالص در این گزارش برآوردی است: سود ناخالص فقط اقلام دارای بهای خرید ثبت‌شده را پوشش می‌دهد و هزینه‌های ثبت‌شده و بازپرداخت‌های انجام‌شده را کم می‌کند. هزینه حمل دریافتی از مشتری، مالیات تکلیفی/ارزش افزوده، بهای کالای مرجوعیِ قابل فروش، کارمزدهای ثبت‌نشده و اقلام فاقد بهای خرید ممکن است کامل نباشند؛ برای حسابداری قطعی کافی نیست.'
       });
-    } catch (_error) { res.status(503).json({ error: 'گزارش سود داخلی فعلاً در دسترس نیست.' }); }
+    } catch (_error) { res.status(503).json({ error: 'گزارش سود داخلی فعلاً در دسترس نیست؛ migration هزینه‌ها باید اجرا شده باشد.' }); }
   });
 
   return router;
