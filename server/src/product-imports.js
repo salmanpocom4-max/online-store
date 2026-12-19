@@ -194,7 +194,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       await client.query('COMMIT');
       res.status(201).json({ ok:true, imported_count:inserted, skipped_count:skipped,
         report: { selected_count: itemsToImport.length, imported: importedRows, skipped: skippedRows },
-        message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده و ' + itemsToImport.reduce((sum, item) => sum + (item.variants?.length || 0), 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
+        message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده و ' + importedRows.reduce((sum, item) => sum + item.variant_count, 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
     } catch (error) {
       await client.query('ROLLBACK');
       if (error.code === '23505') return res.status(409).json({ error: 'به دلیل تداخل کد کالا یا شناسه نشانی، ثبت گروهی انجام نشد؛ هیچ تغییر نیمه‌کاره‌ای ذخیره نشد.' });
