@@ -169,3 +169,12 @@ The generic worker posts JSON `{ "to": "...", "subject": "...", "message": "..."
 - Files are stored outside the database in `server/uploads/products` by default. Configure `PRODUCT_IMAGE_UPLOAD_DIR` to a persistent mounted directory in production. Configure `PUBLIC_BASE_URL` to the canonical HTTPS API origin when behind a reverse proxy or load balancer.
 - Public image URLs are served under `/uploads/products/`. Back up this directory together with PostgreSQL; database backups alone do not include image bytes. Do not use ephemeral container storage for production uploads.
 - Archived images are hidden from the product gallery but their files and database records are intentionally retained. No image cleanup or hard-delete job is enabled.
+
+## Admin account management
+
+- `GET /api/admin/admins` — owner-only list of admin accounts; password hashes are never returned.
+- `POST /api/admin/admins` — owner-only account creation; accepts `full_name`, `phone`, `password` (minimum 12 characters), and one of `owner`, `manager`, `catalog`, `orders`, `warehouse`, or `support`.
+- `PATCH /api/admin/admins/:id` — owner-only update of name, phone, role, active state, or password. Account changes are written to `admin_audit_logs`.
+- `GET /api/admin/admin-activity` — owner/manager access to recent admin audit records, with `limit` and `offset` pagination.
+
+The last active owner cannot be demoted or deactivated; an owner cannot deactivate or demote their own account. Disabling an account takes effect on its next authenticated request because admin status and role are re-read for each request. These endpoints are source-code additions only until deployed and tested against a staging database.
