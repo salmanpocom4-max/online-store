@@ -707,6 +707,68 @@ app.patch('/api/admin/notification-templates/:id', requireAdmin, allowRoles('own
   finally{client.release();}
 });
 
+app.post('/api/admin/notification-templates', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  const body=req.body||{};
+  const eventKey=typeof body.event_key==='string'?body.event_key.trim():'';
+  const channel=body.channel;
+  const subject=body.subject===undefined||body.subject===null?'':body.subject;
+  const message=body.body;
+  if(!/^[a-z][a-z0-9._-]{2,99}$/.test(eventKey))
+    return res.status(400).json({error:'شناسه رویداد باید با حروف انگلیسی کوچک شروع شود و فقط حروف، عدد، نقطه، خط تیره یا زیرخط داشته باشد.'});
+  if(!['sms','email'].includes(channel))
+    return res.status(400).json({error:'کانال پیام باید پیامک یا ایمیل باشد.'});
+  if(typeof message!=='string'||!message.trim()||message.length>5000)
+    return res.status(400).json({error:'متن پیام الزامی است و باید حداکثر ۵۰۰۰ نویسه باشد.'});
+  if(typeof subject!=='string'||subject.length>200||(channel==='email'&&!subject.trim()))
+    return res.status(400).json({error:'عنوان ایمیل الزامی و حداکثر ۲۰۰ نویسه است.'});
+  try{
+    const result=await pool.query(
+      `INSERT INTO notification_templates(event_key,channel,subject,body,is_active)
+       VALUES($1,$2,$3,$4,FALSE)
+       RETURNING id,event_key,channel,subject,body,is_active,updated_at`,
+      [eventKey,channel,subject.trim()||null,message.trim()]
+    );
+    res.status(201).json({item:result.rows[0],message:'قالب جدید ساخته شد و برای جلوگیری از ارسال ناخواسته، غیرفعال است.'});
+  }catch(error){
+    if(error.code==='23505')return res.status(409).json({error:'برای این رویداد و کانال، قالبی از قبل وجود دارد.'});
+    res.status(503).json({error:'ساخت قالب پیام ناموفق بود.'});
+  }
+});
+
+app.post('/api/admin/notification-templates/preview', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  const body=req.body||{};
+  if(typeof body.body!=='string'||!body.body.trim()||body.body.length>5000)
+    return res.status(400).json({error:'متن پیش‌نمایش معتبر نیست.'});
+  const sample={
+    order_number:'نمونه-۱۴۰۵-۰۰۱',
+    total_toman:'۲۵۰٬۰۰۰',
+    status_label:'در حال آماده‌سازی',
+    carrier:'پست پیشتاز',
+    tracking_number:'۱۲۳۴۵۶۷۸۹',
+    tracking_url:'https://tracking.example.test/sample'
+  };
+  const render=value=>String(value||'').replace(/\{\{([a-z_]+)\}\}/g,(match,key)=>Object.prototype.hasOwnProperty.call(sample,key)?sample[key]:match);
+  res.json({preview:render(body.body),subject:render(body.subject)});
+});
+
+app.get('/api/admin/notification-outbox', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||30,1),100);
+  const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
+  const status=typeof req.query.status==='string'?req.query.status:'';
+  if(status&&!['queued','processing','failed','sent','cancelled'].includes(status))
+    return res.status(400).json({error:'وضعیت پیام معتبر نیست.'});
+  try{
+    const result=await pool.query(
+      `SELECT id,event_key,channel,subject,body,status,attempts,last_error,created_at,sent_at
+       FROM notification_outbox
+       WHERE ($1='' OR status=$1)
+       ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`,
+      [status,limit,offset]
+    );
+    res.json({items:result.rows,limit,offset});
+  }catch(_error){res.status(503).json({error:'دریافت تاریخچه پیام‌ها ناموفق بود.'});}
+});
+
 const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
 const orderTransitions = {
   pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
