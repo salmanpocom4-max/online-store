@@ -128,7 +128,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
     }
     try {
       const result = await pool.query(
-        'UPDATE products SET cost_price_toman=$1,updated_at=NOW() WHERE id=$2 AND is_active=TRUE RETURNING id',
+        'UPDATE products SET cost_price_toman=$1 WHERE id=$2 AND is_active=TRUE RETURNING id',
         [req.body.cost_price_toman, req.params.id]
       );
       if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
@@ -144,7 +144,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
     }
     try {
       const result = await pool.query(
-        'UPDATE product_variants SET cost_price_toman=$1,updated_at=NOW() WHERE id=$2 AND product_id=$3 AND is_active=TRUE RETURNING id',
+        'UPDATE product_variants SET cost_price_toman=$1 WHERE id=$2 AND product_id=$3 AND is_active=TRUE RETURNING id',
         [req.body.cost_price_toman, req.params.variantId, req.params.id]
       );
       if (!result.rowCount) return res.status(404).json({ error: 'تنوع فعال پیدا نشد.' });
