@@ -1,6 +1,5 @@
 'use strict';
 
-const express = require('express');
 const { fetchBasalamBooth, parseBoothUrl } = require('./basalam-public-import');
 
 const WORKER_LOCK_ID = 731904211;
@@ -119,6 +118,7 @@ async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) 
 }
 
 function createSupplierSyncRouter({ pool, requireAdmin, allowRoles }) {
+  const express = require('express');
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
 
