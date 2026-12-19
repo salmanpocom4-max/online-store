@@ -947,6 +947,8 @@ app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'wa
   const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
   const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
   const lowStockOnly = req.query.low_stock === 'true';
+  const thresholdRaw = Number.parseInt(req.query.threshold, 10);
+  const threshold = Number.isSafeInteger(thresholdRaw) && thresholdRaw >= 0 && thresholdRaw <= 1000000 ? thresholdRaw : 5;
   try {
     const result = await pool.query(
       `SELECT p.id, p.sku, p.name, p.stock_quantity, p.is_active,
@@ -959,12 +961,19 @@ app.get('/api/admin/inventory', requireAdmin, allowRoles('owner', 'manager', 'wa
          WHERE sm.product_id = p.id ORDER BY sm.created_at DESC LIMIT 1
        ) last_move ON TRUE
        WHERE ($1 = '' OR p.name ILIKE '%' || $1 || '%' OR COALESCE(p.sku, '') ILIKE '%' || $1 || '%')
-         AND (NOT $2 OR p.stock_quantity <= 5)
+         AND (NOT $2 OR p.stock_quantity <= $5)
        ORDER BY p.stock_quantity ASC, p.name ASC
        LIMIT $3 OFFSET $4`,
-      [search, lowStockOnly, limit, offset]
+      [search, lowStockOnly, limit, offset, threshold]
     );
-    res.json({ items: result.rows, limit, offset });
+    const summary = await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE is_active=TRUE)::int AS active_products,
+              COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity=0)::int AS out_of_stock,
+              COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity>0 AND stock_quantity<=$1)::int AS low_stock
+       FROM products`,
+      [threshold]
+    );
+    res.json({ items: result.rows, summary: summary.rows[0], threshold, limit, offset });
   } catch (_error) {
     res.status(500).json({ error: 'دریافت موجودی انبار ناموفق بود.' });
   }
