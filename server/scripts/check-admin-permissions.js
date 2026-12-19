@@ -295,3 +295,39 @@ assert.match(adminUi, /snappshop/);
 assert.match(adminUi, /previewBulkImportButton/);
 assert.match(adminUi, /commitBulkImportButton/);
 console.log('Multi-source product import access, preview, duplicate and transaction assertions passed.');
+
+
+const basalamPublicImport = fs.readFileSync('server/src/basalam-public-import.js', 'utf8');
+const productImportsSource = fs.readFileSync('server/src/product-imports.js', 'utf8');
+assert.match(basalamPublicImport, /core\.basalam\.com/);
+assert.match(basalamPublicImport, /services\.basalam\.com/);
+assert.match(basalamPublicImport, /filters\.vendorIdentifier/);
+assert.match(basalamPublicImport, /MAX_PRODUCTS = 500/);
+assert.match(basalamPublicImport, /redirect: 'error'/);
+assert.match(basalamPublicImport, /stock_quantity: 0/);
+assert.match(productImportsSource, /product-imports\/basalam\/preview/);
+assert.match(productImportsSource, /product-imports\/basalam\/commit/);
+assert.match(productImportsSource, /crypto\.timingSafeEqual/);
+assert.match(productImportsSource, /30 \* 60 \* 1000/);
+assert.match(adminUi, /basalamBoothUrl/);
+assert.match(adminUi, /fetchBasalamBoothButton/);
+console.log('Basalam public booth extraction, signed preview and zero-stock safeguards assertions passed.');
+
+const { parseBoothUrl } = require('../src/basalam-public-import');
+assert.equal(parseBoothUrl('https://basalam.com/motortaybad'), 'motortaybad');
+assert.equal(parseBoothUrl('https://www.basalam.com/motortaybad'), 'motortaybad');
+assert.throws(() => parseBoothUrl('http://basalam.com/motortaybad'));
+assert.throws(() => parseBoothUrl('https://basalam.com.evil.example/motortaybad'));
+assert.throws(() => parseBoothUrl('https://basalam.com/motortaybad/product/1'));
+assert.throws(() => parseBoothUrl('https://basalam.com/motortaybad?next=https://evil.example'));
+console.log('Basalam booth URL allowlist and SSRF guard assertions passed.');
+
+
+const basalamImporter = fs.readFileSync('server/src/basalam-public-import.js', 'utf8');
+const productImporter = fs.readFileSync('server/src/product-imports.js', 'utf8');
+assert.match(basalamImporter, /variant\?\.properties/);
+assert.match(basalamImporter, /variantPrice/);
+assert.match(productImporter, /INSERT INTO product_variants/);
+assert.match(productImporter, /option_signature/);
+assert.match(productImporter, /stock_quantity: 0/);
+console.log('Basalam product variants are normalized and inserted with zero stock.');

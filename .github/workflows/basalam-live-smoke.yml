@@ -1,0 +1,58 @@
+name: Basalam public booth live smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/basalam-public-import.js'
+      - '.github/workflows/basalam-live-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  public-readonly-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test the actual importer against the public booth
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { fetchBasalamBooth } = require('./server/src/basalam-public-import');
+          (async () => {
+            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30 });
+            assert.equal(result.vendor.identifier, 'motortaybad');
+            assert.ok(result.items.length > 0, 'No public products were extracted');
+            assert.ok(result.items.some(item => item.image_url), 'No product image URL was extracted from the sample');
+            assert.ok(result.items.some(item => item.variants.length > 0), 'No product variants were extracted from the sample');
+            for (const item of result.items) {
+              assert.ok(Number.isSafeInteger(item.price_toman) && item.price_toman >= 0);
+              assert.equal(item.stock_quantity, 0, 'Imported product stock must stay zero');
+              for (const variant of item.variants) {
+                assert.ok(Number.isSafeInteger(variant.price_toman) && variant.price_toman >= 0);
+                assert.equal(variant.stock_quantity, 0, 'Imported variant stock must stay zero');
+                assert.ok(Object.keys(variant.option_values).length > 0);
+              }
+            }
+            console.log(JSON.stringify({
+              booth: result.vendor.name,
+              booth_product_count: result.booth_product_count,
+              sampled_and_extracted: result.extracted_count,
+              products_with_images: result.items.filter(item => item.image_url).length,
+              products_with_variants: result.variant_product_count,
+              variants_extracted: result.items.reduce((sum, item) => sum + item.variants.length, 0),
+              detail_failures: result.detail_failures,
+              truncated_for_test: result.truncated
+            }));
+          })().catch(error => {
+            console.error('Actual Basalam importer smoke test failed:', error.message);
+            process.exitCode = 1;
+          });
+          NODE

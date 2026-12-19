@@ -20,6 +20,7 @@ jobs:
         run: |
           node --check server/src/index.js
           node --check server/src/product-imports.js
+          node --check server/src/basalam-public-import.js
           node --check server/src/admin-management.js
           node --check server/src/inventory-counts.js
           node --check server/src/warehouse-locations.js
