@@ -521,8 +521,11 @@ app.patch('/api/admin/products/import-by-sku', requireAdmin, allowRoles('owner',
     const key = item.sku.trim().toLocaleLowerCase('en');
     if (seen.has(key)) return res.status(409).json({ error: 'کد کالا در همین فایل تکراری است؛ هیچ محصولی از این بسته تغییر نمی‌کند.' });
     seen.add(key);
-    const fields = Object.keys(item).filter(field => field !== 'sku');
-    if (!fields.length || fields.some(field => !editable.includes(field))) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ستون قابل‌ویرایش ندارد یا ستون ناشناخته دارد.' });
+    const fields = Object.keys(item).filter(field => !['sku','stock_change_note'].includes(field));
+    if (!fields.length || fields.some(field => !editable.includes(field)) ||
+        (item.stock_change_note !== undefined && (typeof item.stock_change_note !== 'string' || item.stock_change_note.trim().length > 500))) {
+      return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ستون قابل‌ویرایش ندارد یا ستون ناشناخته/توضیح نامعتبر دارد.' });
+    }
     const validation = validateProduct(item, true);
     if (validation) return res.status(400).json({ error: 'ردیف ' + (index + 1) + ': ' + validation });
   }
@@ -556,9 +559,14 @@ app.patch('/api/admin/products/import-by-sku', requireAdmin, allowRoles('owner',
         [req.admin.sub,'product.bulk_import_update','product',String(current.rows[0].id),JSON.stringify(current.rows[0]),JSON.stringify(updated.rows[0]),req.ip,req.get('user-agent') || null]
       );
       if (keys.includes('stock_quantity') && item.stock_quantity !== current.rows[0].stock_quantity) {
+        const stockNote = typeof item.stock_change_note === 'string' ? item.stock_change_note.trim() : '';
+        if (!stockNote) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'برای تغییر موجودی محصول ' + item.sku.trim() + '، دلیل تغییر را در ستون stock_change_note وارد کنید؛ هیچ تغییری از این بسته ذخیره نشد.' });
+        }
         await client.query(
           "INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note) VALUES ($1,$2,'adjustment',$3,$4)",
-          [current.rows[0].id, req.admin.sub, item.stock_quantity - current.rows[0].stock_quantity, 'به‌روزرسانی گروهی از فایل با تطبیق کد کالا']
+          [current.rows[0].id, req.admin.sub, item.stock_quantity - current.rows[0].stock_quantity, stockNote]
         );
       }
       updatedItems.push(updated.rows[0]);
