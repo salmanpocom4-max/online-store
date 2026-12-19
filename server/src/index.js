@@ -33,6 +33,7 @@ app.use(cors({
   origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(v => v.trim()) : false
 }));
 app.use('/api/admin/product-imports/basalam', express.json({ limit: '5mb' }));
+app.use('/api/admin/product-imports/drafts', express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '100kb' }));
 const productImageUploadDir = process.env.PRODUCT_IMAGE_UPLOAD_DIR || path.resolve(__dirname, '../uploads/products');
 require('node:fs').mkdirSync(productImageUploadDir, { recursive: true });
