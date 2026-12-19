@@ -674,9 +674,37 @@ app.patch('/api/admin/notification-templates/:id', requireAdmin, allowRoles('own
     return res.status(400).json({error:'عنوان ایمیل باید حداکثر ۲۰۰ نویسه باشد.'});
   if(body.body!==undefined && (typeof body.body!=='string' || !body.body.trim() || body.body.length>5000))
     return res.status(400).json({error:'متن پیام الزامی است و باید حداکثر ۵۰۰۰ نویسه باشد.'});
-  const fields=[];
-  const values=[];
-  if(body.subject!==undefined){values.push(body.subject===null||!body.subject.trim()?null:body.subject.trim());fields.push('subject=
+  const client=await pool.connect().catch(()=>null);
+  if(!client) return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});
+  try {
+    await client.query('BEGIN');
+    const updated=await client.query(
+      `UPDATE notification_templates
+       SET subject=CASE WHEN $1::boolean THEN $2::varchar ELSE subject END,
+           body=CASE WHEN $3::boolean THEN $4::text ELSE body END,
+           is_active=CASE WHEN $5::boolean THEN $6::boolean ELSE is_active END,
+           updated_at=NOW()
+       WHERE id=$7
+       RETURNING id,event_key,channel,subject,body,is_active,updated_at`,
+      [body.subject!==undefined,body.subject===undefined?null:(body.subject===null||!body.subject.trim()?null:body.subject.trim()),
+       body.body!==undefined,body.body===undefined?null:body.body.trim(),
+       body.is_active!==undefined,body.is_active===undefined?null:body.is_active,req.params.id]
+    );
+    if(!updated.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'قالب پیام پیدا نشد.'});}
+    let cancelled=0;
+    if(body.is_active===false){
+      const stopped=await client.query("UPDATE notification_outbox SET status='cancelled',last_error='قالب پیام توسط مدیر غیرفعال شد' WHERE event_key=$1 AND channel=$2 AND status IN ('queued','failed') RETURNING id",[updated.rows[0].event_key,updated.rows[0].channel]);
+      cancelled=stopped.rowCount;
+    }
+    await client.query('COMMIT');
+    res.json({
+      item:updated.rows[0],
+      cancelled_pending:cancelled,
+      message:body.is_active===false?'قالب پیام غیرفعال شد و پیام‌های در صف نیز متوقف شدند.':body.is_active===true?'قالب پیام فعال شد.':'تغییرات متن پیام ذخیره شد. پیام‌های جدید از متن ویرایش‌شده استفاده می‌کنند.'
+    });
+  } catch(_error){await client.query('ROLLBACK');res.status(503).json({error:'ذخیره تغییرات پیام ناموفق بود.'});}
+  finally{client.release();}
+});
 
 const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
 const orderTransitions = {
