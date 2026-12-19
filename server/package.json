@@ -10,7 +10,8 @@
     "create-owner": "node scripts/create-owner.js",
     "worker:notifications": "node src/notification-worker.js",
     "test:product-ai": "node scripts/check-product-ai.js",
-    "test:product-import-pagination": "node scripts/check-product-import-pagination.js"
+    "test:product-import-pagination": "node scripts/check-product-import-pagination.js",
+    "test:basalam-draft-resume": "node scripts/check-basalam-draft-resume.js"
   },
   "engines": {
     "node": ">=20"
