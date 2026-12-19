@@ -418,3 +418,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - افزودن/ویرایش محصول، دسته‌بندی، تصاویر چندگانه با نشانی HTTPS، قیمت و ویژگی‌های اختصاصی از قبل در مسیرهای موجود قرار دارند. حذف محصول همچنان soft-disable است و سوابق پاک نمی‌شوند.
 - محدودیت‌های باقی‌مانده: خروجی Excel فعلاً از فهرست دریافت‌شده در پنل (حداکثر ۱۰۰ مورد در هر دریافت) تهیه می‌شود؛ آپلود مستقیم فایل تصویر و پردازش دسته‌ای قیمت تنوع‌ها هنوز پیاده نشده‌اند.
 - تغییرات روی شاخه توسعه‌اند؛ deploy و migration روی دیتابیس زنده انجام نشده است. CI run `50449194303` هنگام ثبت این یادداشت در صف اجرا بود.
+
+
+## Optional product-detail display refinement (2026-12-19)
+- Updated `prototype/product-detail.js` so the entire quick-information block is hidden when every optional field (brand, technical code, country of origin, stock) is absent.
+- Original/list price and discount elements are individually hidden when there is no actual discount; the price row is hidden if no price value is available.
+- The rating summary is hidden when there are no approved reviews, avoiding an empty-looking zero-star/zero-review row.
+- Existing per-field hiding for missing country, brand, technical code, stock, description, specifications, reviews, and related products is preserved.
+- This is a source change on the feature branch only. Browser verification and connected API testing remain pending; no deployment or database changes were made.
