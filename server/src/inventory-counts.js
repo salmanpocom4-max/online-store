@@ -420,6 +420,14 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
         const table = isProduct ? 'products' : 'product_variants';
         if (session.rows[0].location_id) {
           await client.query("SET LOCAL app.skip_location_stock_sync = 'on'");
+          const baseline = await client.query(`SELECT stock_quantity,default_location_id FROM ${table} WHERE id=$1 FOR UPDATE`,[itemId]);
+          const existingBalance = await client.query(`SELECT id FROM warehouse_location_stock WHERE ${isProduct ? 'product_id' : 'variant_id'}=$1 LIMIT 1 FOR UPDATE`,[itemId]);
+          if (!existingBalance.rowCount && baseline.rows[0].default_location_id) {
+            await client.query(
+              `INSERT INTO warehouse_location_stock(location_id,${isProduct ? 'product_id' : 'variant_id'},quantity) VALUES($1,$2,$3)`,
+              [baseline.rows[0].default_location_id,itemId,baseline.rows[0].stock_quantity]
+            );
+          }
           if (delta < 0) {
             const source = await client.query(
               `WITH RECURSIVE location_scope(id) AS (
