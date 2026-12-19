@@ -54,9 +54,12 @@ async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) 
       let wasCreated = false;
       if (!productId) {
         const existing = await client.query(
-          'SELECT id FROM products WHERE sku=$1 OR slug=$2 LIMIT 1 FOR UPDATE',
+          'SELECT id FROM products WHERE sku=$1 OR slug=$2 FOR UPDATE',
           [item.sku, item.slug]
         );
+        if (existing.rows.length > 1) {
+          throw new Error('تطابق کد کالا و شناسه نشانی به بیش از یک محصول رسید؛ برای جلوگیری از تغییر محصول اشتباه، همگام‌سازی متوقف شد.');
+        }
         if (existing.rowCount) {
           productId = existing.rows[0].id;
           await client.query(

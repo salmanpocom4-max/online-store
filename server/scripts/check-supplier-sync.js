@@ -10,6 +10,7 @@ class FakeDatabase {
     this.links = new Map();
     this.nextProductId = 1;
     this.connectionUpdates = [];
+    this.existingMatches = [];
   }
 
   async connect() {
@@ -24,7 +25,7 @@ class FakeDatabase {
           return { rows: id ? [{ product_id: id }] : [], rowCount: id ? 1 : 0 };
         }
         if (q.startsWith('SELECT id FROM products WHERE sku=$1 OR slug=$2')) {
-          return { rows: [], rowCount: 0 };
+          return { rows: db.existingMatches.map(id => ({ id })), rowCount: db.existingMatches.length };
         }
         if (q.startsWith('INSERT INTO products')) {
           const id = db.nextProductId++;
@@ -176,7 +177,25 @@ async function main() {
   assert.equal(paged.truncated, false);
   assert.equal(pagingDb.products.size, 1201);
 
-  console.log('Supplier sync isolated checks passed: 15% markup, repeat update, no duplicate product, inventory and description preserved.');
+  // If SKU and slug point to different existing products, refuse to guess.
+  const ambiguousDb = new FakeDatabase();
+  ambiguousDb.products.set(41, { id: 41, sku: 'sku-match', slug: 'other-slug', price_toman: 7000 });
+  ambiguousDb.products.set(42, { id: 42, sku: 'other-sku', slug: 'slug-match', price_toman: 8000 });
+  ambiguousDb.nextProductId = 43;
+  ambiguousDb.existingMatches = [41, 42];
+  const ambiguousFetch = async () => ({
+    booth_product_count: 1,
+    items: [{ source_product_id: '91001', sku: 'sku-match', slug: 'slug-match', name: 'محصول مبهم', price_toman: 5000, variants: [] }]
+  });
+  await assert.rejects(
+    () => syncConnection(ambiguousDb, connection, ambiguousFetch),
+    /بیش از یک محصول رسید/
+  );
+  assert.equal(ambiguousDb.links.size, 0, 'Ambiguous matches must not be linked');
+  assert.equal(ambiguousDb.products.get(41).price_toman, 7000);
+  assert.equal(ambiguousDb.products.get(42).price_toman, 8000);
+
+  console.log('Supplier sync isolated checks passed: markup, repeat updates, pagination, inventory preservation, and ambiguous-match protection.');
 }
 
 main().catch(error => {
