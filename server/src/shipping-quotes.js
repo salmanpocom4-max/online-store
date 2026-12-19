@@ -56,5 +56,21 @@ module.exports = function createShippingQuotesRouter({ pool, requireAdmin, allow
       } finally { client.release(); }
     });
 
+  router.patch('/api/admin/orders/:id/shipment', requireAdmin,
+    allowRoles('owner','manager','orders'), async (req,res) => {
+      if (!validPositiveId(req.params.id)) return res.status(400).json({error:'شناسه سفارش معتبر نیست.'});
+      const body=req.body||{};
+      const carrier=typeof body.carrier==='string'?body.carrier.trim():'';
+      const tracking=typeof body.tracking_number==='string'?body.tracking_number.trim():'';
+      const trackingUrl=typeof body.tracking_url==='string'?body.tracking_url.trim():'';
+      if(carrier.length>100||tracking.length>100||trackingUrl.length>500||(trackingUrl&&!/^https:\/\//i.test(trackingUrl))||/[<>\u0000-\u001f]/.test(carrier+tracking)) return res.status(400).json({error:'اطلاعات رهگیری معتبر نیست.'});
+      if(!carrier&&!tracking&&!trackingUrl) return res.status(400).json({error:'حداقل یکی از اطلاعات ارسال را وارد کن.'});
+      try {
+        const result=await pool.query('UPDATE orders SET shipping_carrier=$1,tracking_number=$2,tracking_url=$3,shipped_at=COALESCE(shipped_at,NOW()),updated_at=NOW() WHERE id=$4 AND status NOT IN (\'cancelled\',\'returned\') RETURNING id,order_number,status,shipping_carrier,tracking_number,tracking_url,shipped_at',[carrier||null,tracking||null,trackingUrl||null,req.params.id]);
+        if(!result.rowCount) return res.status(404).json({error:'سفارش پیدا نشد یا قابل ارسال نیست.'});
+        res.json({item:result.rows[0],message:'اطلاعات ارسال سفارش ثبت شد.'});
+      } catch(_error) { res.status(503).json({error:'ثبت اطلاعات ارسال ناموفق بود.'}); }
+    });
+
   return router;
 };
