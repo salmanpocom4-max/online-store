@@ -92,7 +92,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
           const p=await client.query('SELECT id FROM products WHERE id=$1 AND is_active=TRUE FOR SHARE',[item.product_id]);
           if(!p.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از محصولات فعال سفارش خرید پیدا نشد.'});}
         }else{
-          const v=await client.query('SELECT id FROM product_variants WHERE id=$1 AND is_active=TRUE FOR SHARE',[item.variant_id]);
+          const v=await client.query('SELECT v.id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id=$1 AND v.is_active=TRUE AND p.is_active=TRUE FOR SHARE OF v,p',[item.variant_id]);
           if(!v.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'یکی از تنوع‌های فعال سفارش خرید پیدا نشد.'});}
         }
       }
