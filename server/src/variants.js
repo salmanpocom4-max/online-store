@@ -188,6 +188,9 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
       if (b.sku !== undefined && b.sku !== null && (typeof b.sku !== 'string' || !b.sku.trim() || b.sku.trim().length > 80)) return res.status(400).json({ error: 'کد کالا معتبر نیست.' });
       if (b.image_url !== undefined && b.image_url !== null && (typeof b.image_url !== 'string' || b.image_url.length > 2000 || !/^https:\/\//i.test(b.image_url))) return res.status(400).json({ error: 'نشانی تصویر باید HTTPS باشد.' });
       if (b.is_active !== undefined && typeof b.is_active !== 'boolean') return res.status(400).json({ error: 'وضعیت فعال بودن معتبر نیست.' });
+      if (b.note !== undefined && (typeof b.note !== 'string' || b.note.trim().length > 500)) {
+        return res.status(400).json({ error: 'توضیح تغییر موجودی معتبر نیست.' });
+      }
 
       let client;
       try { client = await pool.connect(); }
@@ -218,10 +221,15 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
           values
         );
         if (b.stock_quantity !== undefined && b.stock_quantity !== before.stock_quantity) {
+          const stockNote = typeof b.note === 'string' ? b.note.trim() : '';
+          if (!stockNote) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ error: 'برای تغییر موجودی تنوع، دلیل تغییر را وارد کن.' });
+          }
           await client.query(
             `INSERT INTO variant_stock_movements (variant_id, admin_id, movement_type, quantity_change, note)
-             VALUES ($1,$2,'adjustment',$3,'اصلاح موجودی تنوع از پنل مدیریت')`,
-            [req.params.variantId, req.admin.sub, b.stock_quantity - before.stock_quantity]
+             VALUES ($1,$2,'adjustment',$3,$4)`,
+            [req.params.variantId, req.admin.sub, b.stock_quantity - before.stock_quantity, stockNote]
           );
         }
         await client.query('COMMIT');
