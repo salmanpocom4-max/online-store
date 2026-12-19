@@ -150,8 +150,19 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       );
       if (!found.rowCount) return res.status(404).json({ error: 'پیش‌نویس پیدا نشد یا مهلت آن تمام شده است.' });
       const draft = found.rows[0];
+      if (!Array.isArray(draft.items) || !Array.isArray(draft.draft_items) || draft.items.length !== draft.draft_items.length) {
+        return res.status(422).json({ error: 'اطلاعات ذخیره‌شده پیش‌نویس معتبر نیست.' });
+      }
+      const items = [], draftItems = [];
+      for (let i = 0; i < draft.items.length; i++) {
+        const original = normalizeItem(draft.items[i], i);
+        const edited = normalizeItem(draft.draft_items[i], i);
+        if (original.error || edited.error) return res.status(422).json({ error: 'اطلاعات یکی از محصولات پیش‌نویس معتبر نیست.' });
+        items.push(original.item);
+        draftItems.push(edited.item);
+      }
       const existing = await pool.query('SELECT name,sku,slug FROM products WHERE name IS NOT NULL');
-      const preview = buildImportPreview(draft.items, existing.rows);
+      const preview = buildImportPreview(items, existing.rows);
       const selectedRows = (Array.isArray(draft.selected_rows) ? draft.selected_rows : [])
         .filter(row => preview.some(item => item.row === row && !item.duplicate));
       let importToken = null;
@@ -160,12 +171,12 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
         const secret = process.env.JWT_SECRET;
         if (!secret || secret.length < 32) return res.status(503).json({ error: 'تنظیمات امنیتی ورود گروهی کامل نیست.' });
         const signature = crypto.createHmac('sha256', secret)
-          .update(String(timestamp) + '.' + JSON.stringify(draft.items)).digest('hex');
+          .update(String(timestamp) + '.' + JSON.stringify(items)).digest('hex');
         importToken = timestamp + '.' + signature;
       }
       res.json({
         id: draft.id, source: draft.source, total: preview.length, items: preview,
-        draft_items: draft.draft_items, selected_rows: selectedRows,
+        draft_items: draftItems, selected_rows: selectedRows,
         ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
         duplicate_count: preview.filter(x => x.duplicate).length,
         review_required_count: preview.filter(x => !x.duplicate && x.possible_duplicate).length,
