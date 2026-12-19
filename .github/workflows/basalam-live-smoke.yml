@@ -13,7 +13,7 @@ permissions:
 jobs:
   public-readonly-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -27,8 +27,13 @@ jobs:
           const assert = require('node:assert/strict');
           const { fetchBasalamBooth } = require('./server/src/basalam-public-import');
           (async () => {
-            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30 });
+            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 90 });
+            const nextPage = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30, offset: 90 });
             assert.equal(result.vendor.identifier, 'motortaybad');
+            assert.ok(result.items.length >= 90, 'The first three catalog pages were not fully extracted');
+            assert.ok(nextPage.items.length > 0, 'The next catalog page was empty');
+            const firstIds = new Set(result.items.map(item => String(item.source_product_id)));
+            assert.ok(nextPage.items.every(item => !firstIds.has(String(item.source_product_id))), 'Pagination returned duplicate products');
             assert.ok(result.items.length > 0, 'No public products were extracted');
             assert.ok(result.items.some(item => item.image_url), 'No product image URL was extracted from the sample');
             assert.ok(result.items.some(item => item.variants.length > 0), 'No product variants were extracted from the sample');
@@ -49,7 +54,9 @@ jobs:
               products_with_variants: result.variant_product_count,
               variants_extracted: result.items.reduce((sum, item) => sum + item.variants.length, 0),
               detail_failures: result.detail_failures,
-              truncated_for_test: result.truncated
+              truncated_for_test: result.truncated,
+              next_page_extracted: nextPage.items.length,
+              next_page_has_no_duplicates: nextPage.items.every(item => !firstIds.has(String(item.source_product_id)))
             }));
           })().catch(error => {
             console.error('Actual Basalam importer smoke test failed:', error.message);
