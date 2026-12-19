@@ -92,6 +92,25 @@ function mapProduct(detail, card) {
   const firstPhoto = photos[0] || {};
   const image = safeImage(firstPhoto.large || firstPhoto.medium);
   const description = typeof detail?.description === 'string' ? detail.description.trim().slice(0, 1000) : '';
+  const variants = (Array.isArray(detail?.variants) ? detail.variants : []).slice(0, 100).map((variant) => {
+    const optionValues = {};
+    for (const property of (Array.isArray(variant?.properties) ? variant.properties : [])) {
+      const key = String(property?.property?.title || property?.property?.name || '').trim().slice(0, 100);
+      const value = String(property?.value?.title || property?.value?.name || '').trim().slice(0, 160);
+      if (key && value) optionValues[key] = value;
+    }
+    const variantId = Number(variant?.id);
+    const variantPrice = variant?.price == null ? price : toman(variant.price);
+    if (!Number.isSafeInteger(variantId) || variantId < 1 || !Object.keys(optionValues).length ||
+        variantPrice === null || !Number.isSafeInteger(variantPrice)) return null;
+    return {
+      sku: 'basalam-' + id + '-v' + variantId,
+      option_values: optionValues,
+      price_toman: variantPrice,
+      stock_quantity: 0,
+      image_url: null
+    };
+  }).filter(Boolean);
   return {
     name,
     sku: 'basalam-' + id,
@@ -101,7 +120,7 @@ function mapProduct(detail, card) {
     description: description || null,
     image_url: image,
     source_product_id: id,
-    variant_count: Array.isArray(detail?.variants) ? detail.variants.length : 0
+    variants
   };
 }
 
