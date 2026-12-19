@@ -431,9 +431,9 @@ $('saveVariantButton').addEventListener('click',async()=>{
  }catch(e){showStatus('dataStatus','ذخیره تنوع ناموفق بود: '+e.message)}
 });
 function downloadVariantTemplate(){
- const tsv=['sku','price_toman','stock_quantity','رنگ','سایز','image_url','',
- 'PAD-BLK-42','450000','12','مشکی','۴۲','','',
- 'PAD-RED-42','450000','8','قرمز','۴۲',''].join('\t');
+ const tsv=[['sku','price_toman','stock_quantity','رنگ','سایز','image_url'],
+ ['PAD-BLK-42','450000','12','مشکی','۴۲',''],
+ ['PAD-RED-42','450000','8','قرمز','۴۲','']].map(row=>row.join('\t')).join('\n');
  const blob=new Blob(['\uFEFF'+tsv],{type:'text/tab-separated-values;charset=utf-8'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='variant-import-template.tsv';a.click();URL.revokeObjectURL(url);
 }
