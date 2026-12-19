@@ -76,8 +76,16 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
            UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
          )
          INSERT INTO inventory_count_items(session_id,item_type,product_id,system_quantity)
-         SELECT $1,'product',p.id,p.stock_quantity FROM products p
-         WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3) AND ($4::bigint IS NULL OR p.default_location_id IN (SELECT id FROM location_scope))
+         SELECT $1,'product',p.id,
+           CASE WHEN $4::bigint IS NULL THEN p.stock_quantity
+             ELSE COALESCE((SELECT SUM(wls.quantity)::integer FROM warehouse_location_stock wls WHERE wls.product_id=p.id AND wls.location_id IN (SELECT id FROM location_scope)),
+               CASE WHEN NOT EXISTS(SELECT 1 FROM warehouse_location_stock any_balance WHERE any_balance.product_id=p.id)
+                 AND p.default_location_id IN (SELECT id FROM location_scope) THEN p.stock_quantity ELSE 0 END)
+           END
+         FROM products p
+         WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3)
+           AND ($4::bigint IS NULL OR EXISTS(SELECT 1 FROM warehouse_location_stock wls WHERE wls.product_id=p.id AND wls.location_id IN (SELECT id FROM location_scope))
+             OR (NOT EXISTS(SELECT 1 FROM warehouse_location_stock any_balance WHERE any_balance.product_id=p.id) AND p.default_location_id IN (SELECT id FROM location_scope)))
            AND NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)`,
         [id, categoryId, brandId, locationId]
       );
@@ -87,8 +95,16 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
            UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
          )
          INSERT INTO inventory_count_items(session_id,item_type,variant_id,system_quantity)
-         SELECT $1,'variant',pv.id,pv.stock_quantity FROM product_variants pv
-         JOIN products p ON p.id=pv.product_id WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3) AND ($4::bigint IS NULL OR pv.default_location_id IN (SELECT id FROM location_scope))`,
+         SELECT $1,'variant',pv.id,
+           CASE WHEN $4::bigint IS NULL THEN pv.stock_quantity
+             ELSE COALESCE((SELECT SUM(wls.quantity)::integer FROM warehouse_location_stock wls WHERE wls.variant_id=pv.id AND wls.location_id IN (SELECT id FROM location_scope)),
+               CASE WHEN NOT EXISTS(SELECT 1 FROM warehouse_location_stock any_balance WHERE any_balance.variant_id=pv.id)
+                 AND pv.default_location_id IN (SELECT id FROM location_scope) THEN pv.stock_quantity ELSE 0 END)
+           END
+         FROM product_variants pv JOIN products p ON p.id=pv.product_id
+         WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3)
+           AND ($4::bigint IS NULL OR EXISTS(SELECT 1 FROM warehouse_location_stock wls WHERE wls.variant_id=pv.id AND wls.location_id IN (SELECT id FROM location_scope))
+             OR (NOT EXISTS(SELECT 1 FROM warehouse_location_stock any_balance WHERE any_balance.variant_id=pv.id) AND pv.default_location_id IN (SELECT id FROM location_scope)))`,
         [id, categoryId, brandId, locationId]
       );
       const totals = await client.query(
@@ -342,7 +358,7 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
-      const session = await client.query('SELECT id,status FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
+      const session = await client.query('SELECT id,status,location_id FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
       if (!session.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' }); }
       if (session.rows[0].status !== 'draft') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'این برگه قبلاً نهایی شده است.' }); }
       const lines = await client.query(
@@ -361,25 +377,85 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
       for (const row of lines.rows) {
         const table = row.item_type === 'product' ? 'products' : 'product_variants';
         const id = row.item_type === 'product' ? row.product_id : row.variant_id;
-        const current = await client.query(`SELECT stock_quantity FROM ${table} WHERE id=$1 FOR UPDATE`, [id]);
-        if (!current.rowCount || current.rows[0].stock_quantity !== row.system_quantity) {
+        const current = await client.query(`SELECT stock_quantity,default_location_id FROM ${table} WHERE id=$1 FOR UPDATE`, [id]);
+        if (!current.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'یکی از کالاها دیگر وجود ندارد؛ برگه را تازه‌سازی کنید.' });
+        }
+        let currentCountQuantity = Number(current.rows[0].stock_quantity);
+        if (session.rows[0].location_id) {
+          const scoped = await client.query(
+            `WITH RECURSIVE location_scope(id) AS (
+               SELECT id FROM warehouse_locations WHERE id=$1
+               UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
+             )
+             SELECT COALESCE(SUM(wls.quantity),0)::integer AS quantity,
+                    EXISTS(SELECT 1 FROM warehouse_location_stock any_balance WHERE any_balance.${row.item_type === 'product' ? 'product_id' : 'variant_id'}=$2) AS has_balances,
+                    EXISTS(SELECT 1 FROM location_scope WHERE id=$3) AS scope_exists
+             FROM warehouse_location_stock wls
+             WHERE wls.${row.item_type === 'product' ? 'product_id' : 'variant_id'}=$2
+               AND wls.location_id IN (SELECT id FROM location_scope)`,
+            [session.rows[0].location_id,id,current.rows[0].default_location_id]
+          );
+          if (!scoped.rows[0].scope_exists) {
+            await client.query('ROLLBACK');
+            return res.status(409).json({ error: 'محل شمارش دیگر معتبر نیست.' });
+          }
+          currentCountQuantity = scoped.rows[0].has_balances
+            ? Number(scoped.rows[0].quantity)
+            : (String(current.rows[0].default_location_id || '') === String(session.rows[0].location_id) ? Number(current.rows[0].stock_quantity) : Number(row.system_quantity));
+          if (currentCountQuantity !== row.system_quantity) {
+            await client.query('ROLLBACK');
+            return res.status(409).json({ error: 'موجودی محل بعد از شروع شمارش تغییر کرده است؛ برگه را تازه‌سازی و دوباره شمارش کنید.' });
+          }
+        } else if (Number(current.rows[0].stock_quantity) !== Number(row.system_quantity)) {
           await client.query('ROLLBACK');
           return res.status(409).json({ error: 'موجودی یکی از کالاها بعد از شروع شمارش تغییر کرده است؛ برگه را تازه‌سازی و دوباره شمارش کنید.' });
         }
       }
       for (const row of discrepancies) {
         const delta = row.counted_quantity - row.system_quantity;
-        if (row.item_type === 'product') {
-          await client.query('UPDATE products SET stock_quantity=$1,updated_at=NOW() WHERE id=$2', [row.counted_quantity, row.product_id]);
+        const isProduct = row.item_type === 'product';
+        const itemId = isProduct ? row.product_id : row.variant_id;
+        const table = isProduct ? 'products' : 'product_variants';
+        if (session.rows[0].location_id) {
+          await client.query("SET LOCAL app.skip_location_stock_sync = 'on'");
+          if (delta < 0) {
+            const source = await client.query(
+              `WITH RECURSIVE location_scope(id) AS (
+                 SELECT id FROM warehouse_locations WHERE id=$1
+                 UNION ALL SELECT child.id FROM warehouse_locations child JOIN location_scope parent ON child.parent_id=parent.id
+               )
+               SELECT wls.id,wls.quantity FROM warehouse_location_stock wls
+               WHERE wls.${isProduct ? 'product_id' : 'variant_id'}=$2
+                 AND wls.location_id IN (SELECT id FROM location_scope) AND wls.quantity >= $3
+               ORDER BY wls.quantity DESC,wls.location_id LIMIT 1 FOR UPDATE`,
+              [session.rows[0].location_id,itemId,-delta]
+            );
+            if (!source.rowCount) throw new Error('موجودی مکانی برای اعمال اختلاف منفی کافی نیست.');
+            await client.query('UPDATE warehouse_location_stock SET quantity=quantity-$1,updated_at=NOW() WHERE id=$2',[ -delta, source.rows[0].id ]);
+          } else if (delta > 0) {
+            await client.query(
+              `INSERT INTO warehouse_location_stock(location_id,${isProduct ? 'product_id' : 'variant_id'},quantity)
+               VALUES($1,$2,$3)
+               ON CONFLICT (${isProduct ? 'location_id,product_id' : 'location_id,variant_id'}) WHERE ${isProduct ? 'product_id IS NOT NULL' : 'variant_id IS NOT NULL'}
+               DO UPDATE SET quantity=warehouse_location_stock.quantity+EXCLUDED.quantity,updated_at=NOW()`,
+              [session.rows[0].location_id,itemId,delta]
+            );
+          }
+          await client.query(`UPDATE ${table} SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE id=$2`,[delta,itemId]);
+        } else {
+          await client.query(`UPDATE ${table} SET stock_quantity=$1,updated_at=NOW() WHERE id=$2`,[row.counted_quantity,itemId]);
+        }
+        if (isProduct) {
           await client.query(
             'INSERT INTO stock_movements(product_id,admin_id,movement_type,quantity_change,note) VALUES($1,$2,\'adjustment\',$3,$4)',
-            [row.product_id, req.admin.sub, delta, 'شمارش فیزیکی برگه ' + req.params.id + ': ' + row.note]
+            [itemId, req.admin.sub, delta, 'شمارش فیزیکی برگه ' + req.params.id + ': ' + row.note]
           );
         } else {
-          await client.query('UPDATE product_variants SET stock_quantity=$1,updated_at=NOW() WHERE id=$2', [row.counted_quantity, row.variant_id]);
           await client.query(
             'INSERT INTO variant_stock_movements(variant_id,admin_id,movement_type,quantity_change,note) VALUES($1,$2,\'adjustment\',$3,$4)',
-            [row.variant_id, req.admin.sub, delta, 'شمارش فیزیکی برگه ' + req.params.id + ': ' + row.note]
+            [itemId, req.admin.sub, delta, 'شمارش فیزیکی برگه ' + req.params.id + ': ' + row.note]
           );
         }
       }
