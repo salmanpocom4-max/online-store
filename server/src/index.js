@@ -377,7 +377,10 @@ app.get('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'cat
        FROM products ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
       [limit, offset]
     );
-    res.json({ items: result.rows, limit, offset });
+    const items = req.admin.role === 'warehouse'
+      ? result.rows.map(({ price_toman, ...item }) => item)
+      : result.rows;
+    res.json({ items, limit, offset });
   } catch (_error) {
     res.status(500).json({ error: 'دریافت فهرست مدیریت محصولات ناموفق بود.' });
   }
@@ -395,7 +398,10 @@ app.get('/api/admin/products/search', requireAdmin, allowRoles('owner', 'manager
        LIMIT 25`,
       [query]
     );
-    res.json({ items: result.rows });
+    const items = req.admin.role === 'warehouse'
+      ? result.rows.map(({ price_toman, ...item }) => item)
+      : result.rows;
+    res.json({ items });
   } catch (_error) {
     res.status(500).json({ error: 'جست‌وجوی محصولات برای ارتباط ناموفق بود.' });
   }
@@ -1237,6 +1243,9 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
   if (!allowedTypes.includes(type)) return res.status(400).json({ error: 'نوع گردش انبار معتبر نیست.' });
   if (note !== undefined && (typeof note !== 'string' || note.length > 500)) {
     return res.status(400).json({ error: 'توضیحات نباید بیشتر از ۵۰۰ نویسه باشد.' });
+  }
+  if (type === 'adjustment' && (typeof note !== 'string' || !note.trim())) {
+    return res.status(400).json({ error: 'برای اصلاح دستی موجودی، نوشتن دلیل تغییر الزامی است.' });
   }
   if ((type === 'purchase' || type === 'return') && change < 0) {
     return res.status(400).json({ error: 'ورود کالا باید با تعداد مثبت ثبت شود.' });
