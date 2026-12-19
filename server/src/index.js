@@ -606,6 +606,10 @@ app.post('/api/admin/products', requireAdmin, allowRoles('owner', 'manager', 'ca
         [inserted.rows[0].id, req.admin.sub, b.stock_quantity]
       );
     }
+    await client.query(
+      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,NULL,$5::jsonb,$6,$7)',
+      [req.admin.sub,'product.create','product',String(inserted.rows[0].id),JSON.stringify(inserted.rows[0]),req.ip || null,req.get('user-agent') || null]
+    );
     await client.query('COMMIT');
     res.status(201).json({ item: inserted.rows[0] });
   } catch (error) {
@@ -680,16 +684,33 @@ app.patch('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager'
 
 app.delete('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager', 'catalog'), async (req, res) => {
   if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+  let client;
+  try { client = await pool.connect(); }
+  catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
   try {
-    const result = await pool.query(
-      'UPDATE products SET is_active=FALSE, updated_at=NOW() WHERE id=$1 AND is_active=TRUE RETURNING id',
+    await client.query('BEGIN');
+    const current = await client.query(
+      'SELECT id,sku,name,is_active FROM products WHERE id=$1 FOR UPDATE',
       [req.params.id]
     );
-    if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+    if (!current.rowCount || !current.rows[0].is_active) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+    }
+    const result = await client.query(
+      'UPDATE products SET is_active=FALSE, updated_at=NOW() WHERE id=$1 RETURNING id,sku,name,is_active',
+      [req.params.id]
+    );
+    await client.query(
+      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+      [req.admin.sub,'product.deactivate','product',String(req.params.id),JSON.stringify(current.rows[0]),JSON.stringify(result.rows[0]),req.ip || null,req.get('user-agent') || null]
+    );
+    await client.query('COMMIT');
     res.json({ ok: true, message: 'محصول غیرفعال شد؛ اطلاعات و سوابق آن حذف نشد.' });
   } catch (_error) {
+    await client.query('ROLLBACK');
     res.status(500).json({ error: 'غیرفعال‌سازی محصول ناموفق بود.' });
-  }
+  } finally { client.release(); }
 });
 
 
