@@ -32,7 +32,8 @@ app.use(helmet());
 app.use(cors({
   origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(v => v.trim()) : false
 }));
-app.use('/api/admin/product-imports/basalam', express.json({ limit: '5mb' }));\napp.use(express.json({ limit: '100kb' }));
+app.use('/api/admin/product-imports/basalam', express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '100kb' }));
 const productImageUploadDir = process.env.PRODUCT_IMAGE_UPLOAD_DIR || path.resolve(__dirname, '../uploads/products');
 require('node:fs').mkdirSync(productImageUploadDir, { recursive: true });
 app.use('/uploads/products', express.static(productImageUploadDir, { fallthrough: false, index: false, maxAge: '7d', immutable: true, setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff') }));
