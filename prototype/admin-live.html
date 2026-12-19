@@ -75,8 +75,23 @@
 <h2>مدیریت پیام‌ها و اعلان‌ها</h2>
 <p class="muted">هر قالب پیامک یا ایمیل را جداگانه فعال یا غیرفعال کن. با غیرفعال‌سازی، پیام‌های در صف همان قالب نیز متوقف می‌شوند؛ پیام در حال ارسال ممکن است تکمیل شود.</p>
 <div class="actions"><button type="button" id="loadNotificationTemplatesButton" class="secondary">به‌روزرسانی فهرست پیام‌ها</button></div>
+<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;display:grid;gap:10px">
+<h3 style="font-size:15px;margin:0">ساخت قالب پیام جدید</h3>
+<p class="muted">قالب جدید ابتدا غیرفعال ساخته می‌شود. شناسه رویداد باید انگلیسی باشد؛ مانند <code>order.status.paid</code>. شناسه رویداد و کانال هر قالب یکتا است.</p>
+<div class="grid">
+<label class="field">شناسه رویداد<input id="newNotificationEvent" maxlength="100" placeholder="order.custom_event"></label>
+<label class="field">نوع پیام<select id="newNotificationChannel"><option value="sms">پیامک</option><option value="email">ایمیل</option></select></label>
+<label class="field">عنوان ایمیل (برای پیامک خالی بماند)<input id="newNotificationSubject" maxlength="200" placeholder="عنوان پیام"></label>
+</div>
+<label class="field">متن پیام<textarea id="newNotificationBody" maxlength="5000" rows="4" placeholder="متن پیام و متغیرهایی مانند {{order_number}}" style="width:100%;box-sizing:border-box"></textarea></label>
+<div class="actions"><button type="button" id="previewNotificationButton" class="secondary">پیش‌نمایش با اطلاعات نمونه</button><button type="button" id="createNotificationButton">ساخت قالب غیرفعال</button></div>
+<div id="notificationPreview" class="status" aria-live="polite">پیش‌نمایش پیام اینجا نمایش داده می‌شود و هیچ پیامی ارسال نخواهد شد.</div>
+</div>
 <div id="notificationTemplatesList" style="display:grid;gap:10px"></div>
 <div id="notificationTemplatesStatus" class="status">برای دیدن پیام‌ها، فهرست را دریافت کن.</div>
+<div class="actions" style="margin-top:12px"><button type="button" id="loadNotificationHistoryButton" class="secondary">مشاهده تاریخچه پیام‌ها</button><select id="notificationHistoryStatus" aria-label="فیلتر وضعیت پیام"><option value="">همه وضعیت‌ها</option><option value="queued">در صف</option><option value="processing">در حال ارسال</option><option value="sent">ارسال‌شده</option><option value="failed">ناموفق</option><option value="cancelled">لغوشده</option></select></div>
+<div id="notificationHistoryStatusText" class="status">تاریخچه ارسال هنوز بارگذاری نشده است.</div>
+<div id="notificationHistoryList" style="display:grid;gap:8px"></div>
 </section>
 <section id="reportTools" class="panel hidden">
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
@@ -457,6 +472,46 @@ async function loadNotificationTemplates(){
     showStatus('notificationTemplatesStatus',items.length+' قالب پیام دریافت شد. متن هر پیام را می‌توانی ویرایش و جداگانه ذخیره کنی.');
   }catch(e){showStatus('notificationTemplatesStatus','دریافت پیام‌ها ناموفق بود: '+e.message)}
 }
+
+$('previewNotificationButton').addEventListener('click',async()=>{
+ const body=$('newNotificationBody').value;
+ if(!body.trim()){showStatus('notificationPreview','ابتدا متن پیام را وارد کن.');return}
+ try{
+  const result=await request('/api/admin/notification-templates/preview',{method:'POST',body:JSON.stringify({body,subject:$('newNotificationSubject').value})});
+  showStatus('notificationPreview','پیش‌نمایش (بدون ارسال):\\n'+result.preview);
+ }catch(e){showStatus('notificationPreview','ساخت پیش‌نمایش ناموفق بود: '+e.message)}
+});
+$('createNotificationButton').addEventListener('click',async()=>{
+ const payload={event_key:$('newNotificationEvent').value.trim(),channel:$('newNotificationChannel').value,subject:$('newNotificationSubject').value,body:$('newNotificationBody').value};
+ if(!payload.event_key||!payload.body.trim()){showStatus('notificationTemplatesStatus','شناسه رویداد و متن پیام الزامی است.');return}
+ const button=$('createNotificationButton');button.disabled=true;
+ try{
+  const result=await request('/api/admin/notification-templates',{method:'POST',body:JSON.stringify(payload)});
+  showStatus('notificationTemplatesStatus',result.message);
+  $('newNotificationEvent').value='';$('newNotificationSubject').value='';$('newNotificationBody').value='';$('notificationPreview').textContent='قالب ساخته شد؛ برای ارسال باید جداگانه فعال شود.';
+  await loadNotificationTemplates();
+ }catch(e){showStatus('notificationTemplatesStatus','ساخت قالب ناموفق بود: '+e.message)}
+ finally{button.disabled=false}
+});
+async function loadNotificationHistory(){
+ showStatus('notificationHistoryStatusText','در حال دریافت تاریخچه پیام‌ها...');
+ try{
+  const status=$('notificationHistoryStatus').value;
+  const data=await request('/api/admin/notification-outbox?limit=50&status='+encodeURIComponent(status));
+  const labels={queued:'در صف',processing:'در حال ارسال',sent:'ارسال‌شده',failed:'ناموفق',cancelled:'لغوشده'};
+  $('notificationHistoryList').innerHTML=(data.items||[]).map(item=>'<article style="border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px">'
+   +'<strong>'+escapeHtml(item.event_key)+' · '+(labels[item.status]||escapeHtml(item.status))+'</strong>'
+   +'<small class="muted">'+escapeHtml(item.channel)+' · تلاش: '+escapeHtml(String(item.attempts))+' · '+escapeHtml(new Date(item.created_at).toLocaleString('fa-IR'))+'</small>'
+   +'<div style="white-space:pre-wrap">'+escapeHtml(item.body)+'</div>'
+   +(item.last_error?'<small style="color:#a53e36">خطا: '+escapeHtml(item.last_error)+'</small>':'')
+   +(item.sent_at?'<small class="muted">زمان ارسال: '+escapeHtml(new Date(item.sent_at).toLocaleString('fa-IR'))+'</small>':'')
+   +'</article>').join('')||'هنوز پیامی در تاریخچه وجود ندارد.';
+  showStatus('notificationHistoryStatusText',(data.items||[]).length+' پیام از تاریخچه نمایش داده شد.');
+ }catch(e){showStatus('notificationHistoryStatusText','دریافت تاریخچه ناموفق بود: '+e.message)}
+}
+$('loadNotificationHistoryButton').addEventListener('click',loadNotificationHistory);
+$('notificationHistoryStatus').addEventListener('change',loadNotificationHistory);
+
 $('loadNotificationTemplatesButton').addEventListener('click',loadNotificationTemplates);
 $('notificationTemplatesList').addEventListener('click',async e=>{
  const save=e.target.closest('[data-notification-save]');
