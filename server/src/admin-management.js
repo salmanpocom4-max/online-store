@@ -162,6 +162,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
     const to = typeof req.query.to === 'string' ? req.query.to : '';
     const staff = typeof req.query.staff === 'string' ? req.query.staff.trim().slice(0, 120) : '';
     const action = typeof req.query.action === 'string' ? req.query.action.trim().slice(0, 100) : '';
+    const source = req.query.source === 'inventory' ? 'inventory' : 'audit';
     const validDate = value => value.length === 10 && value[4] === '-' && value[7] === '-' &&
       !Number.isNaN(Date.parse(value + 'T00:00:00Z')) &&
       new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
@@ -169,9 +170,97 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       return res.status(400).json({ error: 'بازه تاریخ معتبر نیست.' });
     }
     try {
+      if (source === 'inventory') {
+        const values = [];
+        const where = [];
+        const param = () => '      if (to) { values.push(to); where.push('l.created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
+      if (staff) { values.push('%' + staff + '%'); where.push('a.full_name ILIKE ' + param()); }
+      if (action) { values.push(action); where.push('l.action=' + param()); }
+      const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+      const count = await pool.query(
+        'SELECT COUNT(*)::integer AS total FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id' + clause,
+        values
+      );
+      values.push(limit); const limitParam = param();
+      values.push(offset); const offsetParam = param();
+      const result = await pool.query(
+        'SELECT l.id,l.action,l.entity_type,l.entity_id,l.before_data,l.after_data,l.ip_address,l.created_at,a.full_name AS admin_name ' +
+        'FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id' + clause +
+        ' ORDER BY l.created_at DESC,l.id DESC LIMIT ' + limitParam + ' OFFSET ' + offsetParam,
+        values
+      );
+      res.json({ items: result.rows, total: count.rows[0].total, limit, offset });
+    } catch (_error) {
+      res.status(500).json({ error: 'دریافت سوابق فعالیت مدیران ناموفق بود.' });
+    }
+  });
+
+  return router;
+};
+ + values.length;
+        if (from) { values.push(from); where.push('created_at >= ' + param() + '::date'); }
+        if (to) { values.push(to); where.push('created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
+        if (staff) { values.push('%' + staff + '%'); where.push('admin_name ILIKE ' + param()); }
+        if (action) { values.push(action); where.push('action=' + param()); }
+        const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+        const movementSource = `WITH movements AS (
+          SELECT sm.id, sm.movement_type AS action, 'product'::text AS entity_type,
+                 sm.product_id::text AS entity_id, sm.quantity_change, sm.note, sm.created_at,
+                 a.full_name AS admin_name, p.name AS item_name, p.sku AS item_sku,
+                 NULL::jsonb AS option_values
+          FROM stock_movements sm
+          JOIN products p ON p.id=sm.product_id
+          LEFT JOIN admins a ON a.id=sm.admin_id
+          UNION ALL
+          SELECT vm.id, vm.movement_type AS action, 'product_variant'::text AS entity_type,
+                 pv.id::text AS entity_id, vm.quantity_change, vm.note, vm.created_at,
+                 a.full_name AS admin_name, p.name AS item_name, pv.sku AS item_sku,
+                 pv.option_values
+          FROM variant_stock_movements vm
+          JOIN product_variants pv ON pv.id=vm.variant_id
+          JOIN products p ON p.id=pv.product_id
+          LEFT JOIN admins a ON a.id=vm.admin_id
+        ) `;
+        const count = await pool.query(movementSource + 'SELECT COUNT(*)::integer AS total FROM movements' + clause, values);
+        values.push(limit); const limitParam = param();
+        values.push(offset); const offsetParam = param();
+        const result = await pool.query(
+          movementSource +
+          'SELECT id,action,entity_type,entity_id,NULL::jsonb AS before_data,' +
+          `jsonb_build_object('item_name',item_name,'sku',item_sku,'option_values',option_values,'movement_type',action,'quantity_change',quantity_change,'note',note) AS after_data,` +
+          'NULL::text AS ip_address,created_at,admin_name FROM movements' + clause +
+          ' ORDER BY created_at DESC,id DESC LIMIT ' + limitParam + ' OFFSET ' + offsetParam,
+          values
+        );
+        return res.json({ items: result.rows, total: count.rows[0].total, limit, offset, source });
+      }
       const values = [];
       const where = [];
-      const param = () => '$' + values.length;
+      const param = () => '      if (to) { values.push(to); where.push('l.created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
+      if (staff) { values.push('%' + staff + '%'); where.push('a.full_name ILIKE ' + param()); }
+      if (action) { values.push(action); where.push('l.action=' + param()); }
+      const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+      const count = await pool.query(
+        'SELECT COUNT(*)::integer AS total FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id' + clause,
+        values
+      );
+      values.push(limit); const limitParam = param();
+      values.push(offset); const offsetParam = param();
+      const result = await pool.query(
+        'SELECT l.id,l.action,l.entity_type,l.entity_id,l.before_data,l.after_data,l.ip_address,l.created_at,a.full_name AS admin_name ' +
+        'FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id' + clause +
+        ' ORDER BY l.created_at DESC,l.id DESC LIMIT ' + limitParam + ' OFFSET ' + offsetParam,
+        values
+      );
+      res.json({ items: result.rows, total: count.rows[0].total, limit, offset });
+    } catch (_error) {
+      res.status(500).json({ error: 'دریافت سوابق فعالیت مدیران ناموفق بود.' });
+    }
+  });
+
+  return router;
+};
+ + values.length;
       if (from) { values.push(from); where.push('l.created_at >= ' + param() + '::date'); }
       if (to) { values.push(to); where.push('l.created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
       if (staff) { values.push('%' + staff + '%'); where.push('a.full_name ILIKE ' + param()); }
