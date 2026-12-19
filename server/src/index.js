@@ -744,6 +744,7 @@ app.patch('/api/admin/orders/:id/status', requireAdmin, allowRoles('owner', 'man
        RETURNING id, order_number, status, payment_status, updated_at`,
       [nextStatus, approved, req.admin.sub, req.params.id]
     );
+    await client.query('INSERT INTO order_status_history(order_id,from_status,to_status,changed_by,actor_type,note) VALUES($1,$2,$3,$4,\'admin\',$5)',[req.params.id,previousStatus,nextStatus,req.admin.sub,typeof req.body.note==='string'?req.body.note.trim().slice(0,500)||null:null]);
     await client.query('COMMIT');
     res.json({ ok: true, item: updated.rows[0] });
   } catch (_error) {
