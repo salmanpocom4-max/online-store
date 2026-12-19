@@ -11,6 +11,8 @@ assert.match(index, /دلیل تغییر را وارد کن/);
 assert.match(index, /product\.update','product'/);
 assert.match(index, /product\.create','product'/);
 assert.match(index, /product\.deactivate','product'/);
+assert.match(index, /order\.status_change','order'/);
+assert.match(adminUi, /order\.status_change/);
 assert.match(index, /stock_change_note/);
 assert.match(variants, /variant\.update','product_variant'/);
 assert.match(variants, /variant\.deactivate','product_variant'/);
