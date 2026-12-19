@@ -833,6 +833,24 @@ app.post('/api/admin/notification-outbox/:id/retry', requireAdmin, allowRoles('o
   finally{client.release();}
 });
 
+app.get('/api/admin/notification-audit', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||50,1),100);
+  const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
+  try{
+    const result=await pool.query(
+      `SELECT l.id,l.action,l.entity_id,l.before_data,l.after_data,l.created_at,
+              a.full_name AS admin_name
+       FROM admin_audit_logs l
+       LEFT JOIN admins a ON a.id=l.admin_id
+       WHERE l.entity_type='notification_template'
+       ORDER BY l.created_at DESC,l.id DESC
+       LIMIT $1 OFFSET $2`,
+      [limit,offset]
+    );
+    res.json({items:result.rows,limit,offset});
+  }catch(_error){res.status(503).json({error:'دریافت سابقه فعالیت پیام‌ها ناموفق بود.'});}
+});
+
 const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
 const orderTransitions = {
   pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
