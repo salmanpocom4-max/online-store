@@ -920,6 +920,17 @@ $('saveProductButton').addEventListener('click',async()=>{
  }
  let attributes={};try{attributes=JSON.parse($('productAttributes').value||'{}')}catch{showStatus('dataStatus','مشخصات باید به شکل JSON معتبر وارد شوند.');return}
  if(!attributes||typeof attributes!=='object'||Array.isArray(attributes)||Object.entries(attributes).some(([k,v])=>!k.trim()||typeof v!=='string'||!v.trim())){showStatus('dataStatus','مشخصات باید یک شیء از نام ویژگی و مقدار متنی باشد.');return}
+ const originalRaw=$('productOriginalPrice').value.trim(),technical=$('productTechnicalCode').value.trim();
+ if(originalRaw&&(!Number.isSafeInteger(Number(originalRaw))||Number(originalRaw)<0||Number(originalRaw)<price)){showStatus('dataStatus','قیمت اصلی باید عدد صحیح و حداقل برابر قیمت فروش باشد.');return}
+ const imageUrls=$('productExtraImages').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(imageUrls.some(url=>!/^https:\/\//i.test(url))){showStatus('dataStatus','نشانی تصاویر بیشتر باید با HTTPS شروع شود.');return}
+ const imageSource=$('productImageSource').value.trim();
+ if(imageSource&&!/^https:\/\//i.test(imageSource)){showStatus('dataStatus','نشانی صفحه منبع تصاویر باید با HTTPS شروع شود.');return}
+ const parseIds=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(!/^[1-9]\\d*$/.test(x)||!Number.isSafeInteger(Number(x)))throw new Error('شناسه محصولات مرتبط باید عدد مثبت باشد.');return Number(x)});
+ let similar=[],complementary=[];
+ try{similar=parseIds('productSimilarIds');complementary=parseIds('productComplementaryIds')}catch(e){showStatus('dataStatus',e.message);return}
+ if(new Set(similar).size!==similar.length||new Set(complementary).size!==complementary.length){showStatus('dataStatus','شناسه تکراری در فهرست محصولات مرتبط وجود دارد.');return}
+ if(editingProductId&&(similar.includes(Number(editingProductId))||complementary.includes(Number(editingProductId)))){showStatus('dataStatus','یک محصول نمی‌تواند مشابه یا مکمل خودش باشد.');return}
  try{
   const saved=await request(editingProductId?'/api/admin/products/'+editingProductId:'/api/admin/products',{method:editingProductId?'PATCH':'POST',body:JSON.stringify(body)});
   const productId=editingProductId||saved.item?.id;
@@ -936,16 +947,9 @@ $('saveProductButton').addEventListener('click',async()=>{
    await request('/api/admin/products/'+productId+'/attributes',{method:'PUT',body:JSON.stringify({attributes:values})});
   }
   if(productId){
-   const originalRaw=$('productOriginalPrice').value.trim(),technical=$('productTechnicalCode').value.trim();
-   if(originalRaw&&(!Number.isSafeInteger(Number(originalRaw))||Number(originalRaw)<0||Number(originalRaw)<price))throw new Error('قیمت اصلی باید عدد صحیح و حداقل برابر قیمت فروش باشد.');
-   const imageUrls=$('productExtraImages').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-   if(imageUrls.some(url=>!/^https:\/\//i.test(url)))throw new Error('نشانی تصاویر بیشتر باید با HTTPS شروع شود.');
-   const parseIds=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(!/^[1-9]\d*$/.test(x)||!Number.isSafeInteger(Number(x)))throw new Error('شناسه محصولات مرتبط باید عدد مثبت باشد.');return Number(x)});
-   const similar=parseIds('productSimilarIds'),complementary=parseIds('productComplementaryIds');
-   if(new Set(similar).size!==similar.length||new Set(complementary).size!==complementary.length)throw new Error('شناسه تکراری در فهرست محصولات مرتبط وجود دارد.');
    await request('/api/admin/products/'+productId+'/detail',{method:'PATCH',body:JSON.stringify({
     original_price_toman:originalRaw?Number(originalRaw):null,technical_code:technical||null,
-    images:imageUrls.map((url,i)=>({url,alt_text:name,source_url:$('productImageSource').value.trim()||null,rights_status:$('productImageRights').value,rights_note:$('productImageRightsNote').value.trim()||null,sort_order:i+1,is_primary:false})),
+    images:imageUrls.map((url,i)=>({url,alt_text:name,source_url:imageSource||null,rights_status:$('productImageRights').value,rights_note:$('productImageRightsNote').value.trim()||null,sort_order:i+1,is_primary:false})),
     relations:[...similar.map((id,i)=>({product_id:id,type:'similar',sort_order:i})),...complementary.map((id,i)=>({product_id:id,type:'complementary',sort_order:i}))]
    })});
   }
