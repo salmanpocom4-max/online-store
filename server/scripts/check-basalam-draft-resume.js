@@ -20,7 +20,7 @@ async function main() {
   const pool={async query(sql,values){
     if(sql.includes('INSERT INTO product_import_drafts')){insertedMetadata=JSON.parse(values[5]);return {rows:[{id:41,source:'basalam',created_at:draft.created_at,expires_at:draft.expires_at}]};}
     if(sql.includes('SELECT id,source,items,draft_items,selected_rows,source_metadata'))return {rowCount:1,rows:[draft]};
-    if(sql.includes('SELECT name,sku,slug FROM products'))return {rows:[]};
+    if(sql.includes('SELECT name,sku,slug,image_url FROM products'))return {rows:[]};
     throw new Error('Unexpected query: '+sql);
   }};
   createRouter({pool,requireAdmin:(_req,_res,next)=>next(),allowRoles:()=> (_req,_res,next)=>next()});
