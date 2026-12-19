@@ -1775,14 +1775,14 @@ function renderBulkImportPreview(result){
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  bulkImportOriginalItems=result.items.map(x=>({name:x.name,sku:x.sku||'',slug:x.slug||'',price_toman:x.price_toman,stock_quantity:x.stock_quantity??0,description:x.description||'',image_url:x.image_url||'',variants:Array.isArray(x.variants)?x.variants:[]}));
  bulkImportDraftItems=bulkImportOriginalItems.map(x=>({...x,variants:x.variants.map(v=>({...v,option_values:{...v.option_values}}))}));
- bulkImportSelectedRows=new Set(result.items.filter(x=>!x.duplicate).map(x=>x.row));
+ bulkImportSelectedRows=new Set(result.items.filter(x=>!x.duplicate&&!x.possible_duplicate).map(x=>x.row));
  const rows=result.items.map((x,index)=>{
   const draft=bulkImportDraftItems[index];
   const image=draft.image_url?'<img src="'+safe(draft.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:54px;height:54px;object-fit:contain;border-radius:7px">':'—';
   const variants=Array.isArray(x.variants)&&x.variants.length?'<details><summary>'+x.variants.length+' تنوع</summary>'+x.variants.map(v=>'<div class="muted">'+safe(Object.entries(v.option_values||{}).map(([k,val])=>k+': '+val).join('، '))+' — '+new Intl.NumberFormat('fa-IR').format(v.price_toman)+' تومان</div>').join('')+'</details>':'بدون تنوع';
   const disabled=x.duplicate?' disabled':'',stockDisabled=(x.duplicate||$('bulkImportSource').value==='basalam')?' disabled':'';
-  const selection=x.duplicate?'—':'<input type="checkbox" class="bulk-import-row-select" data-row="'+x.row+'" checked aria-label="انتخاب '+safe(x.name)+'">';
-  return '<tr><td>'+selection+'</td><td>'+x.row+'</td><td>'+image+'</td><td><input data-bulk-edit="name" data-row="'+x.row+'" value="'+safe(draft.name)+'" maxlength="240" aria-label="نام محصول" style="width:180px"'+disabled+'></td><td><input data-bulk-edit="sku" data-row="'+x.row+'" value="'+safe(draft.sku)+'" maxlength="80" aria-label="کد کالا" style="width:110px"'+disabled+'></td><td><input data-bulk-edit="price_toman" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.price_toman)+'" aria-label="قیمت فروش به تومان" style="width:125px"'+disabled+'></td><td><input data-bulk-edit="stock_quantity" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.stock_quantity)+'" aria-label="موجودی" style="width:90px"'+stockDisabled+'></td><td><input data-bulk-edit="slug" data-row="'+x.row+'" value="'+safe(draft.slug)+'" maxlength="260" aria-label="شناسه نشانی" style="width:140px"'+disabled+'></td><td><input data-bulk-edit="image_url" data-row="'+x.row+'" type="url" value="'+safe(draft.image_url)+'" maxlength="2000" aria-label="نشانی تصویر HTTPS" style="width:180px"'+disabled+'></td><td><textarea data-bulk-edit="description" data-row="'+x.row+'" maxlength="1000" rows="2" aria-label="توضیحات" style="width:190px"'+disabled+'>'+safe(draft.description)+'</textarea></td><td>'+variants+'</td><td>'+(x.duplicate?'تکراری؛ رد می‌شود':'آماده ثبت')+'</td></tr>';
+  const selection=x.duplicate?'—':'<input type="checkbox" class="bulk-import-row-select" data-row="'+x.row+'" '+(x.possible_duplicate?'':'checked')+' aria-label="انتخاب '+safe(x.name)+'">';
+  return '<tr><td>'+selection+'</td><td>'+x.row+'</td><td>'+image+'</td><td><input data-bulk-edit="name" data-row="'+x.row+'" value="'+safe(draft.name)+'" maxlength="240" aria-label="نام محصول" style="width:180px"'+disabled+'></td><td><input data-bulk-edit="sku" data-row="'+x.row+'" value="'+safe(draft.sku)+'" maxlength="80" aria-label="کد کالا" style="width:110px"'+disabled+'></td><td><input data-bulk-edit="price_toman" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.price_toman)+'" aria-label="قیمت فروش به تومان" style="width:125px"'+disabled+'></td><td><input data-bulk-edit="stock_quantity" data-row="'+x.row+'" type="number" min="0" step="1" value="'+safe(draft.stock_quantity)+'" aria-label="موجودی" style="width:90px"'+stockDisabled+'></td><td><input data-bulk-edit="slug" data-row="'+x.row+'" value="'+safe(draft.slug)+'" maxlength="260" aria-label="شناسه نشانی" style="width:140px"'+disabled+'></td><td><input data-bulk-edit="image_url" data-row="'+x.row+'" type="url" value="'+safe(draft.image_url)+'" maxlength="2000" aria-label="نشانی تصویر HTTPS" style="width:180px"'+disabled+'></td><td><textarea data-bulk-edit="description" data-row="'+x.row+'" maxlength="1000" rows="2" aria-label="توضیحات" style="width:190px"'+disabled+'>'+safe(draft.description)+'</textarea></td><td>'+variants+'</td><td>'+(x.duplicate?'تکراری قطعی؛ رد می‌شود':x.possible_duplicate?'<strong>مشابه محصول موجود؛ نیازمند بررسی</strong><details><summary>مشاهده موارد مشابه</summary>'+(x.possible_duplicates||[]).map(match=>'<div class="muted">'+safe(match.name)+(match.sku?' — کد: '+safe(match.sku):'')+' — شباهت '+safe(match.similarity)+'٪</div>').join('')+'</details>':'آماده ثبت')+'</td></tr>';
  }).join('');
  $('bulkImportPreview').innerHTML=(result.vendor?'<p><strong>'+safe(result.vendor.name||'غرفه باسلام')+'</strong> — '+safe(result.vendor.city||'')+'</p>':'')+
  '<p class="muted">اطلاعات قابل ویرایش فقط در پیش‌نویس این صفحه تغییر می‌کنند. برای باسلام موجودی عمداً صفر می‌ماند و قابل تغییر نیست. برای ذخیره در فروشگاه باید دکمه ثبت نهایی را بزنی.</p>'+
@@ -1811,7 +1811,7 @@ $('bulkImportPreview').addEventListener('change',event=>{
 });
 $('selectAllBulkImportButton').addEventListener('click',()=>{
  if(!bulkImportPreview)return;
- bulkImportSelectedRows=new Set(bulkImportPreview.items.filter(x=>!x.duplicate).map(x=>x.row));
+ bulkImportSelectedRows=new Set(bulkImportPreview.items.filter(x=>!x.duplicate&&!x.possible_duplicate).map(x=>x.row));
  $('bulkImportPreview').querySelectorAll('.bulk-import-row-select').forEach(input=>{input.checked=true;});
  updateBulkImportSelectionUI();
 });
@@ -1829,7 +1829,7 @@ $('fetchBasalamBoothButton').addEventListener('click',async()=>{
   const result=await request('/api/admin/product-imports/basalam/preview',{method:'POST',body:JSON.stringify({booth_url:$('basalamBoothUrl').value.trim()})});
   bulkImportRows=result.items;bulkImportImportToken=result.import_token;bulkImportPreview=result;
   renderBulkImportPreview(result);
-  let note=' '+result.ready_count+' محصول آماده ثبت و '+result.duplicate_count+' مورد تکراری.';
+  let note=' '+result.ready_count+' محصول آماده ثبت، '+(result.review_required_count||0)+' مورد نیازمند بررسی شباهت و '+result.duplicate_count+' مورد تکراری قطعی.';
   if(result.truncated)note+=' تعداد محصولات غرفه بیشتر از سقف فعلی ۵۰۰ مورد است؛ این نوبت فقط ۵۰۰ مورد اول را بررسی کرد.';
   if(result.detail_failures)note+=' جزئیات '+result.detail_failures+' محصول کامل دریافت نشد.';
   if(result.variant_product_count)note+=' '+result.variant_product_count+' محصول دارای تنوع است؛ تنوع‌های قابل‌شناسایی نیز ثبت می‌شوند؛ موجودی همه تنوع‌ها صفر می‌ماند.';
@@ -1855,14 +1855,15 @@ $('previewBulkImportButton').addEventListener('click',async()=>{
  try{bulkImportRows=parseBulkCsv($('bulkImportText').value);if(bulkImportRows.length>500)throw new Error('حداکثر ۵۰۰ محصول در هر نوبت مجاز است.');
  showStatus('bulkImportStatus','در حال بررسی '+bulkImportRows.length+' محصول از '+bulkImportSources[$('bulkImportSource').value]+'...');
  const result=await request('/api/admin/product-imports/preview',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
- bulkImportPreview=result;renderBulkImportPreview(result);showStatus('bulkImportStatus','بررسی تمام شد: '+result.ready_count+' محصول آماده ثبت و '+result.duplicate_count+' مورد تکراری.');}
+ bulkImportPreview=result;renderBulkImportPreview(result);showStatus('bulkImportStatus','بررسی تمام شد: '+result.ready_count+' محصول آماده ثبت، '+(result.review_required_count||0)+' مورد نیازمند بررسی و '+result.duplicate_count+' مورد تکراری قطعی.');}
  catch(error){bulkImportPreview=null;$('commitBulkImportButton').disabled=true;showStatus('bulkImportStatus','بررسی انجام نشد: '+error.message);}
 });
 $('commitBulkImportButton').addEventListener('click',async()=>{
- if(!bulkImportPreview||!bulkImportPreview.ready_count)return;
+ if(!bulkImportPreview)return;
  const selectedRows=Array.from(bulkImportSelectedRows).sort((a,b)=>a-b);
  if(!selectedRows.length)return;
- if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'))return;
+ const reviewCount=bulkImportPreview.items.filter(x=>x.possible_duplicate&&selectedRows.includes(x.row)).length;
+ if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'+(reviewCount?'\nتوجه: '+reviewCount+' مورد مشابه پس از بررسی دستی انتخاب شده‌اند.':'')))return;
  $('commitBulkImportButton').disabled=true;
  try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows,edited_items:bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean)})});
  showStatus('bulkImportStatus',result.message);bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
