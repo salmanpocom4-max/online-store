@@ -292,6 +292,8 @@
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
 <div id="basalamImportProgress" class="panel hidden" role="status" aria-live="polite" style="margin-top:10px;background:#f7faf7;border:1px solid var(--line);padding:12px"><strong>گزارش پیشرفت بررسی غرفه</strong><div id="basalamImportProgressText" class="muted" style="margin-top:7px;line-height:2"></div><div style="height:10px;background:#e4ebe4;border-radius:20px;overflow:hidden;margin-top:8px"><div id="basalamImportProgressBar" style="height:100%;width:0%;background:#246447;border-radius:20px;transition:width .2s"></div></div></div>
 <div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
+ <section class="sub-card" style="margin-top:12px"><h3 style="font-size:15px;margin-top:0">تاریخچه دائمی انتقال‌های باسلام</h3><div class="actions"><button type="button" class="secondary" id="refreshBasalamHistoryButton">به‌روزرسانی تاریخچه</button></div><div id="basalamHistoryList" style="display:grid;gap:8px;margin-top:10px"></div></section>
+ <section class="sub-card" style="margin-top:12px"><h3 style="font-size:15px;margin-top:0">بررسی تغییرات غرفه باسلام</h3><p class="muted">تغییر قیمت منبع، تصویر، نام و توضیحات محصولات متصل‌شده را پیدا می‌کند. این بخش فقط گزارش می‌دهد و هیچ اطلاعاتی را خودکار تغییر نمی‌دهد. برای بررسی، لینک همان غرفه را وارد کن.</p><div class="actions"><button type="button" class="secondary" id="checkBasalamChangesButton">بررسی تغییرات غرفه</button><button type="button" class="secondary hidden" id="nextBasalamChangesButton">بررسی صفحه بعد</button></div><div id="basalamChangesResults" style="display:grid;gap:8px;margin-top:10px"></div></section>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
 <section id="supplierSyncPanel" class="sub-card" style="margin-top:14px">
  <h3 style="font-size:15px;margin-top:0">اتصال دائمی غرفه و به‌روزرسانی خودکار</h3>
@@ -1846,7 +1848,7 @@ $('purchaseOrdersList').addEventListener('click',async e=>{
 
 const bulkImportSources = {basalam:'باسلام',digikala:'دیجی‌کالا',telegram:'تلگرام',rubika:'روبیکا',snappshop:'اسنپ‌شاپ'};
 let bulkImportRows=[],bulkImportPreview=null,bulkImportImportToken=null,bulkImportSelectedRows=new Set(),bulkImportOriginalItems=[],bulkImportDraftItems=[];
-let bulkImportBasalamBoothUrl='',bulkImportBasalamOffset=0,bulkImportBasalamNextOffset=null,bulkImportBasalamTotal=0;
+let bulkImportBasalamBoothUrl='',bulkImportBasalamOffset=0,bulkImportBasalamNextOffset=null,bulkImportBasalamTotal=0,bulkImportBasalamRunId=null;
 function renderBasalamImportProgress(result,offset,resumed=false){
  const total=Math.max(0,Number(result.booth_product_count)||0);
  const scanned=Math.max(0,Number(result.scanned_count)||0);
@@ -2009,7 +2011,7 @@ $('saveBulkImportDraftButton').addEventListener('click',async()=>{
   const result=await request('/api/admin/product-imports/drafts',{method:'POST',body:JSON.stringify({
    source:$('bulkImportSource').value,items:bulkImportRows,selected_rows:Array.from(bulkImportSelectedRows).sort((a,b)=>a-b),
    edited_items:editedItems,import_token:bulkImportImportToken,
-   source_metadata:$('bulkImportSource').value==='basalam'?{booth_url:bulkImportBasalamBoothUrl,offset:bulkImportBasalamOffset,next_offset:bulkImportBasalamNextOffset,booth_product_count:bulkImportBasalamTotal}:undefined
+   source_metadata:$('bulkImportSource').value==='basalam'?{booth_url:bulkImportBasalamBoothUrl,offset:bulkImportBasalamOffset,next_offset:bulkImportBasalamNextOffset,booth_product_count:bulkImportBasalamTotal,run_id:bulkImportBasalamRunId}:undefined
   })});
   showStatus('bulkImportStatus',result.message);
   await loadBulkImportDraftList(result.draft.id);
@@ -2028,7 +2030,7 @@ $('loadBulkImportDraftButton').addEventListener('click',async()=>{
    bulkImportBasalamBoothUrl=String(sourceMeta.booth_url);$('basalamBoothUrl').value=bulkImportBasalamBoothUrl;
    bulkImportBasalamOffset=Number.isSafeInteger(sourceMeta.offset)?sourceMeta.offset:0;
    bulkImportBasalamTotal=Number.isSafeInteger(sourceMeta.booth_product_count)?sourceMeta.booth_product_count:0;
-   bulkImportBasalamNextOffset=Number.isSafeInteger(sourceMeta.next_offset)?sourceMeta.next_offset:null;
+   bulkImportBasalamNextOffset=Number.isSafeInteger(sourceMeta.next_offset)?sourceMeta.next_offset:null;bulkImportBasalamRunId=Number.isSafeInteger(sourceMeta.run_id)?sourceMeta.run_id:null;
    renderBasalamImportProgress({booth_product_count:bulkImportBasalamTotal,scanned_count:Math.max(0,(bulkImportBasalamNextOffset??Math.min(bulkImportBasalamTotal,bulkImportBasalamOffset+500))-bulkImportBasalamOffset),items:result.items,duplicate_count:result.duplicate_count,review_required_count:result.review_required_count},bulkImportBasalamOffset,true);
    if(bulkImportBasalamNextOffset!==null){$('fetchNextBasalamPageButton').classList.remove('hidden');$('fetchNextBasalamPageButton').disabled=false;$('fetchNextBasalamPageButton').textContent='ادامه از صفحه '+(Math.floor(bulkImportBasalamNextOffset/500)+1);}
   }
@@ -2047,6 +2049,31 @@ $('deleteBulkImportDraftButton').addEventListener('click',async()=>{
   showStatus('bulkImportStatus',result.message);await loadBulkImportDraftList();
  }catch(error){showStatus('bulkImportStatus','حذف پیش‌نویس انجام نشد: '+error.message);}
 });
+async function loadBasalamImportHistory(){
+ try{const data=await request('/api/admin/product-imports/basalam/runs');const root=$('basalamHistoryList');root.innerHTML='';
+  if(!(data.items||[]).length){root.textContent='هنوز انتقالی ثبت نشده است.';return;}
+  (data.items||[]).forEach(run=>{const card=document.createElement('div');card.className='status';card.style.cssText='display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap';
+   const info=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('div');name.textContent=(run.booth_name||run.booth_identifier||'غرفه باسلام')+' · '+new Date(run.started_at).toLocaleString('fa-IR');detail.className='muted';detail.textContent='وضعیت: '+(run.status==='completed'?'تکمیل‌شده':'در حال انجام')+' | بررسی: '+run.scanned_count+'/'+run.booth_product_count+' | ثبت: '+run.imported_count+' | ردشده: '+run.skipped_count;info.append(name,detail);
+   const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='جزئیات صفحات';button.addEventListener('click',async()=>{try{const d=await request('/api/admin/product-imports/basalam/runs/'+run.id);detail.textContent='مجموع: '+d.run.imported_count+' ثبت، '+d.run.skipped_count+' رد، '+d.run.scanned_count+' بررسی‌شده. '+(d.pages||[]).map(p=>'صفحه '+(Math.floor(p.page_offset/500)+1)+': بررسی '+p.scanned_count+'، ثبت '+p.imported_count+'، رد '+p.skipped_count+'، خطای دریافت '+p.detail_failures).join(' | ');}catch(e){detail.textContent='دریافت جزئیات ناموفق بود: '+e.message;}});card.append(info,button);root.append(card);
+  });
+ }catch(e){$('basalamHistoryList').textContent='دریافت تاریخچه ناموفق بود: '+e.message;}
+}
+$('refreshBasalamHistoryButton').addEventListener('click',loadBasalamImportHistory);
+let basalamChangesOffset=null,basalamChangesUrl='';
+async function loadBasalamChanges(offset){
+ const root=$('basalamChangesResults');root.textContent='در حال بررسی تغییرات...';
+ try{const data=await request('/api/admin/product-imports/basalam/changes',{method:'POST',body:JSON.stringify({booth_url:basalamChangesUrl,offset})});root.innerHTML='';
+  const summary=document.createElement('p');summary.className='muted';summary.textContent='صفحه '+(Math.floor(offset/500)+1)+' · محصولات متصل‌شده: '+data.linked_count+' · دارای تغییر: '+data.changed_count+' · '+data.message;root.append(summary);
+  (data.changes||[]).forEach(change=>{const card=document.createElement('div');card.className='status';const heading=document.createElement('strong');heading.textContent=change.store_name+' · شناسه باسلام '+change.source_product_id;card.append(heading);
+   change.fields.forEach(field=>{const line=document.createElement('div');line.style.cssText='margin-top:7px;line-height:1.7';
+    if(field.field==='image'){const label=document.createElement('div');label.textContent='تصویر منبع تغییر کرده است';line.append(label);[field.before,field.after].forEach((src,i)=>{if(src){const img=document.createElement('img');img.src=src;img.alt=i?'تصویر جدید باسلام':'تصویر قبلی ثبت‌شده';img.loading='lazy';img.style.cssText='width:84px;height:84px;object-fit:contain;margin:4px;border:1px solid var(--line);border-radius:8px';line.append(img);}});}
+    else{const before=document.createElement('div'),after=document.createElement('div');before.textContent=field.label+' قبلی: '+String(field.before??'—');after.textContent=field.label+' جدید: '+String(field.after??'—');line.append(before,after);}card.append(line);});root.append(card);});
+  basalamChangesOffset=data.next_offset??null;$('nextBasalamChangesButton').classList.toggle('hidden',basalamChangesOffset===null);if(!data.changes.length)summary.textContent+='؛ در محصولات متصل‌شده این صفحه تغییری پیدا نشد.';
+ }catch(e){root.textContent='بررسی تغییرات ناموفق بود: '+e.message;$('nextBasalamChangesButton').classList.add('hidden');}
+}
+$('checkBasalamChangesButton').addEventListener('click',()=>{basalamChangesUrl=$('basalamBoothUrl').value.trim();if(!basalamChangesUrl){$('basalamChangesResults').textContent='ابتدا لینک غرفه را در بخش دریافت محصولات وارد کن.';return;}basalamChangesOffset=0;loadBasalamChanges(0);});
+$('nextBasalamChangesButton').addEventListener('click',()=>{if(basalamChangesOffset!==null)loadBasalamChanges(basalamChangesOffset);});
+
 $('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();bulkImportBasalamBoothUrl='';bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;$('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; updateBulkImportSelectionUI(); });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 async function fetchBasalamImportPage(offset,isNext){
@@ -2065,6 +2092,8 @@ async function fetchBasalamImportPage(offset,isNext){
  try{
   showStatus('bulkImportStatus','در حال دریافت صفحه '+(Math.floor(offset/500)+1)+' از محصولات غرفه باسلام...');
   const result=await request('/api/admin/product-imports/basalam/preview',{method:'POST',body:JSON.stringify({booth_url:bulkImportBasalamBoothUrl,offset})});
+  if(!isNext)bulkImportBasalamRunId=null;
+  if(!bulkImportBasalamRunId){const history=await request('/api/admin/product-imports/basalam/runs',{method:'POST',body:JSON.stringify({booth_url:bulkImportBasalamBoothUrl,booth_product_count:Number(result.booth_product_count||0)})});bulkImportBasalamRunId=Number(history.run.id);}
   bulkImportRows=result.items;bulkImportImportToken=result.import_token;bulkImportPreview=result;
   bulkImportBasalamOffset=offset;bulkImportBasalamTotal=Number(result.booth_product_count||0);
   bulkImportBasalamNextOffset=result.has_more?Number(result.next_offset):null;
@@ -2155,8 +2184,8 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  const reviewCount=bulkImportPreview.items.filter(x=>x.possible_duplicate&&selectedRows.includes(x.row)).length;
  if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'+(reviewCount?'\nتوجه: '+reviewCount+' مورد مشابه پس از بررسی دستی انتخاب شده‌اند.':'')))return;
  $('commitBulkImportButton').disabled=true;
- try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows,edited_items:bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean)})});
- showStatus('bulkImportStatus',result.message);const reportHtml=renderBulkImportResultReport(result);$('bulkImportReport').innerHTML=reportHtml;$('bulkImportReport').style.display=reportHtml?'grid':'none';bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';updateBulkImportSelectionUI();$('refreshButton').click();}
+ try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows,edited_items:bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean),run_id:bulkImportBasalamRunId,booth_url:bulkImportBasalamBoothUrl,page_offset:bulkImportBasalamOffset,scanned_count:bulkImportPreview?.scanned_count||0,extracted_count:bulkImportPreview?.items?.length||0,detail_failures:bulkImportPreview?.detail_failures||0})});
+ showStatus('bulkImportStatus',result.message+(result.run?' · مجموع این انتقال: '+Number(result.run.imported_count||0)+' ثبت‌شده از '+Number(result.run.booth_product_count||0)+' محصول غرفه.':''));const reportHtml=renderBulkImportResultReport(result);$('bulkImportReport').innerHTML=reportHtml;$('bulkImportReport').style.display=reportHtml?'grid':'none';bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';updateBulkImportSelectionUI();$('refreshButton').click();}
  catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
 });
 
