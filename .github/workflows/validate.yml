@@ -104,3 +104,4 @@ jobs:
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.gateway_payment_attempts'), to_regclass('public.return_requests');"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='orders' AND column_name='checkout_type';"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='return_request_items' AND column_name='received_quantity';"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_images' AND column_name IN ('is_active','source_url','rights_status','rights_note') ORDER BY column_name;"
