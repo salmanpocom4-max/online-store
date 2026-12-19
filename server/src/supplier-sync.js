@@ -51,6 +51,7 @@ async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) 
         [connection.id, sourceId]
       );
       let productId = link.rows[0]?.product_id;
+      let wasCreated = false;
       if (!productId) {
         const existing = await client.query(
           'SELECT id FROM products WHERE sku=$1 OR slug=$2 LIMIT 1 FOR UPDATE',
@@ -74,6 +75,7 @@ async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) 
             [connection.id, sourceId, productId]
           );
           created++;
+          wasCreated = true;
         }
       }
       const product = await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [productId]);
@@ -82,8 +84,8 @@ async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) 
         'UPDATE products SET price_toman=$1,updated_at=NOW() WHERE id=$2 AND price_toman IS DISTINCT FROM $1 RETURNING id',
         [price, productId]
       );
-      if (priceUpdate.rowCount) updated++;
-      else unchanged++;
+      if (priceUpdate.rowCount && !wasCreated) updated++;
+      else if (!priceUpdate.rowCount) unchanged++;
       for (const variant of item.variants || []) {
         const variantPrice = sellingPrice(variant.price_toman, connection.markup_percent);
         const optionSignature = JSON.stringify(Object.fromEntries(Object.entries(variant.option_values || {}).sort(([a],[b]) => a.localeCompare(b))));

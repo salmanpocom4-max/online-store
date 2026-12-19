@@ -112,6 +112,7 @@ async function main() {
 
   const first = await syncConnection(db, connection, fetchBooth);
   assert.equal(first.created, 1);
+  assert.equal(first.updated, 0, 'New products must not also be counted as updated');
   assert.equal(first.fetched, 1);
   assert.equal(db.products.size, 1);
   const product = [...db.products.values()][0];
@@ -171,6 +172,7 @@ async function main() {
   assert.deepEqual(pagingCalls, [0, 500, 1000]);
   assert.equal(paged.fetched, 1201);
   assert.equal(paged.created, 1201);
+  assert.equal(paged.updated, 0);
   assert.equal(paged.truncated, false);
   assert.equal(pagingDb.products.size, 1201);
 
