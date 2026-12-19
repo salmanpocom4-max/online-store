@@ -58,6 +58,13 @@ assert.match(adminUi, /warehouse:\['inventory','counting','purchases','returns'\
 assert.match(adminUi, /currentAdmin\?\.role==='warehouse'\)actions=item\.status==='approved'/);
 assert.match(operations, /\/api\/admin\/returns\/:id\/review',requireAdmin,allowRoles\('owner','manager','orders'\)/);
 assert.match(operations, /\/api\/admin\/returns\/:id\/refund',requireAdmin,allowRoles\('owner','manager','orders'\)/);
+const returnReviewRoute = operations.slice(
+  operations.indexOf("router.patch('/api/admin/returns/:id/review'"),
+  operations.indexOf("router.patch('/api/admin/returns/:id/receive'")
+);
+assert.match(returnReviewRoute, /ORDER BY order_item_id/);
+assert.match(returnReviewRoute, /FROM order_items WHERE id=\\$1 AND order_id=\\$2 FOR UPDATE/);
+
 const adminManagement = fs.readFileSync('server/src/admin-management.js', 'utf8');
 assert.match(adminManagement, /\/api\/admin\/admin-activity/);
 assert.match(adminManagement, /req\.query\.from/);
