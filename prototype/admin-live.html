@@ -868,7 +868,7 @@ async function loadVariants(){
   if(!productId){$('tableHead').innerHTML='';$('tableBody').innerHTML='';showStatus('dataStatus','ابتدا یک محصول در پنل ثبت کن.');return}
   const data=await request('/api/admin/products/'+productId+'/variants'),items=data.items||[];
   $('tableHead').innerHTML='<tr><th>ویژگی‌ها</th><th>کد فنی</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr>';
-  $('tableBody').innerHTML=items.map(v=>'<tr><td>'+escapeHtml(JSON.stringify(v.option_values||{}))+'</td><td>'+escapeHtml(v.sku||'—')+'</td><td>'+escapeHtml(String(v.price_toman))+'</td><td>'+escapeHtml(String(v.stock_quantity))+'</td><td>'+(v.is_active?'فعال':'غیرفعال')+'</td><td><button class="secondary" data-variant-edit="'+v.id+'">ویرایش</button> '+(v.is_active?'<button class="danger" data-variant-disable="'+v.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
+  $('tableBody').innerHTML=items.map(v=>'<tr><td>'+escapeHtml(JSON.stringify(v.option_values||{}))+'</td><td>'+escapeHtml(v.sku||'—')+'</td><td>'+escapeHtml(String(v.price_toman))+'</td><td>'+escapeHtml(String(v.stock_quantity))+'</td><td>'+(v.is_active?'فعال':'غیرفعال')+'</td><td><button class="secondary" data-variant-history="'+v.id+'">گردش موجودی</button> <button class="secondary" data-variant-edit="'+v.id+'">ویرایش</button> '+(v.is_active?'<button class="danger" data-variant-disable="'+v.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
   showStatus('dataStatus',items.length+' تنوع برای این محصول دریافت شد.');
  }catch(e){showStatus('dataStatus','دریافت تنوع‌ها ناموفق بود: '+e.message)}
 }
@@ -998,6 +998,16 @@ $('tableBody').addEventListener('click',async e=>{
   catch(err){showStatus('dataStatus','دریافت اطلاعات محصول ناموفق بود: '+err.message)}
  }
  if(productDisable){if(!confirm('محصول غیرفعال شود؟ اطلاعات، سفارش‌ها و سوابق آن حذف نمی‌شوند.'))return;try{await request('/api/admin/products/'+productDisable.dataset.productDisable,{method:'DELETE'});showStatus('dataStatus','محصول غیرفعال شد؛ اطلاعات حذف نشد.');$('refreshButton').click()}catch(err){showStatus('dataStatus','غیرفعال‌سازی محصول ناموفق بود: '+err.message)}return}
+ const variantHistory=e.target.closest('[data-variant-history]');
+ if(variantHistory){
+  try{
+   const data=await request('/api/admin/variants/'+variantHistory.dataset.variantHistory+'/history');
+   const variant=data.variant||{},moves=data.movements||[];
+   const lines=moves.map(m=>(m.movement_type||'')+' | تغییر: '+m.quantity_change+' | '+(m.note||'بدون توضیح')+' | '+(m.admin_name||'مدیر')+' | '+(m.created_at||'')).join('\\n');
+   showStatus('dataStatus','گردش موجودی تنوع '+JSON.stringify(variant.option_values||{})+' | موجودی فعلی: '+Number(variant.stock_quantity||0)+'\\n'+(lines||'برای این تنوع سابقه‌ای ثبت نشده است.'));
+  }catch(err){showStatus('dataStatus','دریافت گردش موجودی تنوع ناموفق بود: '+err.message)}
+  return;
+ }
  const variantEdit=e.target.closest('[data-variant-edit]'),variantDisable=e.target.closest('[data-variant-disable]');
  if(variantEdit){
   try{
