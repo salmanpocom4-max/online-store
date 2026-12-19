@@ -5,7 +5,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
   const managers = allowRoles('owner', 'manager');
 
   function validDate(value) {
-    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(value + 'T00:00:00.000Z');
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }
@@ -122,7 +122,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
   }
 
   router.patch('/api/admin/products/:id/cost', requireAdmin, managers, async (req, res) => {
-    if (!/^[1-9]\\d*$/.test(String(req.params.id)) || !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
+    if (!/^[1-9]\d*$/.test(String(req.params.id)) || !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
         (req.body.cost_price_toman !== null && !validCost(req.body.cost_price_toman))) {
       return res.status(400).json({ error: 'بهای خرید باید عدد صحیح نامنفی یا خالی باشد.' });
     }
@@ -137,7 +137,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
   });
 
   router.patch('/api/admin/products/:id/variants/:variantId/cost', requireAdmin, managers, async (req, res) => {
-    if (!/^[1-9]\\d*$/.test(String(req.params.id)) || !/^[1-9]\\d*$/.test(String(req.params.variantId)) ||
+    if (!/^[1-9]\d*$/.test(String(req.params.id)) || !/^[1-9]\d*$/.test(String(req.params.variantId)) ||
         !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
         (req.body.cost_price_toman !== null && !validCost(req.body.cost_price_toman))) {
       return res.status(400).json({ error: 'بهای خرید تنوع باید عدد صحیح نامنفی یا خالی باشد.' });
@@ -204,7 +204,7 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
 
 
   router.patch('/api/admin/orders/:id/financial-costs', requireAdmin, managers, async (req,res)=>{
-    if(!/^[1-9]\\d*$/.test(String(req.params.id)))return res.status(400).json({error:'شناسه سفارش معتبر نیست.'});
+    if(!/^[1-9]\d*$/.test(String(req.params.id)))return res.status(400).json({error:'شناسه سفارش معتبر نیست.'});
     const body=req.body||{},fields=['shipping_cost_toman','gateway_fee_toman','tax_cost_toman'];
     const updates={};
     for(const field of fields){
