@@ -1,7 +1,3 @@
-const express = require('express');
-const multer = require('multer');
-const rateLimit = require('express-rate-limit');
-
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -50,6 +46,9 @@ function parseAssistantContent(content) {
 }
 
 function createProductAiRouter({ requireAdmin, allowRoles }) {
+  const express = require('express');
+  const multer = require('multer');
+  const rateLimit = require('express-rate-limit');
   const router = express.Router();
   const upload = multer({
     storage: multer.memoryStorage(),
