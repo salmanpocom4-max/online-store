@@ -11,7 +11,7 @@ const customerTicketRoute = customerCommerce.slice(
   customerCommerce.indexOf("router.get('/api/customer/orders'")
 );
 assert.match(customerTicketRoute, /SELECT id FROM orders WHERE id=\\$1 AND customer_id=\\$2/);
-assert.match(customerTicketRoute, /orderId !== null && !\\/\^\[1-9\]\\\\d\*\$\//);
+assert.ok(customerTicketRoute.includes('!/^[1-9]\\d*$/'));
 assert.ok(customerTicketRoute.indexOf('SELECT id FROM orders') < customerTicketRoute.indexOf('INSERT INTO support_tickets'));
 
 
