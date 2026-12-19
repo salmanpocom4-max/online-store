@@ -25,21 +25,23 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     const locationLabel = typeof req.body?.location_label === 'string' ? req.body.location_label.trim() : '';
     const categoryId = req.body?.category_id === null || req.body?.category_id === '' || req.body?.category_id === undefined ? null : Number(req.body.category_id);
     const assignedTo = req.body?.assigned_to === null || req.body?.assigned_to === '' || req.body?.assigned_to === undefined ? null : Number(req.body.assigned_to);
+    const brandId = req.body?.brand_id === null || req.body?.brand_id === '' || req.body?.brand_id === undefined ? null : Number(req.body.brand_id);
     if (note.length > 500 || locationLabel.length > 120) return res.status(400).json({ error: 'توضیح حداکثر ۵۰۰ و محل انبار حداکثر ۱۲۰ نویسه باشد.' });
     if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) return res.status(400).json({ error: 'دسته‌بندی معتبر نیست.' });
     if (assignedTo !== null && (!Number.isSafeInteger(assignedTo) || assignedTo <= 0)) return res.status(400).json({ error: 'کارمند انتخاب‌شده معتبر نیست.' });
+    if (brandId !== null && (!Number.isSafeInteger(brandId) || brandId <= 0)) return res.status(400).json({ error: 'برند معتبر نیست.' });
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
       await client.query(
-        "SELECT pg_advisory_xact_lock(hashtext('inventory_count_plan'),hashtext(COALESCE($1::text,'all') || ':' || COALESCE($2,'')))",
-        [categoryId, locationLabel || null]
+        "SELECT pg_advisory_xact_lock(hashtext('inventory_count_plan'),hashtext(COALESCE($1::text,'all') || ':' || COALESCE($2::text,'all') || ':' || COALESCE($3,'')))",
+        [categoryId, brandId, locationLabel || null]
       );
       const overlapping = await client.query(
-        'SELECT id FROM inventory_count_sessions WHERE status=\'draft\' AND scope_category_id IS NOT DISTINCT FROM $1::bigint AND location_label IS NOT DISTINCT FROM $2 LIMIT 1',
-        [categoryId, locationLabel || null]
+        'SELECT id FROM inventory_count_sessions WHERE status=\'draft\' AND scope_category_id IS NOT DISTINCT FROM $1::bigint AND scope_brand_id IS NOT DISTINCT FROM $2::bigint AND location_label IS NOT DISTINCT FROM $3 LIMIT 1',
+        [categoryId, brandId, locationLabel || null]
       );
       if (overlapping.rowCount) {
         await client.query('ROLLBACK');
@@ -49,27 +51,31 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
         const category = await client.query('SELECT id FROM categories WHERE id=$1 AND is_active=TRUE', [categoryId]);
         if (!category.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'دسته‌بندی فعال پیدا نشد.' }); }
       }
+      if (brandId !== null) {
+        const brand = await client.query('SELECT id FROM brands WHERE id=$1 AND is_active=TRUE', [brandId]);
+        if (!brand.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'برند فعال پیدا نشد.' }); }
+      }
       if (assignedTo !== null) {
         const staff = await client.query("SELECT id FROM admins WHERE id=$1 AND is_active=TRUE AND role='warehouse'", [assignedTo]);
         if (!staff.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'فقط کارمند فعال با نقش انبار قابل تخصیص است.' }); }
       }
       const session = await client.query(
-        'INSERT INTO inventory_count_sessions(note,created_by,scope_category_id,assigned_to,location_label) VALUES($1,$2,$3,$4,$5) RETURNING id,status,note,created_at,scope_category_id,assigned_to,location_label',
-        [note || null, req.admin.sub, categoryId, assignedTo, locationLabel || null]
+        'INSERT INTO inventory_count_sessions(note,created_by,scope_category_id,scope_brand_id,assigned_to,location_label) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,status,note,created_at,scope_category_id,scope_brand_id,assigned_to,location_label',
+        [note || null, req.admin.sub, categoryId, brandId, assignedTo, locationLabel || null]
       );
       const id = session.rows[0].id;
       await client.query(
         `INSERT INTO inventory_count_items(session_id,item_type,product_id,system_quantity)
          SELECT $1,'product',p.id,p.stock_quantity FROM products p
-         WHERE ($2::bigint IS NULL OR p.category_id=$2)
+         WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3)
            AND NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)`,
-        [id, categoryId]
+        [id, categoryId, brandId]
       );
       await client.query(
         `INSERT INTO inventory_count_items(session_id,item_type,variant_id,system_quantity)
          SELECT $1,'variant',pv.id,pv.stock_quantity FROM product_variants pv
-         JOIN products p ON p.id=pv.product_id WHERE ($2::bigint IS NULL OR p.category_id=$2)`,
-        [id, categoryId]
+         JOIN products p ON p.id=pv.product_id WHERE ($2::bigint IS NULL OR p.category_id=$2) AND ($3::bigint IS NULL OR p.brand_id=$3)`,
+        [id, categoryId, brandId]
       );
       const totals = await client.query(
         'SELECT COUNT(*)::integer AS total FROM inventory_count_items WHERE session_id=$1', [id]
@@ -89,22 +95,30 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     } catch (_error) { res.status(500).json({ error: 'دریافت فهرست کارکنان انبار ناموفق بود.' }); }
   });
 
+  router.get('/api/admin/inventory-counts/assignable-brands', ...managers, async (_req, res) => {
+    try {
+      const result = await pool.query('SELECT id,name FROM brands WHERE is_active=TRUE ORDER BY name,id');
+      res.json({ items: result.rows });
+    } catch (_error) { res.status(500).json({ error: 'دریافت فهرست برندها ناموفق بود.' }); }
+  });
+
   router.get('/api/admin/inventory-counts', ...countReaders, async (req, res) => {
     try {
       const result = await pool.query(
-        `SELECT s.id,s.status,s.note,s.location_label,s.scope_category_id,c.name AS category_name,
+        `SELECT s.id,s.status,s.note,s.location_label,s.scope_category_id,c.name AS category_name,s.scope_brand_id,b.name AS brand_name,
           s.assigned_to,assigned.full_name AS assigned_to_name,s.created_at,s.finalized_at,
           a.full_name AS created_by_name, f.full_name AS finalized_by_name,
           COUNT(i.id)::integer AS item_count,
           COUNT(i.id) FILTER (WHERE i.counted_quantity IS NOT NULL)::integer AS counted_count
          FROM inventory_count_sessions s
          LEFT JOIN categories c ON c.id=s.scope_category_id
+         LEFT JOIN brands b ON b.id=s.scope_brand_id
          LEFT JOIN admins assigned ON assigned.id=s.assigned_to
          LEFT JOIN admins a ON a.id=s.created_by
          LEFT JOIN admins f ON f.id=s.finalized_by
          LEFT JOIN inventory_count_items i ON i.session_id=s.id
          WHERE ($1 IN ('owner','manager') OR s.assigned_to=$2::bigint)
-         GROUP BY s.id,c.name,assigned.full_name,a.full_name,f.full_name
+         GROUP BY s.id,c.name,b.name,assigned.full_name,a.full_name,f.full_name
          ORDER BY s.created_at DESC,s.id DESC LIMIT 50`,
         [req.admin.role, req.admin.sub]
       );
@@ -116,8 +130,8 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برگه معتبر نیست.' });
     try {
       const session = await pool.query(
-        `SELECT s.id,s.status,s.note,s.location_label,s.scope_category_id,c.name AS category_name,s.assigned_to,assigned.full_name AS assigned_to_name,s.created_at,s.finalized_at,a.full_name AS created_by_name
-         FROM inventory_count_sessions s LEFT JOIN categories c ON c.id=s.scope_category_id LEFT JOIN admins assigned ON assigned.id=s.assigned_to LEFT JOIN admins a ON a.id=s.created_by WHERE s.id=$1`,
+        `SELECT s.id,s.status,s.note,s.location_label,s.scope_category_id,c.name AS category_name,s.scope_brand_id,b.name AS brand_name,s.assigned_to,assigned.full_name AS assigned_to_name,s.created_at,s.finalized_at,a.full_name AS created_by_name
+         FROM inventory_count_sessions s LEFT JOIN categories c ON c.id=s.scope_category_id LEFT JOIN brands b ON b.id=s.scope_brand_id LEFT JOIN admins assigned ON assigned.id=s.assigned_to LEFT JOIN admins a ON a.id=s.created_by WHERE s.id=$1`,
         [req.params.id]
       );
       if (!session.rowCount) return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
