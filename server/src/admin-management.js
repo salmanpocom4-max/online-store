@@ -1,0 +1,175 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+
+const ROLES = ['owner', 'manager', 'catalog', 'orders', 'warehouse', 'support'];
+
+module.exports = function createAdminManagementRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
+  const router = express.Router();
+  const ownerOnly = [requireAdmin, allowRoles('owner')];
+
+  function validPhone(value) {
+    return typeof value === 'string' && /^\+?[0-9]{10,15}$/.test(value.trim());
+  }
+
+  function validName(value) {
+    return typeof value === 'string' && value.trim().length >= 2 && value.trim().length <= 160;
+  }
+
+  function safeAdmin(row) {
+    return {
+      id: row.id, full_name: row.full_name, phone: row.phone, role: row.role,
+      is_active: row.is_active, created_at: row.created_at, updated_at: row.updated_at
+    };
+  }
+
+  async function writeAudit(client, req, action, id, beforeData, afterData) {
+    await client.query(
+      'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,\\'admin_account\\',$3,$4::jsonb,$5::jsonb,$6,$7)',
+      [req.admin.sub, action, String(id), beforeData ? JSON.stringify(beforeData) : null,
+       afterData ? JSON.stringify(afterData) : null, req.ip || null,
+       typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 1000) : null]
+    );
+  }
+
+  router.get('/api/admin/admins', ...ownerOnly, async (_req, res) => {
+    try {
+      const result = await pool.query(
+        'SELECT id,full_name,phone,role,is_active,created_at,updated_at FROM admins ORDER BY is_active DESC,role,full_name'
+      );
+      res.json({ items: result.rows.map(safeAdmin), roles: ROLES });
+    } catch (_error) {
+      res.status(500).json({ error: 'دریافت فهرست کارکنان ناموفق بود.' });
+    }
+  });
+
+  router.post('/api/admin/admins', ...ownerOnly, async (req, res) => {
+    const body = req.body || {};
+    const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const role = body.role;
+    if (!validName(fullName)) return res.status(400).json({ error: 'نام باید بین ۲ تا ۱۶۰ نویسه باشد.' });
+    if (!validPhone(phone)) return res.status(400).json({ error: 'شماره موبایل معتبر نیست.' });
+    if (password.length < 12 || password.length > 200) return res.status(400).json({ error: 'رمز عبور باید حداقل ۱۲ نویسه داشته باشد.' });
+    if (!ROLES.includes(role)) return res.status(400).json({ error: 'نقش انتخاب‌شده معتبر نیست.' });
+
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const passwordHash = await bcrypt.hash(password, 12);
+      const inserted = await client.query(
+        'INSERT INTO admins(full_name,phone,password_hash,role,is_active) VALUES($1,$2,$3,$4,TRUE) RETURNING id,full_name,phone,role,is_active,created_at,updated_at',
+        [fullName, phone, passwordHash, role]
+      );
+      const item = inserted.rows[0];
+      await writeAudit(client, req, 'admin.create', item.id, null, safeAdmin(item));
+      await client.query('COMMIT');
+      res.status(201).json({ item: safeAdmin(item), message: 'حساب کارمند ایجاد شد.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') return res.status(409).json({ error: 'این شماره موبایل قبلاً برای حساب مدیر ثبت شده است.' });
+      if (error.code === '23514') return res.status(400).json({ error: 'نقش انتخاب‌شده در پایگاه داده مجاز نیست.' });
+      res.status(500).json({ error: 'ایجاد حساب کارمند ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  router.patch('/api/admin/admins/:id', ...ownerOnly, async (req, res) => {
+    if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه حساب معتبر نیست.' });
+    const body = req.body || {};
+    const allowed = ['full_name', 'phone', 'role', 'is_active', 'password'];
+    const keys = Object.keys(body);
+    if (!keys.length || keys.some(key => !allowed.includes(key))) return res.status(400).json({ error: 'فیلدهای ارسالی معتبر نیستند.' });
+    if (body.full_name !== undefined && !validName(body.full_name)) return res.status(400).json({ error: 'نام باید بین ۲ تا ۱۶۰ نویسه باشد.' });
+    if (body.phone !== undefined && !validPhone(body.phone)) return res.status(400).json({ error: 'شماره موبایل معتبر نیست.' });
+    if (body.role !== undefined && !ROLES.includes(body.role)) return res.status(400).json({ error: 'نقش انتخاب‌شده معتبر نیست.' });
+    if (body.is_active !== undefined && typeof body.is_active !== 'boolean') return res.status(400).json({ error: 'وضعیت حساب معتبر نیست.' });
+    if (body.password !== undefined && (typeof body.password !== 'string' || body.password.length < 12 || body.password.length > 200)) {
+      return res.status(400).json({ error: 'رمز عبور جدید باید حداقل ۱۲ نویسه داشته باشد.' });
+    }
+
+    const targetId = String(req.params.id);
+    const isSelf = targetId === String(req.admin.sub);
+    if (isSelf && (body.is_active === false || (body.role !== undefined && body.role !== 'owner'))) {
+      return res.status(409).json({ error: 'برای جلوگیری از قفل‌شدن پنل، نمی‌توانید حساب یا نقش مدیر اصلی خودتان را غیرفعال یا تنزل دهید.' });
+    }
+
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(74021901)');
+      const selected = await client.query(
+        'SELECT id,full_name,phone,role,is_active,created_at,updated_at FROM admins WHERE id=$1 FOR UPDATE',
+        [targetId]
+      );
+      if (!selected.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'حساب کارمند پیدا نشد.' });
+      }
+      const before = safeAdmin(selected.rows[0]);
+      const nextRole = body.role === undefined ? before.role : body.role;
+      const nextActive = body.is_active === undefined ? before.is_active : body.is_active;
+      if (before.role === 'owner' && before.is_active && (nextRole !== 'owner' || !nextActive)) {
+        const owners = await client.query("SELECT COUNT(*)::integer AS count FROM admins WHERE role='owner' AND is_active=TRUE");
+        if (owners.rows[0].count <= 1) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'آخرین مدیر اصلی را نمی‌توان تنزل یا غیرفعال کرد. ابتدا یک مدیر اصلی فعال دیگر تعیین کنید.' });
+        }
+      }
+
+      const assignments = [];
+      const values = [];
+      for (const key of ['full_name', 'phone', 'role', 'is_active']) {
+        if (body[key] === undefined) continue;
+        values.push(key === 'full_name' || key === 'phone' ? body[key].trim() : body[key]);
+        assignments.push(key + '=$' + values.length);
+      }
+      if (body.password !== undefined) {
+        values.push(await bcrypt.hash(body.password, 12));
+        assignments.push('password_hash=$' + values.length);
+      }
+      if (!assignments.length) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'تغییری برای ذخیره وجود ندارد.' });
+      }
+      assignments.push('updated_at=NOW()');
+      values.push(targetId);
+      const updated = await client.query(
+        'UPDATE admins SET ' + assignments.join(',') + ' WHERE id=$' + values.length +
+        ' RETURNING id,full_name,phone,role,is_active,created_at,updated_at',
+        values
+      );
+      const after = safeAdmin(updated.rows[0]);
+      const action = body.password !== undefined && keys.length === 1 ? 'admin.password_change' : 'admin.update';
+      await writeAudit(client, req, action, targetId, before, after);
+      await client.query('COMMIT');
+      res.json({ item: after, message: 'اطلاعات حساب ذخیره شد. تغییر نقش یا غیرفعال‌سازی در درخواست بعدی اعمال می‌شود.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') return res.status(409).json({ error: 'این شماره موبایل قبلاً ثبت شده است.' });
+      if (error.code === '23514') return res.status(400).json({ error: 'مقدار ارسالی با محدودیت‌های حساب سازگار نیست.' });
+      res.status(500).json({ error: 'ویرایش حساب کارمند ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  router.get('/api/admin/admin-activity', requireAdmin, allowRoles('owner', 'manager'), async (req, res) => {
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+    const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+    try {
+      const result = await pool.query(
+        'SELECT l.id,l.action,l.entity_type,l.entity_id,l.before_data,l.after_data,l.ip_address,l.created_at,a.full_name AS admin_name ' +
+        'FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id ' +
+        'ORDER BY l.created_at DESC,l.id DESC LIMIT $1 OFFSET $2',
+        [limit, offset]
+      );
+      res.json({ items: result.rows });
+    } catch (_error) {
+      res.status(500).json({ error: 'دریافت سوابق فعالیت مدیران ناموفق بود.' });
+    }
+  });
+
+  return router;
+};
