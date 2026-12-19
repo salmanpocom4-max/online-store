@@ -323,10 +323,10 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       const order=await client.query('SELECT status FROM orders WHERE id=$1',[rr.rows[0].order_id]);
       if(!order.rowCount||order.rows[0].status!=='delivered'){await client.query('ROLLBACK');return res.status(409).json({error:'درخواست مرجوعی فقط برای سفارش تحویل‌شده قابل بررسی است.'});}
       if(decision==='approved'){
-        const items=await client.query('SELECT order_item_id,quantity FROM return_request_items WHERE return_request_id=$1',[req.params.id]);
+        const items=await client.query('SELECT order_item_id,quantity FROM return_request_items WHERE return_request_id=$1 ORDER BY order_item_id',[req.params.id]);
         if(!items.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'درخواست مرجوعی قلم کالایی ندارد.'});}
         for(const item of items.rows){
-          const orderItem=await client.query('SELECT quantity FROM order_items WHERE id=$1 AND order_id=$2',[item.order_item_id,rr.rows[0].order_id]);
+          const orderItem=await client.query('SELECT quantity FROM order_items WHERE id=$1 AND order_id=$2 FOR UPDATE',[item.order_item_id,rr.rows[0].order_id]);
           if(!orderItem.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'یکی از اقلام مرجوعی متعلق به این سفارش نیست.'});}
           const used=await client.query('SELECT COALESCE(SUM(rri.quantity),0)::integer AS qty FROM return_request_items rri JOIN return_requests other ON other.id=rri.return_request_id WHERE rri.order_item_id=$1 AND other.id<>$2 AND other.status IN (\'approved\',\'received\',\'refunded\',\'closed\')',[item.order_item_id,req.params.id]);
           if(Number(used.rows[0].qty)+Number(item.quantity)>Number(orderItem.rows[0].quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'مقدار مرجوعی از تعداد خریداری‌شده بیشتر می‌شود.'});}
