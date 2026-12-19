@@ -281,7 +281,7 @@ $('saveExpenseButton').addEventListener('click',async()=>{const expense_date=$('
 
 $('saveOrderCostsButton').addEventListener('click',async()=>{
  const id=String($('financialOrderId').value||'').trim();
- if(!/^[1-9]\\d*$/.test(id)){showStatus('orderCostsStatus','شناسه سفارش معتبر وارد کن.');return}
+ if(!/^[1-9]\d*$/.test(id)){showStatus('orderCostsStatus','شناسه سفارش معتبر وارد کن.');return}
  const body={};
  for(const [field,input] of [['shipping_cost_toman','orderShippingCost'],['gateway_fee_toman','orderGatewayFee'],['tax_cost_toman','orderTaxCost']]){
   const raw=$(input).value.trim();
