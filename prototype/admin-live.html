@@ -1678,10 +1678,10 @@ function renderPurchaseOrders(items){
    const button=document.createElement('button');button.type='button';button.textContent='ثبت دریافت انتخاب‌شده';button.dataset.receiveOrder=String(order.id);card.append(button);
   }
   if(manager&&Number(order.remaining_toman)>0&&order.status!=='cancelled'){
-   const payment=document.createElement('div');payment.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:8px';
+   const payment=document.createElement('div');payment.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:8px';
    const amountLabel=document.createElement('label');amountLabel.className='field';amountLabel.textContent='مبلغ پرداختی (تومان)';const amount=document.createElement('input');amount.type='number';amount.min='1';amount.max=String(order.remaining_toman);amount.step='1';amount.dataset.paymentAmount='';amountLabel.append(amount);
    const refLabel=document.createElement('label');refLabel.className='field';refLabel.textContent='شماره پیگیری (اختیاری)';const ref=document.createElement('input');ref.maxLength=120;ref.dataset.paymentReference='';refLabel.append(ref);
-   const pay=document.createElement('button');pay.type='button';pay.textContent='ثبت پرداخت';pay.dataset.payOrder=String(order.id);payment.append(amountLabel,refLabel,pay);card.append(payment);
+   const methodLabel=document.createElement('label');methodLabel.className='field';methodLabel.textContent='روش پرداخت';const method=document.createElement('select');method.dataset.paymentMethod='';[['bank_transfer','انتقال بانکی'],['cash','نقدی'],['card','کارت‌خوان'],['other','سایر']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;method.append(option)});methodLabel.append(method);const pay=document.createElement('button');pay.type='button';pay.textContent='ثبت پرداخت';pay.dataset.payOrder=String(order.id);payment.append(amountLabel,refLabel,methodLabel,pay);card.append(payment);
   }
   host.append(card);
  }
@@ -1725,7 +1725,7 @@ $('purchaseOrdersList').addEventListener('click',async e=>{
   if(!Number.isSafeInteger(amount)||amount<1){showStatus('purchaseOrdersStatus','مبلغ پرداخت معتبر را وارد کن.');return}
   if(!confirm('پرداخت '+toman(amount)+' تومان برای این سفارش ثبت شود؟'))return;
   pay.disabled=true;
-  try{const result=await request('/api/admin/purchase-orders/'+pay.dataset.payOrder+'/payments',{method:'POST',body:JSON.stringify({amount_toman:amount,payment_method:'bank_transfer',reference})});showStatus('purchaseOrdersStatus','پرداخت ثبت شد. مانده این سفارش: '+toman(Number(result.remaining_toman))+' تومان.');await loadPurchaseWorkspace()}
+  try{const result=await request('/api/admin/purchase-orders/'+pay.dataset.payOrder+'/payments',{method:'POST',body:JSON.stringify({amount_toman:amount,payment_method:card.querySelector('[data-payment-method]').value,reference})});showStatus('purchaseOrdersStatus','پرداخت ثبت شد. مانده این سفارش: '+toman(Number(result.remaining_toman))+' تومان.');await loadPurchaseWorkspace()}
   catch(error){showStatus('purchaseOrdersStatus','ثبت پرداخت ناموفق بود: '+error.message);pay.disabled=false}
   return;
  }
