@@ -156,7 +156,7 @@ async function mapConcurrent(items, concurrency, fn) {
   return output;
 }
 
-async function fetchBasalamBooth(boothUrl) {
+async function fetchBasalamBooth(boothUrl, options = {}) {
   const identifier = parseBoothUrl(boothUrl);
   const vendor = await getJson(CORE_HOST, '/api_v2/vendor/identifier/' + encodeURIComponent(identifier));
   if (!vendor || String(vendor.identifier || '').toLowerCase() !== identifier) {
@@ -165,12 +165,13 @@ async function fetchBasalamBooth(boothUrl) {
 
   const cards = [];
   const total = Math.max(0, Number(vendor.product_count) || 0);
-  const target = Math.min(total || MAX_PRODUCTS, MAX_PRODUCTS);
+  const requestedLimit = Number.isSafeInteger(options.limit) ? Math.min(MAX_PRODUCTS, Math.max(1, options.limit)) : MAX_PRODUCTS;
+  const target = Math.min(total || requestedLimit, requestedLimit);
   const seen = new Set();
   let start = 0;
   let searchTotal = null;
   let pageAttempts = 0;
-  const maxPageAttempts = Math.ceil(MAX_PRODUCTS / PAGE_SIZE) * 5;
+  const maxPageAttempts = Math.ceil(requestedLimit / PAGE_SIZE) * 5;
   while (cards.length < target && pageAttempts < maxPageAttempts) {
     const requested = Math.min(PAGE_SIZE, target - cards.length);
     const page = await getJson(SEARCH_HOST, '/web/v1/search/product/search', {
@@ -216,7 +217,7 @@ async function fetchBasalamBooth(boothUrl) {
     },
     booth_product_count: total,
     extracted_count: validItems.length,
-    truncated: total > MAX_PRODUCTS,
+    truncated: total > target,
     variant_product_count: validItems.filter(item => item.variant_count > 0).length,
     detail_failures: detailFailures,
     items: validItems
