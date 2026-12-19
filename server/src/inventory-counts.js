@@ -91,7 +91,7 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
          LEFT JOIN admins a ON a.id=s.created_by
          LEFT JOIN admins f ON f.id=s.finalized_by
          LEFT JOIN inventory_count_items i ON i.session_id=s.id
-         WHERE ($1 IN ('owner','manager') OR s.assigned_to=$2)
+         WHERE ($1 IN ('owner','manager') OR s.assigned_to=$2::bigint)
          GROUP BY s.id,c.name,assigned.full_name,a.full_name,f.full_name
          ORDER BY s.created_at DESC,s.id DESC LIMIT 50`,
         [req.admin.role, req.admin.sub]
