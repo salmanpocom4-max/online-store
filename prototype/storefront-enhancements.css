@@ -151,3 +151,9 @@ body.customer-modal-open{overflow:hidden}
 .compare-table-wrap th,.compare-table-wrap td{border:1px solid #e2e8f0;padding:10px;text-align:right;vertical-align:top}
 .compare-table-wrap thead th{background:#f5f8f6}
 @media(max-width:600px){.compare-tray{align-items:stretch}.compare-tray-actions{width:100%}.compare-tray-actions button{flex:1}.compare-modal-card{padding:12px}}
+
+
+.customer-wishlist-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e5e7eb}
+.customer-wishlist-item p{margin:5px 0;color:#64748b;font-size:.88rem}
+.customer-wishlist-item a{color:#17613f;text-decoration:none;font-size:.88rem;font-weight:700}
+.customer-wishlist-item button{flex-shrink:0}
