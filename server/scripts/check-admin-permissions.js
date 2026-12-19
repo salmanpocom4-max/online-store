@@ -332,6 +332,7 @@ assert.match(adminUi, /edited_items:bulkImportDraftItems/);
 assert.match(adminUi, /مشابه محصول موجود؛ نیازمند بررسی/);
 assert.match(adminUi, /reviewCount/);
 assert.match(adminUi, /!x\.duplicate&&!x\.possible_duplicate/);
+assert.match(adminUi, /input\.checked=bulkImportSelectedRows\.has\(Number\(input\.dataset\.row\)\)/);
 assert.match(adminUi, /draft\.image_url/);
 assert.match(adminUi, /Array\.isArray\(x\.variants\)&&x\.variants\.length/);
 assert.match(adminUi, /updateBulkImportSelectionUI/);
