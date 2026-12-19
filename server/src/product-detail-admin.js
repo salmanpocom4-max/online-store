@@ -227,6 +227,43 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
   });
 
   // Image records are archived, never physically deleted, so accidental changes remain recoverable.
+  router.patch('/api/admin/products/:id/images/reorder', ...canEdit, async (req, res) => {
+    const productId = req.params.id;
+    const imageIds = req.body?.image_ids;
+    if (!validPositiveId(productId) || !Array.isArray(imageIds) || imageIds.length < 1 || imageIds.length > 30 ||
+        imageIds.some(id => !validPositiveId(id)) || new Set(imageIds.map(String)).size !== imageIds.length) {
+      return res.status(400).json({ error: 'فهرست شناسه تصاویر برای مرتب‌سازی معتبر نیست.' });
+    }
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'اتصال به پایگاه داده موقتاً در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const product = await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [productId]);
+      if (!product.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'محصول پیدا نشد.' }); }
+      const active = await client.query('SELECT id FROM product_images WHERE product_id=$1 AND is_active=TRUE ORDER BY id FOR UPDATE', [productId]);
+      const currentIds = active.rows.map(row => String(row.id)).sort();
+      const requestedIds = imageIds.map(String).sort();
+      if (currentIds.length !== requestedIds.length || currentIds.some((id, index) => id !== requestedIds[index])) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'فهرست تصاویر تغییر کرده است؛ صفحه را تازه‌سازی و دوباره تلاش کن.' });
+      }
+      await client.query(
+        `UPDATE product_images AS image
+         SET sort_order=ordered.position-1
+         FROM unnest($2::bigint[]) WITH ORDINALITY AS ordered(id,position)
+         WHERE image.id=ordered.id AND image.product_id=$1 AND image.is_active=TRUE`,
+        [productId, imageIds]
+      );
+      await client.query('COMMIT');
+      return res.json({ ok: true, message: 'ترتیب تصاویر ذخیره شد.' });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error('Admin product image reorder failed:', error.message);
+      return res.status(503).json({ error: 'مرتب‌سازی تصاویر انجام نشد.' });
+    } finally { client.release(); }
+  });
+
   router.patch('/api/admin/products/:id/images/:imageId', ...canEdit, async (req, res) => {
     if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
     const body = req.body || {};
