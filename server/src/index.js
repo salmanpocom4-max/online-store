@@ -663,6 +663,17 @@ app.get('/api/admin/notification-templates', requireAdmin, allowRoles('owner','m
   } catch (_error) { res.status(503).json({error:'دریافت تنظیمات پیام‌ها ناموفق بود.'}); }
 });
 
+
+async function writeNotificationAudit(client, req, action, entityId, beforeData, afterData) {
+  await client.query(
+    `INSERT INTO admin_audit_logs
+     (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent)
+     VALUES ($1,$2,'notification_template',$3,$4::jsonb,$5::jsonb,$6,$7)`,
+    [req.admin.sub,action,String(entityId),beforeData===null?null:JSON.stringify(beforeData),
+     afterData===null?null:JSON.stringify(afterData),req.ip,req.get('user-agent')||null]
+  );
+}
+
 app.patch('/api/admin/notification-templates/:id', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
   if(!validPositiveId(req.params.id)) return res.status(400).json({error:'شناسه پیام معتبر نیست.'});
   const body=req.body||{};
@@ -679,6 +690,9 @@ app.patch('/api/admin/notification-templates/:id', requireAdmin, allowRoles('own
   if(!client) return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});
   try {
     await client.query('BEGIN');
+    const beforeResult=await client.query('SELECT id,event_key,channel,subject,body,is_active FROM notification_templates WHERE id=$1 FOR UPDATE',[req.params.id]);
+    if(!beforeResult.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'قالب پیام پیدا نشد.'});}
+    const before=beforeResult.rows[0];
     const updated=await client.query(
       `UPDATE notification_templates
        SET subject=CASE WHEN $1::boolean THEN $2::varchar ELSE subject END,
@@ -697,6 +711,15 @@ app.patch('/api/admin/notification-templates/:id', requireAdmin, allowRoles('own
       const stopped=await client.query("UPDATE notification_outbox SET status='cancelled',last_error='قالب پیام توسط مدیر غیرفعال شد' WHERE event_key=$1 AND channel=$2 AND status IN ('queued','failed') RETURNING id",[updated.rows[0].event_key,updated.rows[0].channel]);
       cancelled=stopped.rowCount;
     }
+    const after=updated.rows[0];
+    const action=body.is_active!==undefined && body.is_active!==before.is_active
+      ? (body.is_active?'notification_template.enabled':'notification_template.disabled')
+      : 'notification_template.updated';
+    const changedBefore={},changedAfter={};
+    for(const key of ['subject','body','is_active']){
+      if(body[key]!==undefined && before[key]!==after[key]){changedBefore[key]=before[key];changedAfter[key]=after[key];}
+    }
+    await writeNotificationAudit(client,req,action,after.id,changedBefore,changedAfter);
     await client.query('COMMIT');
     res.json({
       item:updated.rows[0],
@@ -793,6 +816,9 @@ app.post('/api/admin/notification-outbox/:id/retry', requireAdmin, allowRoles('o
        WHERE id=$1 AND status='failed'`,
       [id]
     );
+    await writeNotificationAudit(client,req,'notification.manual_retry',id,
+      {status:'failed',attempts:found.rows[0].attempts??null},
+      {status:'queued',attempts:0});
     await client.query('COMMIT');
     res.json({message:'پیام دوباره در صف قرار گرفت. ارسال آن به فعال بودن worker و سرویس پیام‌رسان وابسته است.'});
   }catch(_error){await client.query('ROLLBACK');res.status(503).json({error:'ارسال مجدد پیام در صف ناموفق بود.'});}
