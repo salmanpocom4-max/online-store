@@ -92,6 +92,9 @@
 <div class="actions" style="margin-top:12px"><button type="button" id="loadNotificationHistoryButton" class="secondary">مشاهده تاریخچه پیام‌ها</button><select id="notificationHistoryStatus" aria-label="فیلتر وضعیت پیام"><option value="">همه وضعیت‌ها</option><option value="queued">در صف</option><option value="processing">در حال ارسال</option><option value="sent">ارسال‌شده</option><option value="failed">ناموفق</option><option value="cancelled">لغوشده</option></select></div>
 <div id="notificationHistoryStatusText" class="status">تاریخچه ارسال هنوز بارگذاری نشده است.</div>
 <div id="notificationHistoryList" style="display:grid;gap:8px"></div>
+<div class="actions" style="margin-top:16px"><button type="button" id="loadNotificationAuditButton" class="secondary">مشاهده سابقه فعالیت مدیران</button></div>
+<div id="notificationAuditStatus" class="status">سابقه تغییرات مدیریتی هنوز بارگذاری نشده است.</div>
+<div id="notificationAuditList" style="display:grid;gap:8px"></div>
 </section>
 <section id="reportTools" class="panel hidden">
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
@@ -525,6 +528,31 @@ $('notificationHistoryList').addEventListener('click',async e=>{
   button.disabled=false;
  }
 });
+
+async function loadNotificationAudit(){
+ showStatus('notificationAuditStatus','در حال دریافت سابقه فعالیت مدیران...');
+ try{
+  const data=await request('/api/admin/notification-audit?limit=50');
+  const labels={
+   'notification_template.created':'ساخت قالب پیام',
+   'notification_template.updated':'ویرایش قالب پیام',
+   'notification_template.enabled':'فعال‌سازی قالب پیام',
+   'notification_template.disabled':'غیرفعال‌سازی قالب پیام',
+   'notification.manual_retry':'قرار دادن پیام ناموفق در صف ارسال مجدد'
+  };
+  $('notificationAuditList').innerHTML=(data.items||[]).map(item=>{
+   const before=item.before_data&&Object.keys(item.before_data).length?JSON.stringify(item.before_data,null,2):'—';
+   const after=item.after_data&&Object.keys(item.after_data).length?JSON.stringify(item.after_data,null,2):'—';
+   return '<article style="border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px">'
+    +'<strong>'+escapeHtml(labels[item.action]||item.action)+'</strong>'
+    +'<small class="muted">مدیر: '+escapeHtml(item.admin_name||'حساب حذف‌شده یا نامشخص')+' · شناسه: '+escapeHtml(String(item.entity_id||'—'))+' · '+escapeHtml(new Date(item.created_at).toLocaleString('fa-IR'))+'</small>'
+    +'<details><summary>جزئیات تغییر</summary><small>قبل:</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(before)+'</pre><small>بعد:</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(after)+'</pre></details>'
+    +'</article>';
+  }).join('')||'هنوز فعالیتی برای قالب پیام‌ها ثبت نشده است.';
+  showStatus('notificationAuditStatus',(data.items||[]).length+' فعالیت مدیریتی نمایش داده شد.');
+ }catch(e){showStatus('notificationAuditStatus','دریافت سابقه فعالیت ناموفق بود: '+e.message)}
+}
+$('loadNotificationAuditButton').addEventListener('click',loadNotificationAudit);
 $('loadNotificationHistoryButton').addEventListener('click',loadNotificationHistory);
 $('notificationHistoryStatus').addEventListener('change',loadNotificationHistory);
 
