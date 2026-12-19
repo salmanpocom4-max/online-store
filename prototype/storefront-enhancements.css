@@ -124,3 +124,10 @@ body.customer-modal-open{overflow:hidden}
 .customer-quote-status{font-size:.88rem;color:#475569;background:#f8fafc;padding:9px 11px;border-radius:9px}
 .customer-quote-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .customer-quote-actions button{margin:0}
+
+
+.catalog-pagination{display:flex;flex-direction:column;align-items:center;gap:8px;margin:22px auto 8px;max-width:100%}
+.catalog-pagination button{border:1px solid #d5e2da;background:#fff;color:#155b3d;border-radius:12px;padding:12px 24px;font:inherit;font-weight:700;cursor:pointer;min-width:min(240px,100%)}
+.catalog-pagination button:hover{background:#f1f7f3}
+.catalog-pagination button:disabled{opacity:.55;cursor:wait}
+#paginationStatus{font-size:.84rem;color:#64748b;text-align:center;line-height:1.8}
