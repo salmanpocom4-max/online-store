@@ -324,7 +324,7 @@ assert.equal((productImports.match(/const selectedRows = req\.body\?\.selected_r
 assert.equal((productImports.match(/for \(const \{ item, row \} of selectedEntries\)/g) || []).length, 2);
 assert.match(productImports, /selectedRows\.map\(row => \(\{ item: finalItems\[row - 1\], row \}\)\)/);
 assert.match(productImports, /function applyEditedItems\(items, rawEdits\)/);
-assert.equal((productImports.match(/const edited = applyEditedItems\(items, req\.body\?\.edited_items\)/g) || []).length, 2);
+assert.equal((productImports.match(/const edited = applyEditedItems\(items, req\.body\?\.edited_items\)/g) || []).length, 3);
 assert.match(productImports, /edits\.has\(edit\.row\)/);
 assert.match(productImports, /new Set\(selectedRows\)\.size !== selectedRows\.length/);
 assert.match(productNameMatching, /function normalizeComparableName\(value\)/);
