@@ -76,7 +76,7 @@ function applyEditedItems(items, rawEdits) {
   return { items: items.map((item, index) => edits.get(index + 1) || item) };
 }
 
-function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
+function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth = fetchBasalamBooth }) {
   const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
 
@@ -205,15 +205,22 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
 
   router.post('/api/admin/product-imports/basalam/preview', ...access, async (req, res) => {
     const boothUrl = cleanText(req.body?.booth_url, 500);
+    const offset = req.body?.offset === undefined ? 0 : Number(req.body.offset);
     if (!boothUrl) return res.status(400).json({ error: 'لینک غرفه باسلام را وارد کنید.' });
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000000) {
+      return res.status(400).json({ error: 'شماره صفحه محصولات معتبر نیست.' });
+    }
     try {
-      const extracted = await fetchBasalamBooth(boothUrl);
+      const extracted = await fetchBooth(boothUrl, { limit: MAX_ITEMS, offset });
       const items = [];
       for (let i = 0; i < extracted.items.length; i++) {
         const normalized = normalizeItem(extracted.items[i], i);
         if (!normalized.error) items.push(normalized.item);
       }
-      if (!items.length) return res.status(422).json({ error: 'از این غرفه محصول قابل ورود پیدا نشد یا اطلاعات قیمت معتبر نبود.' });
+      const scannedCount = Number.isSafeInteger(extracted.scanned_count) ? extracted.scanned_count : extracted.items.length;
+      if (!items.length && scannedCount <= 0) return res.status(422).json({ error: 'از این صفحه محصول قابل ورود پیدا نشد یا اطلاعات قیمت معتبر نبود.' });
+      const nextOffset = Math.min(Math.max(0, Number(extracted.booth_product_count) || 0), offset + scannedCount);
+      const hasMore = nextOffset < (Number(extracted.booth_product_count) || 0);
       const timestamp = Date.now();
       const secret = process.env.JWT_SECRET;
       if (!secret || secret.length < 32) return res.status(503).json({ error: 'تنظیمات امنیتی ورود گروهی کامل نیست.' });
@@ -223,7 +230,8 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       const preview = buildImportPreview(items, existing.rows);
       res.json({
         source: 'basalam', vendor: extracted.vendor, total: preview.length,
-        booth_product_count: extracted.booth_product_count, truncated: extracted.truncated,
+        booth_product_count: extracted.booth_product_count, offset, scanned_count: scannedCount,
+        next_offset: hasMore ? nextOffset : null, has_more: hasMore, truncated: hasMore,
         variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,
         imported_variant_count: items.reduce((sum, item) => sum + (item.variants?.length || 0), 0),
         ready_count: preview.filter(x => !x.duplicate && !x.possible_duplicate).length,
