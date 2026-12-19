@@ -63,7 +63,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       if (!product.rowCount) return res.status(404).json({ error: 'محصول پیدا نشد.' });
       const [images, relations] = await Promise.all([
         pool.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE product_id=$1 AND is_active=TRUE ORDER BY is_primary DESC,sort_order,id', [req.params.id]),
-        pool.query('SELECT r.related_product_id AS product_id,r.relation_type AS type,r.sort_order,p.name FROM product_relations r JOIN products p ON p.id=r.related_product_id WHERE r.product_id=$1 ORDER BY r.relation_type,r.sort_order', [req.params.id])
+        pool.query('SELECT r.related_product_id AS product_id,r.relation_type AS type,r.sort_order,p.name FROM product_relations r JOIN products p ON p.id=r.related_product_id WHERE r.product_id=$1 AND r.is_active=TRUE ORDER BY r.relation_type,r.sort_order', [req.params.id])
       ]);
       res.json({ item: product.rows[0], images: images.rows, relations: relations.rows });
     } catch (error) {
@@ -117,7 +117,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
           await client.query(
             `INSERT INTO product_relations(product_id,related_product_id,relation_type,sort_order)
              VALUES($1,$2,$3,$4)
-             ON CONFLICT(product_id,related_product_id,relation_type) DO UPDATE SET sort_order=EXCLUDED.sort_order`,
+             ON CONFLICT(product_id,related_product_id,relation_type) DO UPDATE SET sort_order=EXCLUDED.sort_order,is_active=TRUE`,
             [req.params.id, relation.product_id, relation.type, relation.sort_order ?? 0]
           );
         }
@@ -132,6 +132,24 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
   });
 
 
+
+  router.delete('/api/admin/products/:id/relations/:relatedId/:type', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.relatedId) ||
+        !['similar', 'complementary'].includes(req.params.type)) {
+      return res.status(400).json({ error: 'شناسه یا نوع ارتباط معتبر نیست.' });
+    }
+    try {
+      const result = await pool.query(
+        'UPDATE product_relations SET is_active=FALSE WHERE product_id=$1 AND related_product_id=$2 AND relation_type=$3 AND is_active=TRUE RETURNING product_id',
+        [req.params.id, req.params.relatedId, req.params.type]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'ارتباط فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'ارتباط غیرفعال شد؛ سابقه آن برای بازیابی باقی ماند.' });
+    } catch (error) {
+      console.error('Admin product relation archive failed:', error.message);
+      res.status(503).json({ error: 'غیرفعال‌سازی ارتباط ناموفق بود.' });
+    }
+  });
 
   router.post('/api/admin/products/:id/images/upload', ...canEdit, (req, res, next) => {
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
