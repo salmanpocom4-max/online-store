@@ -177,6 +177,55 @@ async function main() {
   assert.equal(paged.truncated, false);
   assert.equal(pagingDb.products.size, 1201);
 
+  // Large catalogs continue from a persisted cursor until every product has been covered.
+  const largeDb = new FakeDatabase();
+  const largeCalls = [];
+  const largeConnection = { ...connection, next_offset: 0 };
+  const largeFetch = async (_url, options) => {
+    largeCalls.push(options.offset);
+    const count = Math.min(options.limit, 12001 - options.offset);
+    return {
+      booth_product_count: 12001,
+      scanned_count: count,
+      vendor: { name: 'غرفه بزرگ آزمایشی' },
+      items: Array.from({ length: count }, (_, index) => {
+        const id = options.offset + index + 1;
+        return {
+          source_product_id: String(id),
+          sku: 'basalam-large-' + id,
+          slug: 'basalam-large-' + id,
+          name: 'محصول بزرگ ' + id,
+          description: null,
+          price_toman: 2000 + id,
+          image_url: null,
+          variants: []
+        };
+      })
+    };
+  };
+  const runLargeBatch = async () => {
+    const result = await syncConnection(largeDb, largeConnection, largeFetch);
+    largeConnection.next_offset = result.next_offset;
+    return result;
+  };
+  const largeFirst = await runLargeBatch();
+  assert.equal(largeFirst.fetched, 5000);
+  assert.equal(largeFirst.next_offset, 5000);
+  assert.equal(largeFirst.truncated, true);
+  assert.deepEqual(largeCalls, Array.from({ length: 10 }, (_, index) => index * 500));
+  const largeSecond = await runLargeBatch();
+  assert.equal(largeSecond.fetched, 5000);
+  assert.equal(largeSecond.next_offset, 10000);
+  assert.equal(largeSecond.truncated, true);
+  assert.deepEqual(largeCalls.slice(10), Array.from({ length: 10 }, (_, index) => 5000 + index * 500));
+  const largeThird = await runLargeBatch();
+  assert.equal(largeThird.fetched, 2001);
+  assert.equal(largeThird.next_offset, 0, 'Cursor resets only after the whole booth has been scanned');
+  assert.equal(largeThird.truncated, false);
+  assert.deepEqual(largeCalls.slice(20), [10000, 10500, 11000, 11500, 12000]);
+  assert.equal(largeDb.products.size, 12001, 'All products across batches must be imported exactly once');
+  assert.equal(largeDb.connectionUpdates.at(-1)[3], 0);
+
   // If SKU and slug point to different existing products, refuse to guess.
   const ambiguousDb = new FakeDatabase();
   ambiguousDb.products.set(41, { id: 41, sku: 'sku-match', slug: 'other-slug', price_toman: 7000 });
@@ -195,7 +244,7 @@ async function main() {
   assert.equal(ambiguousDb.products.get(41).price_toman, 7000);
   assert.equal(ambiguousDb.products.get(42).price_toman, 8000);
 
-  console.log('Supplier sync isolated checks passed: markup, repeat updates, pagination, inventory preservation, and ambiguous-match protection.');
+  console.log('Supplier sync isolated checks passed: markup, repeat updates, pagination, resumable large-catalog batches, inventory preservation, and ambiguous-match protection.');
 }
 
 main().catch(error => {

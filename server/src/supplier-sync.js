@@ -25,18 +25,31 @@ function sellingPrice(sourcePrice, markupPercent) {
 }
 
 async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) {
-  const firstPage = await fetchBooth(connection.booth_url, { limit: PAGE_SIZE, offset: 0 });
+  let startOffset = Number.isSafeInteger(Number(connection.next_offset)) && Number(connection.next_offset) >= 0
+    ? Number(connection.next_offset) : 0;
+  let firstPage = await fetchBooth(connection.booth_url, { limit: PAGE_SIZE, offset: startOffset });
+  const totalProducts = Math.max(0, Number(firstPage.booth_product_count) || 0);
+  // If the booth catalog shrank below the saved cursor, restart from its first page.
+  if (startOffset >= totalProducts && startOffset !== 0) {
+    startOffset = 0;
+    firstPage = await fetchBooth(connection.booth_url, { limit: PAGE_SIZE, offset: 0 });
+  }
   const extracted = { ...firstPage, items: [...(firstPage.items || [])] };
-  const totalToFetch = Math.min(Number(firstPage.booth_product_count || 0), MAX_PRODUCTS_PER_SYNC);
-  for (let offset = PAGE_SIZE; offset < totalToFetch; offset += PAGE_SIZE) {
+  let scannedCount = Number.isSafeInteger(firstPage.scanned_count)
+    ? firstPage.scanned_count : extracted.items.length;
+  const targetToFetch = Math.min(Math.max(0, totalProducts - startOffset), MAX_PRODUCTS_PER_SYNC);
+  for (let offset = startOffset + PAGE_SIZE; offset < startOffset + targetToFetch; offset += PAGE_SIZE) {
     const page = await fetchBooth(connection.booth_url, { limit: PAGE_SIZE, offset });
     extracted.items.push(...(page.items || []));
+    scannedCount += Number.isSafeInteger(page.scanned_count) ? page.scanned_count : (page.items || []).length;
     if (!page.items?.length) break;
   }
-  extracted.truncated = Number(firstPage.booth_product_count || 0) > extracted.items.length;
-  if (!Array.isArray(extracted.items) || !extracted.items.length) {
+  if (!Array.isArray(extracted.items) || !extracted.items.length || scannedCount <= 0) {
     throw new Error('از غرفه محصول قابل‌به‌روزرسانی دریافت نشد.');
   }
+  const nextOffsetValue = Math.min(totalProducts, startOffset + scannedCount);
+  const nextOffset = nextOffsetValue >= totalProducts ? 0 : nextOffsetValue;
+  extracted.truncated = nextOffset > 0;
   const client = await pool.connect();
   let created = 0, updated = 0, unchanged = 0, variantsUpdated = 0;
   try {
@@ -106,14 +119,16 @@ async function syncConnection(pool, connection, fetchBooth = fetchBasalamBooth) 
     }
     await client.query(
       `UPDATE supplier_sync_connections
-       SET booth_name=$3,last_synced_at=NOW(),next_sync_at=NOW() + (interval_minutes * INTERVAL '1 minute'),
+       SET booth_name=$3,next_offset=$4,last_synced_at=NOW(),
+           next_sync_at=CASE WHEN $4>0 THEN NOW() + INTERVAL '1 minute'
+                             ELSE NOW() + (interval_minutes * INTERVAL '1 minute') END,
            last_status='success',last_error=NULL,last_product_count=$2,
            updated_at=NOW()
        WHERE id=$1`,
-      [connection.id, extracted.items.length, extracted.vendor?.name || connection.booth_identifier]
+      [connection.id, extracted.items.length, extracted.vendor?.name || connection.booth_identifier, nextOffset]
     );
     await client.query('COMMIT');
-    return { created, updated, unchanged, variants_updated: variantsUpdated, fetched: extracted.items.length, truncated: extracted.truncated };
+    return { created, updated, unchanged, variants_updated: variantsUpdated, fetched: extracted.items.length, total_products: totalProducts, next_offset: nextOffset, truncated: extracted.truncated };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
