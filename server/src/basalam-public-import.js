@@ -217,6 +217,7 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
       city: String(vendor.city?.title || '').slice(0, 100)
     },
     booth_product_count: total,
+    scanned_count: unique.length,
     extracted_count: validItems.length,
     truncated: total > offset + target,
     variant_product_count: validItems.filter(item => item.variant_count > 0).length,
