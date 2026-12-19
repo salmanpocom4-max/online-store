@@ -307,12 +307,16 @@
 </section>
 
 <section id="productAiAssist" class="sub-card" style="margin:14px 0;border:1px solid #dce9df;background:#f8fbf8">
- <h3 style="font-size:15px;margin:0 0 8px">✨ ثبت محصول با کمک هوش مصنوعی</h3>
- <p class="muted">از محصول عکس بگیر یا چند کلمه درباره‌اش بنویس. هوش مصنوعی اطلاعات پیشنهادی را آماده می‌کند؛ قبل از اعمال، آن‌ها را می‌بینی و ویرایش می‌کنی.</p>
+ <h3 style="font-size:15px;margin:0 0 8px">✨ دستیار هوشمند ثبت محصول (روش رایگان)</h3>
+ <p class="muted">بدون کلید API و بدون پرداخت هزینه سرویس: درخواست را آماده و کپی کن، در ChatGPT بفرست و پاسخ را اینجا وارد کن. پاسخ قبل از انتقال به فرم قابل بررسی است.</p>
  <label class="field">عکس محصول (اختیاری؛ حداکثر ۵ مگابایت)<input id="productAiImage" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:10px;background:white"></label>
- <label class="field" style="margin-top:10px">توضیح کوتاه یا اطلاعاتی که درباره محصول می‌دانی<textarea id="productAiPrompt" rows="3" maxlength="1200" placeholder="مثلاً چراغ جلو موتورسیکلت هوندا ۱۲۵، برند ...؛ اگر مدل دقیق را نمی‌دانی خالی بگذار." style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
- <div class="actions"><button type="button" id="generateProductAiButton">ساخت پیشنهاد با هوش مصنوعی</button><button type="button" id="applyProductAiButton" class="secondary" disabled>اعمال پیشنهادها به فرم محصول</button></div>
- <div id="productAiPreview" class="status" aria-live="polite">پیشنهادها پس از بررسی اینجا نمایش داده می‌شوند. قیمت، موجودی و بهای خرید را خودت وارد می‌کنی.</div>
+ <label class="field" style="margin-top:10px">توضیح کوتاه یا اطلاعاتی که درباره محصول می‌دانی<textarea id="productAiPrompt" rows="3" maxlength="1200" placeholder="مثلاً چراغ جلو موتورسیکلت هوندا ۱۲۵؛ اگر مدل دقیق را نمی‌دانی خالی بگذار." style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
+ <div class="actions"><button type="button" id="generateProductAiButton">آماده‌سازی درخواست رایگان</button><button type="button" id="copyProductAiPromptButton" class="secondary" disabled>کپی درخواست</button><button type="button" id="openChatGptProductAiButton" class="secondary">بازکردن ChatGPT</button></div>
+ <label class="field" style="margin-top:10px">متن درخواست آماده‌شده<textarea id="productAiFreePromptOutput" rows="7" readonly style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
+ <p class="muted">اگر عکس انتخاب کرده‌ای، همان عکس را هم در گفت‌وگوی ChatGPT پیوست کن.</p>
+ <label class="field" style="margin-top:10px">پاسخ ChatGPT را اینجا جای‌گذاری کن<textarea id="productAiFreeResponse" rows="7" placeholder="پاسخ JSON را کامل کپی و اینجا جای‌گذاری کن." style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label>
+ <div class="actions"><button type="button" id="importProductAiResponseButton">بررسی پاسخ و نمایش پیشنهادها</button><button type="button" id="applyProductAiButton" class="secondary" disabled>اعمال پیشنهادها به فرم محصول</button></div>
+ <div id="productAiPreview" class="status" aria-live="polite">قیمت فروش، موجودی و بهای خرید هرگز از پاسخ هوش مصنوعی وارد نمی‌شوند؛ آن‌ها را خودت تعیین می‌کنی.</div>
 </section>
 <h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
 <div class="grid">
@@ -953,23 +957,65 @@ $('productName').addEventListener('input',()=>{if(!$('productSlug').value.trim()
 $('loadProductMetaButton').addEventListener('click',async()=>{try{await loadProductMeta();showStatus('dataStatus','فهرست دسته‌بندی‌ها و برندها به‌روز شد.')}catch(e){showStatus('dataStatus','دریافت اطلاعات پایه ناموفق بود: '+e.message)}});
 $('cancelProductButton').addEventListener('click',resetProductForm);
 let productAiDraft=null;
-$('generateProductAiButton').addEventListener('click',async()=>{
+let productAiPreparedPrompt='';
+$('generateProductAiButton').addEventListener('click',()=>{
  if(!token){showStatus('productAiPreview','ابتدا وارد حساب مدیر شو.');return}
  const imageFile=$('productAiImage').files && $('productAiImage').files[0];
- const prompt=$('productAiPrompt').value.trim();
- if(!imageFile&&!prompt){showStatus('productAiPreview','یک عکس انتخاب کن یا توضیح کوتاهی درباره محصول بنویس.');return}
+ const userNotes=$('productAiPrompt').value.trim();
+ if(!imageFile&&!userNotes){showStatus('productAiPreview','یک عکس انتخاب کن یا توضیح کوتاهی درباره محصول بنویس.');return}
  if(imageFile&&imageFile.size>5*1024*1024){showStatus('productAiPreview','حجم عکس باید حداکثر ۵ مگابایت باشد.');return}
- const data=new FormData();if(imageFile)data.append('image',imageFile);data.append('prompt',prompt);
- data.append('categories',JSON.stringify([...$('productCategory').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100)));
- data.append('brands',JSON.stringify([...$('productBrand').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100)));
- $('generateProductAiButton').disabled=true;$('applyProductAiButton').disabled=true;productAiDraft=null;
- showStatus('productAiPreview','در حال بررسی عکس و آماده‌سازی پیشنهادها…');
+ const categories=[...$('productCategory').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100);
+ const brands=[...$('productBrand').options].filter(o=>o.value).map(o=>o.textContent.trim()).slice(0,100);
+ productAiPreparedPrompt=[
+  'تو دستیار دقیق ثبت محصولات فروشگاه اینترنتی فارسی هستی.',
+  'با توجه به توضیحات کاربر و عکس پیوست‌شده (اگر وجود دارد)، فقط یک شیء JSON معتبر برگردان؛ هیچ متن یا علامت Markdown قبل یا بعد از JSON ننویس.',
+  'ساختار دقیق خروجی:',
+  '{"name":"","slug":"","description":"","country_of_origin":"","technical_code":"","category_name":"","brand_name":"","attributes":{},"missing_information":[]}',
+  'نام و توضیحات و نام ویژگی‌ها را فارسی بنویس. فقط اطلاعاتی را وارد کن که از توضیحات یا عکس واقعاً قابل تشخیص است. مدل، سازگاری، اندازه، جنس، کشور سازنده، کد فنی یا برند را حدس نزن. هر مورد نامطمئن را خالی بگذار و در missing_information بنویس.',
+  'category_name فقط باید دقیقاً یکی از دسته‌بندی‌های مجاز زیر باشد؛ در غیر این صورت خالی بماند.',
+  'brand_name فقط باید دقیقاً یکی از برندهای مجاز زیر باشد؛ در غیر این صورت خالی بماند.',
+  'قیمت فروش، موجودی، بهای خرید، سود، تخفیف و نشانی تصویر تولید نکن و در خروجی قرار نده.',
+  'دسته‌بندی‌های مجاز: '+JSON.stringify(categories),
+  'برندهای مجاز: '+JSON.stringify(brands),
+  'اطلاعاتی که فروشنده درباره محصول داده است: '+(userNotes||'توضیح متنی داده نشده؛ فقط عکس را بررسی کن.'),
+  imageFile?'فروشنده یک عکس هم انتخاب کرده است؛ عکس را در همین گفت‌وگو پیوست و بر اساس آن فقط موارد قابل مشاهده را توصیف کن.':'عکسی ارائه نشده است؛ فقط از توضیحات متنی استفاده کن.'
+ ].join('\n\n');
+ $('productAiFreePromptOutput').value=productAiPreparedPrompt;
+ $('copyProductAiPromptButton').disabled=false;
+ $('applyProductAiButton').disabled=true;
+ productAiDraft=null;
+ showStatus('productAiPreview','درخواست آماده شد. آن را کپی کن، در ChatGPT بفرست و اگر عکس داری همان عکس را هم پیوست کن. سپس پاسخ JSON را در کادر پایین وارد کن.');
+});
+$('copyProductAiPromptButton').addEventListener('click',async()=>{
+ if(!productAiPreparedPrompt)return;
+ try{await navigator.clipboard.writeText(productAiPreparedPrompt);showStatus('productAiPreview','درخواست کپی شد؛ حالا آن را در گفت‌وگوی ChatGPT جای‌گذاری کن.')}
+ catch{ $('productAiFreePromptOutput').focus();$('productAiFreePromptOutput').select();showStatus('productAiPreview','کپی خودکار در این مرورگر در دسترس نیست؛ متن انتخاب شده و می‌توانی آن را کپی کنی.')}
+});
+$('openChatGptProductAiButton').addEventListener('click',()=>window.open('https://chatgpt.com/','_blank','noopener'));
+$('importProductAiResponseButton').addEventListener('click',()=>{
+ const raw=$('productAiFreeResponse').value.trim();
+ if(!raw){showStatus('productAiPreview','ابتدا پاسخ ChatGPT را وارد کن.');return}
  try{
-  const result=await request('/api/admin/products/ai-suggest',{method:'POST',body:data});productAiDraft=result.suggestion;
-  const s=productAiDraft;const lines=['عنوان پیشنهادی: '+(s.name||'—'),'توضیحات: '+(s.description||'—'),'کشور سازنده: '+(s.country_of_origin||'نامشخص'),'کد فنی: '+(s.technical_code||'نامشخص'),'دسته‌بندی پیشنهادی: '+(s.category_name||'نیازمند انتخاب دستی'),'برند پیشنهادی: '+(s.brand_name||'نیازمند بررسی'),'مشخصات: '+(Object.keys(s.attributes||{}).length?JSON.stringify(s.attributes):'اطلاعات کافی نیست'),'موارد نیازمند بررسی: '+((s.missing_information||[]).join('، ')||'—'),'توجه: موارد نامشخص را حدس نزده‌ایم. قیمت و موجودی وارد نشده‌اند.'];
+  const jsonText=raw.replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'').trim();
+  const parsed=JSON.parse(jsonText);
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('ساختار پاسخ معتبر نیست.');
+  const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+  const attributes={};
+  if(parsed.attributes&&typeof parsed.attributes==='object'&&!Array.isArray(parsed.attributes)){
+   for(const [key,value] of Object.entries(parsed.attributes).slice(0,30)){const k=clean(key,80),v=clean(value,240);if(k&&v)attributes[k]=v}
+  }
+  productAiDraft={
+   name:clean(parsed.name,240),slug:clean(parsed.slug,260).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,''),
+   description:clean(parsed.description,1000),country_of_origin:clean(parsed.country_of_origin,100),
+   technical_code:clean(parsed.technical_code,100),category_name:clean(parsed.category_name,120),
+   brand_name:clean(parsed.brand_name,120),attributes,
+   missing_information:Array.isArray(parsed.missing_information)?parsed.missing_information.map(x=>clean(x,120)).filter(Boolean).slice(0,12):[]
+  };
+  if(!productAiDraft.name&&!productAiDraft.description&&!Object.keys(attributes).length)throw new Error('پاسخ اطلاعات قابل استفاده ندارد.');
+  const s=productAiDraft;
+  const lines=['عنوان پیشنهادی: '+(s.name||'—'),'توضیحات: '+(s.description||'—'),'کشور سازنده: '+(s.country_of_origin||'نامشخص'),'کد فنی: '+(s.technical_code||'نامشخص'),'دسته‌بندی پیشنهادی: '+(s.category_name||'نیازمند انتخاب دستی'),'برند پیشنهادی: '+(s.brand_name||'نیازمند بررسی'),'مشخصات: '+(Object.keys(s.attributes).length?JSON.stringify(s.attributes):'اطلاعات کافی نیست'),'موارد نیازمند بررسی: '+(s.missing_information.join('، ')||'—'),'قیمت، موجودی و بهای خرید از این پاسخ خوانده نمی‌شوند.'];
   showStatus('productAiPreview',lines.join('\n'));$('applyProductAiButton').disabled=false;
- }catch(error){showStatus('productAiPreview','ساخت پیشنهاد انجام نشد: '+error.message)}
- finally{$('generateProductAiButton').disabled=false}
+ }catch(error){productAiDraft=null;$('applyProductAiButton').disabled=true;showStatus('productAiPreview','پاسخ قابل‌خواندن نیست. از ChatGPT بخواه فقط JSON معتبر طبق قالب درخواست برگرداند. جزئیات: '+error.message)}
 });
 $('applyProductAiButton').addEventListener('click',()=>{
  if(!productAiDraft)return;const s=productAiDraft;
