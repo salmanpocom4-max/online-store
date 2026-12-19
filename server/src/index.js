@@ -23,6 +23,7 @@ const createAdminManagementRouter = require('./admin-management');
 const createInventoryCountsRouter = require('./inventory-counts');
 const createWarehouseLocationsRouter = require('./warehouse-locations');
 const createWarehouseTransfersRouter = require('./warehouse-transfers');
+const createProductImportsRouter = require('./product-imports');
 const { enqueueOrderNotification } = require('./notification-queue');
 
 const app = express();
@@ -1363,6 +1364,7 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
   }
 });
 
+app.use(createProductImportsRouter({ pool, requireAdmin, allowRoles }));
 app.use(createCatalogExtraRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createOperationsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createGrowthRouter({ pool, publicSiteUrl: process.env.PUBLIC_SITE_URL }));
