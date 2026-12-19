@@ -17,11 +17,24 @@ function compareProductNames(left, right) {
   return (2 * overlap) / (setA.size + setB.size);
 }
 
+function canonicalImageKey(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:') return null;
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase();
+    return url.toString();
+  } catch (_error) {
+    return null;
+  }
+}
+
 function buildImportPreview(items, existingRows) {
   const existingSkus = new Set(existingRows.map(x => x.sku).filter(Boolean));
   const existingSlugs = new Set(existingRows.map(x => x.slug).filter(Boolean));
   const seenSkus = new Set(), seenSlugs = new Set();
-  const candidates = existingRows.filter(x => x.name).map(x => ({ name: x.name, sku: x.sku || null }));
+  const candidates = existingRows.filter(x => x.name).map(x => ({ name: x.name, sku: x.sku || null, image_url: x.image_url || null }));
   return items.map((item, index) => {
     const duplicate = Boolean((item.sku && (existingSkus.has(item.sku) || seenSkus.has(item.sku))) ||
       existingSlugs.has(item.slug) || seenSlugs.has(item.slug));
@@ -32,13 +45,19 @@ function buildImportPreview(items, existingRows) {
       .slice(0, 3)
       .map(candidate => ({ name: candidate.name, sku: candidate.sku,
         similarity: Math.round(candidate.similarity * 100) }));
+    const imageKey = canonicalImageKey(item.image_url);
+    const imageMatches = imageKey ? candidates
+      .filter(candidate => canonicalImageKey(candidate.image_url) === imageKey)
+      .slice(0, 5)
+      .map(candidate => ({ name: candidate.name, sku: candidate.sku || null })) : [];
     if (item.sku) seenSkus.add(item.sku);
     seenSlugs.add(item.slug);
-    candidates.push({ name: item.name, sku: item.sku });
-    return { row: index + 1, ...item, duplicate, possible_duplicate: possibleDuplicates.length > 0,
-      possible_duplicates: possibleDuplicates,
-      action: duplicate ? 'skip' : possibleDuplicates.length ? 'review' : 'create' };
+    candidates.push({ name: item.name, sku: item.sku, image_url: item.image_url || null });
+    const needsReview = possibleDuplicates.length > 0 || imageMatches.length > 0;
+    return { row: index + 1, ...item, duplicate, possible_duplicate: needsReview,
+      possible_duplicates: possibleDuplicates, image_matches: imageMatches,
+      action: duplicate ? 'skip' : needsReview ? 'review' : 'create' };
   });
 }
 
-module.exports = { normalizeComparableName, compareProductNames, buildImportPreview };
+module.exports = { normalizeComparableName, compareProductNames, canonicalImageKey, buildImportPreview };
