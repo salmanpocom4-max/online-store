@@ -115,9 +115,10 @@ function findImageUrl(value, depth = 0) {
     return null;
   }
   if (typeof value !== 'object') return null;
-  const fields = ['large', 'medium', 'original', 'url', 'src', 'image_url',
-    'thumbnail', 'thumbnail_url', 'photo', 'photos', 'images', 'image',
-    'cover', 'cover_image', 'picture', 'picture_url', 'main_image', 'mainImage'];
+  const fields = ['large', 'medium', 'original', 'original_url', 'url', 'src', 'image_url', 'imageUrl',
+    'thumbnail', 'thumbnail_url', 'thumbnailUrl', 'photo', 'photo_url', 'photos', 'images', 'image',
+    'cover', 'cover_image', 'picture', 'picture_url', 'main_image', 'mainImage', 'large_image',
+    'medium_image', 'small_image', 'full', 'file', 'media'];
   for (const field of fields) {
     if (Object.prototype.hasOwnProperty.call(value, field)) {
       const found = findImageUrl(value[field], depth + 1);
@@ -135,8 +136,8 @@ function mapProduct(detail, card) {
   const photos = Array.isArray(detail?.photos) ? detail.photos : [];
   const imageCandidates = [
     photos,
-    detail?.images, detail?.image, detail?.image_url, detail?.thumbnail,
-    card?.photos, card?.images, card?.image, card?.image_url,
+    detail?.images, detail?.image, detail?.photo, detail?.image_url, detail?.photo_url, detail?.thumbnail,
+    card?.photos, card?.images, card?.image, card?.photo, card?.image_url, card?.photo_url,
     card?.thumbnail, card?.thumbnail_url, card?.picture
   ];
   const image = imageCandidates.map(candidate => findImageUrl(candidate)).find(Boolean) || null;
@@ -257,4 +258,4 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
   };
 }
 
-module.exports = { fetchBasalamBooth, parseBoothUrl, mapProduct, safeImage, findImageUrl };
+module.exports = { fetchBasalamBooth, parseBoothUrl, mapProduct, safeImage, findImageUrl, getJson };
