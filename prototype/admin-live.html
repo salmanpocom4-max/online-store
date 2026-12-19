@@ -1802,6 +1802,7 @@ function updateBulkImportSelectionUI(){
  const count=bulkImportSelectedRows.size;
  $('bulkImportSelectionCount').textContent=count+' محصول انتخاب شده';
  $('commitBulkImportButton').disabled=!bulkImportPreview||count===0;
+ $('saveBulkImportDraftButton').disabled=!bulkImportPreview;
 }
 $('bulkImportPreview').addEventListener('input',event=>{
  const optionField=event.target.closest('[data-bulk-variant-option]');
@@ -1841,6 +1842,60 @@ $('clearBulkImportSelectionButton').addEventListener('click',()=>{
  bulkImportSelectedRows.clear();
  $('bulkImportPreview').querySelectorAll('.bulk-import-row-select').forEach(input=>{input.checked=false;});
  updateBulkImportSelectionUI();
+});
+
+function updateBulkImportDraftButtons(){
+ const selected=Boolean($('bulkImportDraftSelect').value);
+ $('loadBulkImportDraftButton').disabled=!selected;
+ $('deleteBulkImportDraftButton').disabled=!selected;
+}
+async function loadBulkImportDraftList(selectedId){
+ try{
+  const result=await request('/api/admin/product-imports/drafts');
+  const select=$('bulkImportDraftSelect');
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  select.innerHTML='<option value="">پیش‌نویسی انتخاب نشده است</option>'+result.items.map(item=>'<option value="'+item.id+'">'+safe(bulkImportSources[item.source]||item.source)+' — '+item.item_count+' محصول — '+safe(new Date(item.updated_at).toLocaleDateString('fa-IR'))+'</option>').join('');
+  if(selectedId)select.value=String(selectedId);
+  updateBulkImportDraftButtons();
+  if(!result.items.length)showStatus('bulkImportStatus','هنوز پیش‌نویس ذخیره‌شده‌ای وجود ندارد.');
+ }catch(error){showStatus('bulkImportStatus','دریافت فهرست پیش‌نویس‌ها انجام نشد: '+error.message);}
+}
+$('bulkImportDraftSelect').addEventListener('change',updateBulkImportDraftButtons);
+$('refreshBulkImportDraftsButton').addEventListener('click',()=>loadBulkImportDraftList());
+$('saveBulkImportDraftButton').addEventListener('click',async()=>{
+ if(!bulkImportPreview)return;
+ const editedItems=bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean);
+ $('saveBulkImportDraftButton').disabled=true;
+ try{
+  const result=await request('/api/admin/product-imports/drafts',{method:'POST',body:JSON.stringify({
+   source:$('bulkImportSource').value,items:bulkImportRows,selected_rows:Array.from(bulkImportSelectedRows).sort((a,b)=>a-b),
+   edited_items:editedItems,import_token:bulkImportImportToken
+  })});
+  showStatus('bulkImportStatus',result.message);
+  await loadBulkImportDraftList(result.draft.id);
+ }catch(error){showStatus('bulkImportStatus','ذخیره پیش‌نویس انجام نشد: '+error.message);}
+ finally{$('saveBulkImportDraftButton').disabled=!bulkImportPreview;}
+});
+$('loadBulkImportDraftButton').addEventListener('click',async()=>{
+ const id=$('bulkImportDraftSelect').value;if(!id)return;
+ try{
+  const result=await request('/api/admin/product-imports/drafts/'+encodeURIComponent(id));
+  $('bulkImportSource').value=result.source;
+  $('basalamBoothImportFields').classList.toggle('hidden',result.source!=='basalam');
+  bulkImportRows=result.items.map(({row,duplicate,possible_duplicate,possible_duplicates,action,...item})=>item);
+  bulkImportImportToken=result.import_token;bulkImportPreview=result;
+  $('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';
+  renderBulkImportPreview(result);
+  showStatus('bulkImportStatus','پیش‌نویس ذخیره‌شده بازیابی شد؛ ویرایش‌ها و انتخاب‌های قبلی حفظ شده‌اند.');
+ }catch(error){showStatus('bulkImportStatus','بازیابی پیش‌نویس انجام نشد: '+error.message);}
+});
+$('deleteBulkImportDraftButton').addEventListener('click',async()=>{
+ const id=$('bulkImportDraftSelect').value;if(!id)return;
+ if(!confirm('این پیش‌نویس ذخیره‌شده حذف شود؟ محصولات فروشگاه حذف یا تغییر نمی‌کنند.'))return;
+ try{
+  const result=await request('/api/admin/product-imports/drafts/'+encodeURIComponent(id),{method:'DELETE'});
+  showStatus('bulkImportStatus',result.message);await loadBulkImportDraftList();
+ }catch(error){showStatus('bulkImportStatus','حذف پیش‌نویس انجام نشد: '+error.message);}
 });
 $('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
