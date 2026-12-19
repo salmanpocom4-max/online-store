@@ -655,6 +655,33 @@ app.delete('/api/admin/products/:id', requireAdmin, allowRoles('owner', 'manager
 });
 
 
+app.get('/api/admin/notification-templates', requireAdmin, allowRoles('owner','manager'), async (_req,res) => {
+  try {
+    const result=await pool.query('SELECT id,event_key,channel,subject,body,is_active,updated_at FROM notification_templates ORDER BY channel,event_key');
+    res.json({items:result.rows});
+  } catch (_error) { res.status(503).json({error:'دریافت تنظیمات پیام‌ها ناموفق بود.'}); }
+});
+
+app.patch('/api/admin/notification-templates/:id', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  if(!validPositiveId(req.params.id)) return res.status(400).json({error:'شناسه پیام معتبر نیست.'});
+  if(!req.body || typeof req.body.is_active!=='boolean') return res.status(400).json({error:'وضعیت فعال یا غیرفعال را مشخص کن.'});
+  const client=await pool.connect().catch(()=>null);
+  if(!client) return res.status(503).json({error:'پایگاه داده موقتاً در دسترس نیست.'});
+  try {
+    await client.query('BEGIN');
+    const updated=await client.query('UPDATE notification_templates SET is_active=$1,updated_at=NOW() WHERE id=$2 RETURNING id,event_key,channel,subject,body,is_active,updated_at',[req.body.is_active,req.params.id]);
+    if(!updated.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'قالب پیام پیدا نشد.'});}
+    let cancelled=0;
+    if(!req.body.is_active){
+      const stopped=await client.query("UPDATE notification_outbox SET status='cancelled',last_error='قالب پیام توسط مدیر غیرفعال شد' WHERE event_key=$1 AND channel=$2 AND status IN ('queued','failed') RETURNING id",[updated.rows[0].event_key,updated.rows[0].channel]);
+      cancelled=stopped.rowCount;
+    }
+    await client.query('COMMIT');
+    res.json({item:updated.rows[0],cancelled_pending:cancelled,message:req.body.is_active?'قالب پیام فعال شد.':'قالب پیام غیرفعال شد و پیام‌های در صف نیز متوقف شدند.'});
+  } catch(_error){await client.query('ROLLBACK');res.status(503).json({error:'تغییر وضعیت پیام ناموفق بود.'});}
+  finally{client.release();}
+});
+
 const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
 const orderTransitions = {
   pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
