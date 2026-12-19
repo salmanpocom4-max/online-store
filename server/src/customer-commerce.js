@@ -129,6 +129,44 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
   router.get('/api/customer/me', requireCustomer, (req, res) => res.json({ customer: req.customer }));
 
+  router.get('/api/customer/wishlist', requireCustomer, async (req,res)=>{
+    try{
+      const result=await pool.query(
+        `SELECT p.id,p.name,p.slug,p.sku,p.price_toman,p.image_url,p.stock_quantity,p.is_active,
+                p.category_id,c.name AS category_name
+         FROM customer_wishlist w JOIN products p ON p.id=w.product_id
+         LEFT JOIN categories c ON c.id=p.category_id
+         WHERE w.customer_id=$1 AND p.is_active=TRUE
+         ORDER BY w.created_at DESC,w.id DESC`,
+        [req.customer.id]
+      );
+      res.json({items:result.rows});
+    }catch(_error){res.status(503).json({error:'دریافت علاقه‌مندی‌ها ناموفق بود.'});}
+  });
+
+  router.post('/api/customer/wishlist', requireCustomer, async (req,res)=>{
+    const productId=Number(req.body&&req.body.product_id);
+    if(!Number.isSafeInteger(productId)||productId<1)return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
+    try{
+      const product=await pool.query('SELECT id FROM products WHERE id=$1 AND is_active=TRUE',[productId]);
+      if(!product.rowCount)return res.status(404).json({error:'محصول فعال پیدا نشد.'});
+      const result=await pool.query(
+        'INSERT INTO customer_wishlist(customer_id,product_id) VALUES($1,$2) ON CONFLICT(customer_id,product_id) DO NOTHING RETURNING id',
+        [req.customer.id,productId]
+      );
+      res.status(result.rowCount?201:200).json({ok:true,added:!!result.rowCount});
+    }catch(_error){res.status(503).json({error:'ثبت علاقه‌مندی ناموفق بود.'});}
+  });
+
+  router.delete('/api/customer/wishlist/:productId', requireCustomer, async (req,res)=>{
+    if(!/^[1-9]\\d*$/.test(req.params.productId))return res.status(400).json({error:'شناسه محصول معتبر نیست.'});
+    try{
+      await pool.query('DELETE FROM customer_wishlist WHERE customer_id=$1 AND product_id=$2',[req.customer.id,req.params.productId]);
+      res.json({ok:true,removed:true});
+    }catch(_error){res.status(503).json({error:'حذف علاقه‌مندی ناموفق بود.'});}
+  });
+
+
   router.get('/api/customer/addresses', requireCustomer, async (req, res) => {
     try {
       const result = await pool.query(
