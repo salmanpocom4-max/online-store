@@ -452,6 +452,7 @@ $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  if(kind==='variants'){await loadVariants();return}
   if(kind==='reports'){await loadReports();return}
+  if(kind==='notifications'){await loadNotificationTemplates();return}
  showStatus('dataStatus','در حال دریافت '+labels[kind]+'...');
  try{
   const inventoryQuery=kind==='inventory'?'?q='+encodeURIComponent($('inventorySearch').value.trim())+'&threshold='+encodeURIComponent($('inventoryThreshold').value||'5')+'&low_stock='+($('inventoryLowOnly').checked?'true':'false'):'';
