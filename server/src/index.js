@@ -20,6 +20,7 @@ const createCustomerCommerceRouter = require('./customer-commerce');
 const createShippingQuotesRouter = require('./shipping-quotes');
 const createAnalyticsAdminRouter = require('./analytics-admin');
 const createAdminManagementRouter = require('./admin-management');
+const createInventoryCountsRouter = require('./inventory-counts');
 const { enqueueOrderNotification } = require('./notification-queue');
 
 const app = express();
@@ -1384,6 +1385,7 @@ app.use(createCustomerCommerceRouter({ pool }));
 app.use(createShippingQuotesRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 app.use(createAnalyticsAdminRouter({ pool, requireAdmin, allowRoles }));
 app.use(createAdminManagementRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
+app.use(createInventoryCountsRouter({ pool, requireAdmin, allowRoles, validPositiveId }));
 
 app.use((_req, res) => res.status(404).json({ error: 'مسیر موردنظر پیدا نشد.' }));
 
