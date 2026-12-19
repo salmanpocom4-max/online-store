@@ -294,7 +294,7 @@
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
 <section id="supplierSyncPanel" class="sub-card" style="margin-top:14px">
  <h3 style="font-size:15px;margin-top:0">اتصال دائمی غرفه و به‌روزرسانی خودکار</h3>
- <p class="muted">لینک غرفه عمومی باسلام را ثبت کن. سیستم در زمان‌بندی انتخابی، قیمت محصولات را با ضریب تعیین‌شده به‌روزرسانی و محصولات تازه را اضافه می‌کند. موجودی فروشگاه را تغییر نمی‌دهد و هیچ محصولی را حذف نمی‌کند. قیمت‌های قبلی هر بار از نو محاسبه می‌شوند؛ افزایش تکراری روی قیمت فروشگاه انجام نمی‌شود.</p>
+ <p class="muted">لینک غرفه عمومی باسلام را ثبت کن. سیستم همه محصولات غرفه را به‌صورت صفحه‌بندی‌شده بررسی می‌کند؛ اگر تعداد محصولات زیاد باشد، ادامه کار به‌طور خودکار در نوبت‌های پی‌درپی انجام می‌شود و محدودیت دائمی برای تعداد کل محصولات وجود ندارد. قیمت‌ها با ضریب تعیین‌شده به‌روزرسانی می‌شوند. موجودی فروشگاه تغییر نمی‌کند و هیچ محصولی حذف نمی‌شود. قیمت‌های قبلی هر بار از نو محاسبه می‌شوند؛ افزایش تکراری روی قیمت فروشگاه انجام نمی‌شود.</p>
  <div class="grid">
   <label class="field">لینک غرفه باسلام<input id="supplierSyncBoothUrl" type="url" maxlength="500" placeholder="https://basalam.com/motortaybad"></label>
   <label class="field">درصد افزایش قیمت<input id="supplierSyncMarkup" type="number" min="0" max="200" step="0.5" value="15"></label>
@@ -1890,7 +1890,7 @@ $('supplierSyncConnections').addEventListener('click',async event=>{
   }else if(button.dataset.supplierSyncNow){
    button.disabled=true;showStatus('supplierSyncStatus','در حال دریافت و به‌روزرسانی محصولات غرفه...');
    const result=await request('/api/admin/supplier-sync/connections/'+id+'/sync-now',{method:'POST',body:'{}'});
-   showStatus('supplierSyncStatus',result.message+' محصولات تازه: '+result.result.created+' | قیمت‌های تغییرکرده: '+result.result.updated+' | قیمت‌های بدون تغییر: '+result.result.unchanged+' | تنوع‌های به‌روزشده: '+result.result.variants_updated+(result.result.truncated?' | توجه: تعداد غرفه بیش از سقف ۵۰۰ محصول است.':''));
+   showStatus('supplierSyncStatus',result.message+' محصولات تازه: '+result.result.created+' | قیمت‌های تغییرکرده: '+result.result.updated+' | قیمت‌های بدون تغییر: '+result.result.unchanged+' | تنوع‌های به‌روزشده: '+result.result.variants_updated+(result.result.truncated?' | ادامه محصولات باقی‌مانده به‌صورت خودکار در نوبت‌های بعدی انجام می‌شود.':''));
   }else if(button.dataset.supplierToggle){
    const card=button.closest('div[style*="border:1px solid"]'),active=button.textContent.trim()==='توقف موقت';
    const result=await request('/api/admin/supplier-sync/connections/'+id,{method:'PATCH',body:JSON.stringify({is_active:!active})});showStatus('supplierSyncStatus',result.message);
