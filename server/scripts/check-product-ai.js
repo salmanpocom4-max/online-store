@@ -41,7 +41,8 @@ assert.equal(request.contents[0].parts[0].text.includes('چراغ جلو موت�
 assert.deepEqual(request.contents[0].parts[1].inlineData, { mimeType: 'image/jpeg', data: 'YWJj' });
 assert.equal(request.generationConfig.responseMimeType, 'application/json');
 assert.equal(GEMINI_MODEL, 'gemini-3.5-flash-lite');
-assert.equal(JSON.stringify(request).includes('purchase cost'), false);
+assert.equal(JSON.stringify(request).includes('"purchase_cost"'), false);
+assert.equal(JSON.stringify(request).includes('"profit_margin"'), false);
 
 const parsed = parseGeminiResponse({
   candidates: [{ content: { parts: [{ text: '{"name":"نمونه محصول","description":"توضیح"}' }] } }]
