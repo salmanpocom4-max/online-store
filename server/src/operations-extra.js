@@ -235,7 +235,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
       const rr=await client.query('SELECT id,order_id,status FROM return_requests WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!rr.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'درخواست مرجوعی پیدا نشد.'});}
       if(rr.rows[0].status!=='approved'){await client.query('ROLLBACK');return res.status(409).json({error:'فقط درخواست تأییدشده و دریافت‌نشده قابل ثبت دریافت فیزیکی است.'});}
-      const lines=await client.query('SELECT rri.id,rri.quantity,oi.product_id,oi.variant_id,oi.product_name_snapshot FROM return_request_items rri JOIN order_items oi ON oi.id=rri.order_item_id WHERE rri.return_request_id=$1 FOR UPDATE',[req.params.id]);
+      const lines=await client.query('SELECT rri.id,rri.quantity,oi.product_id,oi.variant_id,oi.product_name_snapshot,oi.cost_unit_price_snapshot_toman FROM return_request_items rri JOIN order_items oi ON oi.id=rri.order_item_id WHERE rri.return_request_id=$1 FOR UPDATE',[req.params.id]);
       if(!lines.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'اقلام مرجوعی پیدا نشدند.'});}
       for(const line of lines.rows){
         if(restock){
@@ -247,7 +247,7 @@ module.exports = function createOperationsRouter({ pool, requireAdmin, allowRole
             await client.query('INSERT INTO stock_movements(product_id,admin_id,order_id,movement_type,quantity_change,note) VALUES($1,$2,$3,\'return\',$4,$5)',[line.product_id,req.admin.sub,rr.rows[0].order_id,line.quantity,'بازگشت کالای مرجوعی '+req.params.id]);
           }else{throw Object.assign(new Error('محصول اصلی برای ثبت ورود به انبار پیدا نشد: '+line.product_name_snapshot),{status:409});}
         }
-        await client.query('UPDATE return_request_items SET received_quantity=quantity,resolution=$1 WHERE id=$2',[resolution,line.id]);
+        await client.query('UPDATE return_request_items SET received_quantity=quantity,resolution=$1,restocked_cost_credit_toman=$2 WHERE id=$3',[resolution,restock&&line.cost_unit_price_snapshot_toman!==null?Number(line.cost_unit_price_snapshot_toman)*Number(line.quantity):0,line.id]);
       }
       const updated=await client.query('UPDATE return_requests SET status=\'received\',received_by=$1,received_at=NOW(),restocked_at=CASE WHEN $2 THEN NOW() ELSE NULL END,updated_at=NOW() WHERE id=$3 RETURNING id,status,received_at,restocked_at',[req.admin.sub,restock,req.params.id]);
       await client.query('COMMIT');await audit(req,'return.receive','return_request',req.params.id,{...updated.rows[0],restocked:restock,resolution});
