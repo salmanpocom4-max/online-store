@@ -1333,6 +1333,15 @@ app.post('/api/admin/inventory/:productId/movements', requireAdmin, allowRoles('
        RETURNING id, movement_type, quantity_change, note, created_at`,
       [req.params.productId, req.admin.sub, type, change, note ? note.trim() : null]
     );
+    if (type === 'adjustment') {
+      await client.query(
+        'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+        [req.admin.sub,'inventory.adjustment','product',String(req.params.productId),
+          JSON.stringify({stock_quantity:product.rows[0].stock_quantity}),
+          JSON.stringify({stock_quantity:nextStock,quantity_change:change,note:note.trim(),movement_id:movement.rows[0].id}),
+          req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
+      );
+    }
     await client.query('COMMIT');
     res.status(201).json({
       item: movement.rows[0],
