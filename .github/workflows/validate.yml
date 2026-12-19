@@ -43,7 +43,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
-          const files = ['prototype/admin-live.html', 'prototype/admin-model-2.html'];
+          const files = ['prototype/admin-live.html', 'prototype/admin-model-2.html', 'prototype/product-detail-admin.html'];
           for (const file of files) {
             const html = fs.readFileSync(file, 'utf8');
             const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
