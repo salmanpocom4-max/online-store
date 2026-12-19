@@ -303,7 +303,7 @@ assert.match(productImports, /\/api\/admin\/product-imports\/preview/);
 assert.match(productImports, /\/api\/admin\/product-imports\/commit/);
 assert.match(productImports, /\/api\/admin\/product-imports\/drafts/);
 assert.match(productImports, /expires_at>NOW\(\)/);
-assert.match(productImports, /draft\.admin_id/);
+assert.match(productImports, /WHERE id=\$1 AND admin_id=\$2 AND expires_at>NOW\(\)/);
 assert.match(productImports, /draft_items: draftItems/);
 assert.match(serverIndex, /product-imports\/drafts', express\.json\(\{ limit: '5mb' \}\)/);
 assert.match(importDraftMigration, /CREATE TABLE IF NOT EXISTS product_import_drafts/);
