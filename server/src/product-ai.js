@@ -1,5 +1,7 @@
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent';
 
 function hasImageSignature(buffer, mimeType) {
   if (!Buffer.isBuffer(buffer)) return false;
@@ -45,6 +47,37 @@ function parseAssistantContent(content) {
   return normalizeSuggestion(JSON.parse(unfenced));
 }
 
+function buildGeminiRequest({ prompt, categories, brands, image }) {
+  const instruction = [
+    'You create a cautious Persian ecommerce product draft from user-provided text and/or a product photo.',
+    'Return ONLY a JSON object with keys: name, slug, description, country_of_origin, technical_code, category_name, brand_name, attributes, missing_information.',
+    'Write name, description, and attribute names/values in Persian. slug may use lowercase Latin letters, digits, Persian letters, hyphens, and underscores.',
+    'Never invent a model, compatibility, dimensions, material, country, technical code, brand, or any factual specification not clearly supported by the image or user text.',
+    'If a fact is uncertain, leave its field empty and mention it in missing_information.',
+    'Use category_name and brand_name only when they clearly match one of the supplied choices; otherwise leave them empty.',
+    'Do not generate price, stock, purchase cost, profit, discounts, customer information, or image URLs.',
+    'Keep description factual, useful, concise, and free of unsupported promises.',
+    'Available categories: ' + JSON.stringify(categories),
+    'Available brands: ' + JSON.stringify(brands),
+    'User notes: ' + (prompt || 'No additional notes.')
+  ].join('\n');
+  const parts = [{ text: instruction }];
+  if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
+  return {
+    contents: [{ role: 'user', parts }],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 1800 }
+  };
+}
+
+function parseGeminiResponse(payload) {
+  const parts = payload && payload.candidates && payload.candidates[0] &&
+    payload.candidates[0].content && payload.candidates[0].content.parts;
+  const content = Array.isArray(parts)
+    ? parts.filter(part => part && typeof part.text === 'string').map(part => part.text).join('\n')
+    : '';
+  return parseAssistantContent(content);
+}
+
 function createProductAiRouter({ requireAdmin, allowRoles }) {
   const express = require('express');
   const multer = require('multer');
@@ -72,13 +105,8 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
       next();
     }),
     async (req, res) => {
-      const apiKey = process.env.PRODUCT_AI_API_KEY;
-      const endpoint = process.env.PRODUCT_AI_API_URL || 'https://api.openai.com/v1/chat/completions';
-      const model = process.env.PRODUCT_AI_MODEL || 'gpt-4o-mini';
-      if (!apiKey) return res.status(503).json({ error: 'سرویس هوش مصنوعی هنوز برای سرور تنظیم نشده است.' });
-      let endpointUrl;
-      try { endpointUrl = new URL(endpoint); } catch { return res.status(503).json({ error: 'نشانی سرویس هوش مصنوعی معتبر نیست.' }); }
-      if (endpointUrl.protocol !== 'https:') return res.status(503).json({ error: 'نشانی سرویس هوش مصنوعی باید امن (HTTPS) باشد.' });
+      const apiKey = process.env.PRODUCT_AI_API_KEY || process.env.GEMINI_API_KEY;
+      if (!apiKey) return res.status(503).json({ error: 'کلید سرویس رایگان هوش مصنوعی هنوز روی سرور تنظیم نشده است.' });
 
       const prompt = cleanText(req.body.prompt, 1200);
       if (!prompt && !req.file) return res.status(400).json({ error: 'عکس یا توضیح محصول را ارسال کن.' });
@@ -91,56 +119,42 @@ function createProductAiRouter({ requireAdmin, allowRoles }) {
       try { brands = JSON.parse(cleanText(req.body.brands, 4000)); } catch {}
       if (!Array.isArray(categories)) categories = [];
       if (!Array.isArray(brands)) brands = [];
-      categories = categories.filter(x => typeof x === 'string').slice(0, 200);
-      brands = brands.filter(x => typeof x === 'string').slice(0, 200);
+      categories = categories.filter(x => typeof x === 'string').map(x => cleanText(x, 120)).filter(Boolean).slice(0, 100);
+      brands = brands.filter(x => typeof x === 'string').map(x => cleanText(x, 120)).filter(Boolean).slice(0, 100);
 
-      const instruction = [
-        'You create a cautious Persian ecommerce product draft from user-provided text and/or a product photo.',
-        'Return ONLY a JSON object with keys: name, slug, description, country_of_origin, technical_code, category_name, brand_name, attributes, missing_information.',
-        'Write name, description, and attribute names/values in Persian. slug may use lowercase Latin letters, digits, Persian letters, hyphens, and underscores.',
-        'Never invent a model, compatibility, dimensions, material, country, technical code, brand, or any factual specification not clearly supported by the image or user text.',
-        'If a fact is uncertain, leave its field empty and mention it in missing_information.',
-        'Use category_name and brand_name only when they clearly match one of the supplied choices; otherwise leave them empty.',
-        'Do not generate price, stock, purchase cost, discounts, or image URLs.',
-        'Keep description factual, useful, concise, and free of unsupported promises.',
-        'Available categories: ' + JSON.stringify(categories),
-        'Available brands: ' + JSON.stringify(brands)
-      ].join('\n');
-      const messageContent = [{ type: 'text', text: instruction + '\n\nUser notes: ' + (prompt || 'No additional notes.') }];
-      if (req.file) {
-        messageContent.push({
-          type: 'image_url',
-          image_url: { url: 'data:' + req.file.mimetype + ';base64,' + req.file.buffer.toString('base64'), detail: 'high' }
-        });
-      }
+      const body = buildGeminiRequest({
+        prompt,
+        categories,
+        brands,
+        image: req.file ? { mimeType: req.file.mimetype, data: req.file.buffer.toString('base64') } : null
+      });
       try {
-        const response = await fetch(endpointUrl, {
+        const response = await fetch(GEMINI_ENDPOINT, {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model,
-            temperature: 0.2,
-            response_format: { type: 'json_object' },
-            messages: [
-              { role: 'system', content: 'You are a careful product catalog assistant. Never invent product facts. Respond only with valid JSON.' },
-              { role: 'user', content: messageContent }
-            ]
-          }),
+          headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
           signal: AbortSignal.timeout(45000)
         });
         if (!response.ok) {
-          const status = response.status;
-          return res.status(status === 429 ? 503 : 502).json({ error: status === 429 ? 'سرویس هوش مصنوعی فعلاً شلوغ است؛ کمی بعد دوباره تلاش کن.' : 'سرویس هوش مصنوعی پاسخ موفق نداد.' });
+          if (response.status === 429) {
+            return res.status(503).json({ error: 'سهمیه رایگان فعلاً تمام شده یا سرویس شلوغ است. هیچ مسیر پولی فعال نمی‌شود؛ بعداً دوباره تلاش کن.' });
+          }
+          if (response.status === 403) {
+            return res.status(503).json({ error: 'این کلید به سهمیه رایگان دسترسی ندارد. برای جلوگیری از هزینه، سرویس متوقف شد و پرداخت فعال نمی‌شود.' });
+          }
+          if (response.status === 400 || response.status === 404) {
+            return res.status(503).json({ error: 'سرویس رایگان یا مدل در دسترس نیست؛ هیچ جایگزین پولی استفاده نمی‌شود.' });
+          }
+          return res.status(502).json({ error: 'سرویس هوش مصنوعی پاسخ موفق نداد.' });
         }
         const payload = await response.json();
-        const raw = payload && payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content;
-        const suggestion = parseAssistantContent(raw);
+        const suggestion = parseGeminiResponse(payload);
         if (!suggestion.name && !suggestion.description && !Object.keys(suggestion.attributes).length) {
           return res.status(502).json({ error: 'اطلاعات کافی برای ساخت پیشنهاد پیدا نشد؛ توضیح بیشتری وارد کن.' });
         }
         return res.json({ suggestion });
       } catch (error) {
-        return res.status(502).json({ error: error && error.name === 'TimeoutError' ? 'پاسخ هوش مصنوعی بیش از حد طول کشید؛ دوباره تلاش کن.' : 'ارتباط با سرویس هوش مصنوعی برقرار نشد یا پاسخ آن قابل‌خواندن نبود.' });
+        return res.status(502).json({ error: error && error.name === 'TimeoutError' ? 'پاسخ هوش مصنوعی بیش از حد طول کشید؛ دوباره تلاش کن.' : 'ارتباط با سرویس رایگان هوش مصنوعی برقرار نشد یا پاسخ آن قابل‌خواندن نبود.' });
       }
     }
   );
@@ -151,3 +165,6 @@ module.exports = createProductAiRouter;
 module.exports.hasImageSignature = hasImageSignature;
 module.exports.normalizeSuggestion = normalizeSuggestion;
 module.exports.parseAssistantContent = parseAssistantContent;
+module.exports.buildGeminiRequest = buildGeminiRequest;
+module.exports.parseGeminiResponse = parseGeminiResponse;
+module.exports.GEMINI_MODEL = GEMINI_MODEL;
