@@ -15,63 +15,44 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check public booth and product endpoints
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test the actual importer against the public booth
         run: |
           node <<'NODE'
-          const base = 'https://core.basalam.com/api_v2';
-          const services = 'https://services.basalam.com/web/v1';
-          const headers = {
-            accept: 'application/json',
-            'accept-language': 'fa-IR,fa;q=0.9,en;q=0.8',
-            origin: 'https://basalam.com',
-            referer: 'https://basalam.com/',
-            'user-agent': 'Mozilla/5.0 (compatible; OnlineStoreBasalamSmoke/1.0)'
-          };
-          async function get(url) {
-            const response = await fetch(url, {headers, redirect: 'error', signal: AbortSignal.timeout(15000)});
-            if (!response.ok) throw new Error(new URL(url).host + ' returned HTTP ' + response.status);
-            return response.json();
-          }
+          const assert = require('node:assert/strict');
+          const { fetchBasalamBooth } = require('./server/src/basalam-public-import');
           (async () => {
-            const vendor = await get(base + '/vendor/identifier/motortaybad');
-            if (String(vendor.identifier || '').toLowerCase() !== 'motortaybad') {
-              throw new Error('Public booth lookup returned an unexpected identifier.');
+            const result = await fetchBasalamBooth('https://basalam.com/motortaybad', { limit: 30 });
+            assert.equal(result.vendor.identifier, 'motortaybad');
+            assert.ok(result.items.length > 0, 'No public products were extracted');
+            assert.ok(result.items.some(item => item.image_url), 'No product image URL was extracted from the sample');
+            assert.ok(result.items.some(item => item.variants.length > 0), 'No product variants were extracted from the sample');
+            for (const item of result.items) {
+              assert.ok(Number.isSafeInteger(item.price_toman) && item.price_toman >= 0);
+              assert.equal(item.stock_quantity, 0, 'Imported product stock must stay zero');
+              for (const variant of item.variants) {
+                assert.ok(Number.isSafeInteger(variant.price_toman) && variant.price_toman >= 0);
+                assert.equal(variant.stock_quantity, 0, 'Imported variant stock must stay zero');
+                assert.ok(Object.keys(variant.option_values).length > 0);
+              }
             }
             console.log(JSON.stringify({
-              stage: 'vendor',
-              identifier: vendor.identifier,
-              title: vendor.title,
-              product_count: vendor.product_count
+              booth: result.vendor.name,
+              booth_product_count: result.booth_product_count,
+              sampled_and_extracted: result.extracted_count,
+              products_with_images: result.items.filter(item => item.image_url).length,
+              products_with_variants: result.variant_product_count,
+              variants_extracted: result.items.reduce((sum, item) => sum + item.variants.length, 0),
+              detail_failures: result.detail_failures,
+              truncated_for_test: result.truncated
             }));
-            const query = new URLSearchParams({
-              sort: 'newest', from: '0', size: '30', 'filters.vendorIdentifier': 'motortaybad'
-            });
-            const search = await get(services + '/search/product/search?' + query);
-            const products = Array.isArray(search.products) ? search.products : [];
-            console.log(JSON.stringify({
-              stage: 'search',
-              total: search.meta?.count ?? null,
-              returned: products.length,
-              sample_ids: products.slice(0, 3).map(p => p.id)
-            }));
-            if (!products.length) throw new Error('The public booth search returned no product cards.');
-            const details = [];
-            for (const card of products.slice(0, 30)) {
-              const detail = await get(base + '/product/' + Number(card.id));
-              const variants = Array.isArray(detail.variants) ? detail.variants : [];
-              details.push({
-                id: detail.id,
-                title_present: Boolean(detail.title),
-                price_present: detail.price != null,
-                photos: Array.isArray(detail.photos) ? detail.photos.length : 0,
-                variants: variants.length,
-                first_variant_keys: variants[0] ? Object.keys(variants[0]) : [],
-                first_variant_properties: variants[0]?.properties?.[0] ?? null
-              });
-            }
-            console.log(JSON.stringify({stage: 'product_details_sample', checked: details.length, details}));
           })().catch(error => {
-            console.error('Basalam live smoke test failed:', error.message);
+            console.error('Actual Basalam importer smoke test failed:', error.message);
             process.exitCode = 1;
           });
           NODE
