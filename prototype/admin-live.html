@@ -69,7 +69,7 @@
 <section class="panel hidden" id="workspace">
 <h2>۳. اطلاعات فروشگاه</h2>
 <div class="nav" id="dataNav">
-<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button><button data-kind="notifications">پیام‌ها</button>
+<button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="reports">گزارش‌ها</button><button data-kind="variants">تنوع محصولات</button><button data-kind="notifications">پیام‌ها</button><button data-kind="admins" id="adminsNavButton" class="hidden">کارکنان و دسترسی‌ها</button>
 </div>
 <div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="notificationTools" class="panel hidden">
 <h2>مدیریت پیام‌ها و اعلان‌ها</h2>
@@ -95,6 +95,27 @@
 <div class="actions" style="margin-top:16px"><button type="button" id="loadNotificationAuditButton" class="secondary">مشاهده سابقه فعالیت مدیران</button></div>
 <div id="notificationAuditStatus" class="status">سابقه تغییرات مدیریتی هنوز بارگذاری نشده است.</div>
 <div id="notificationAuditList" style="display:grid;gap:8px"></div>
+</section>
+<section id="adminManagementTools" class="panel hidden">
+<h2>مدیریت کارکنان و سطح دسترسی</h2>
+<p class="muted">این بخش فقط برای مدیر اصلی قابل استفاده است. هر کارمند حساب جداگانه دارد و تغییرات در سابقه مدیریتی ثبت می‌شوند.</p>
+<div style="border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px">
+<h3 style="font-size:15px;margin:0">افزودن کارمند</h3>
+<div class="grid">
+<label class="field">نام و نام خانوادگی<input id="newAdminName" maxlength="160" autocomplete="off"></label>
+<label class="field">شماره موبایل<input id="newAdminPhone" maxlength="20" inputmode="tel" autocomplete="off"></label>
+<label class="field">نقش<select id="newAdminRole"><option value="manager">مدیر مجموعه</option><option value="catalog">مدیر کالا</option><option value="orders">مدیر سفارش‌ها</option><option value="warehouse">انباردار</option><option value="support">پشتیبانی</option><option value="owner">مدیر اصلی</option></select></label>
+<label class="field">رمز عبور اولیه<input id="newAdminPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="حداقل ۱۲ نویسه"></label>
+</div>
+<div class="actions"><button type="button" id="createAdminButton">ایجاد حساب کارمند</button><button type="button" id="reloadAdminsButton" class="secondary">به‌روزرسانی فهرست</button></div>
+<div id="adminManagementStatus" class="status">برای دریافت فهرست کارکنان، دکمه به‌روزرسانی را بزن.</div>
+</div>
+<h3 style="font-size:15px;margin-top:18px">حساب‌های کارکنان</h3>
+<div id="adminsList" style="display:grid;gap:10px"></div>
+<h3 style="font-size:15px;margin-top:18px">سوابق فعالیت مدیران</h3>
+<div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">دریافت ۵۰ فعالیت اخیر</button></div>
+<div id="adminActivityStatus" class="status">سابقه فعالیت هنوز بارگذاری نشده است.</div>
+<div id="adminActivityList" style="display:grid;gap:8px"></div>
 </section>
 <section id="reportTools" class="panel hidden">
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
@@ -180,7 +201,7 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let token='',kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
+let token='',currentAdmin=null,kind='products',editingCategoryId=null,editingVariantId=null,editingProductId=null,variantProducts=[],productItems=[];
 const labels={products:'محصولات',categories:'دسته‌بندی‌ها',orders:'سفارش‌ها',returns:'درخواست‌های مرجوعی',payments:'پرداخت‌ها',customers:'مشتریان',inventory:'انبار',reports:'گزارش‌ها',variants:'تنوع محصولات',reviews:'دیدگاه‌ها',notifications:'پیام‌ها'};
 const routes={products:'/api/admin/products',categories:'/api/admin/categories',orders:'/api/admin/orders',returns:'/api/admin/returns',payments:'/api/admin/payments',customers:'/api/admin/customers',inventory:'/api/admin/inventory',reviews:'/api/admin/reviews'};
 const reviewStatuses={pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'};
@@ -221,17 +242,17 @@ $('loginButton').addEventListener('click',async()=>{
  showStatus('loginStatus','در حال بررسی اطلاعات ورود...');
  try{
   const d=await request('/api/admin/login',{method:'POST',body:JSON.stringify({phone,password})});
-  token=d.token; $('password').value='';$('workspace').classList.remove('hidden');
+  token=d.token; currentAdmin=d.admin||null; $('password').value='';$('workspace').classList.remove('hidden'); $('adminsNavButton').classList.toggle('hidden',currentAdmin?.role!=='owner');
   $('productTools').classList.remove('hidden');loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
   showStatus('loginStatus','ورود موفق بود. خوش آمدید '+(d.admin?.full_name||'مدیر')+'؛ نقش: '+(d.admin?.role||'—'));
   $('refreshButton').click();
  }catch(e){token='';showStatus('loginStatus','ورود انجام نشد: '+e.message)}
 });
-$('logoutButton').addEventListener('click',()=>{token='';$('workspace').classList.add('hidden');$('password').value='';showStatus('loginStatus','از پنل خارج شدی.');$('tableHead').innerHTML='';$('tableBody').innerHTML=''});
+$('logoutButton').addEventListener('click',async()=>{const hadToken=!!token;try{if(hadToken)await request('/api/admin/logout',{method:'POST'});showStatus('loginStatus','از حساب خارج شدی و نشست‌های این حساب باطل شدند.')}catch(e){showStatus('loginStatus','خروج امن از سرور تأیید نشد: '+e.message+'؛ پنل محلی بسته شد.')}finally{token='';currentAdmin=null;$('workspace').classList.add('hidden');$('password').value='';$('adminsNavButton').classList.add('hidden');$('tableHead').innerHTML='';$('tableBody').innerHTML=''}});
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');$('notificationTools').classList.toggle('hidden',kind!=='notifications');
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');$('reportTools').classList.toggle('hidden',kind!=='reports');$('notificationTools').classList.toggle('hidden',kind!=='notifications');$('adminManagementTools').classList.toggle('hidden',kind!=='admins'); if(kind==='admins'&&token&&currentAdmin?.role==='owner'){loadAdminAccounts();loadAdminActivity()}
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
@@ -1034,6 +1055,69 @@ $('applyBulkPriceButton').addEventListener('click',async()=>{
  try{const r=await request('/api/admin/products/bulk-price',{method:'POST',body:JSON.stringify({product_ids:ids,operation,amount})});showStatus('dataStatus',r.updated_count+' قیمت به‌روزرسانی شد.');$('refreshButton').click()}
  catch(e){showStatus('dataStatus','تغییر قیمت ناموفق بود: '+e.message)}
 });
+
+
+const adminRoleNames={owner:'مدیر اصلی',manager:'مدیر مجموعه',catalog:'مدیر کالا',orders:'مدیر سفارش‌ها',warehouse:'انباردار',support:'پشتیبانی'};
+async function loadAdminAccounts(){
+ showStatus('adminManagementStatus','در حال دریافت فهرست کارکنان...');
+ try{
+  const data=await request('/api/admin/admins');
+  $('adminsList').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');
+   card.style.cssText='border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px';
+   const title=document.createElement('strong');title.textContent=item.full_name+' · '+(adminRoleNames[item.role]||item.role);
+   const meta=document.createElement('div');meta.className='muted';meta.textContent=item.phone+' · '+(item.is_active?'فعال':'غیرفعال')+' · شناسه '+item.id;
+   const actions=document.createElement('div');actions.className='actions';
+   const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='ویرایش نام و نقش';
+   edit.addEventListener('click',async()=>{
+    const name=prompt('نام و نام خانوادگی:',item.full_name);if(name===null)return;
+    const phone=prompt('شماره موبایل:',item.phone);if(phone===null)return;
+    const role=prompt('نقش را وارد کن: owner, manager, catalog, orders, warehouse, support',item.role);if(role===null)return;
+    try{await request('/api/admin/admins/'+item.id,{method:'PATCH',body:JSON.stringify({full_name:name,phone,role})});await loadAdminAccounts();showStatus('adminManagementStatus','اطلاعات کارمند ذخیره شد.')}
+    catch(e){showStatus('adminManagementStatus','ویرایش ناموفق بود: '+e.message)}
+   });
+   const password=document.createElement('button');password.type='button';password.className='secondary';password.textContent='تغییر رمز';
+   password.addEventListener('click',async()=>{
+    const value=prompt('رمز جدید را وارد کن (حداقل ۱۲ نویسه):');if(value===null)return;
+    try{await request('/api/admin/admins/'+item.id,{method:'PATCH',body:JSON.stringify({password:value})});showStatus('adminManagementStatus','رمز عبور تغییر کرد.')}
+    catch(e){showStatus('adminManagementStatus','تغییر رمز ناموفق بود: '+e.message)}
+   });
+   const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';toggle.textContent=item.is_active?'غیرفعال‌کردن':'فعال‌کردن';
+   toggle.addEventListener('click',async()=>{
+    if(!confirm((item.is_active?'حساب این کارمند غیرفعال':'حساب این کارمند فعال')+' شود؟'))return;
+    try{await request('/api/admin/admins/'+item.id,{method:'PATCH',body:JSON.stringify({is_active:!item.is_active})});await loadAdminAccounts();showStatus('adminManagementStatus','وضعیت حساب تغییر کرد.')}
+    catch(e){showStatus('adminManagementStatus','تغییر وضعیت ناموفق بود: '+e.message)}
+   });
+   actions.append(edit,password,toggle);card.append(title,meta,actions);$('adminsList').append(card);
+  });
+  showStatus('adminManagementStatus',(data.items||[]).length+' حساب کاربری دریافت شد.');
+ }catch(e){showStatus('adminManagementStatus','دریافت کارکنان ناموفق بود: '+e.message)}
+}
+$('createAdminButton').addEventListener('click',async()=>{
+ const body={full_name:$('newAdminName').value.trim(),phone:$('newAdminPhone').value.trim(),role:$('newAdminRole').value,password:$('newAdminPassword').value};
+ if(!body.full_name||!body.phone||body.password.length<12){showStatus('adminManagementStatus','نام، شماره موبایل و رمز حداقل ۱۲ نویسه‌ای را وارد کن.');return}
+ if(!confirm('حساب کارمند با نقش «'+(adminRoleNames[body.role]||body.role)+'» ایجاد شود؟'))return;
+ try{await request('/api/admin/admins',{method:'POST',body:JSON.stringify(body)});$('newAdminName').value='';$('newAdminPhone').value='';$('newAdminPassword').value='';await loadAdminAccounts();showStatus('adminManagementStatus','حساب کارمند ساخته شد.')}
+ catch(e){showStatus('adminManagementStatus','ساخت حساب ناموفق بود: '+e.message)}
+});
+$('reloadAdminsButton').addEventListener('click',loadAdminAccounts);
+async function loadAdminActivity(){
+ showStatus('adminActivityStatus','در حال دریافت سوابق...');
+ try{
+  const data=await request('/api/admin/admin-activity?limit=50');
+  $('adminActivityList').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
+   const title=document.createElement('strong');title.textContent=item.action;
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=(item.admin_name||'مدیر نامشخص')+' · '+item.entity_type+' · '+(item.entity_id||'—')+' · '+new Date(item.created_at).toLocaleString('fa-IR');
+   const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px';detail.textContent='قبل: '+JSON.stringify(item.before_data||null)+'\nبعد: '+JSON.stringify(item.after_data||null);
+   card.append(title,meta,detail);$('adminActivityList').append(card);
+  });
+  showStatus('adminActivityStatus',(data.items||[]).length+' سابقه دریافت شد.');
+ }catch(e){showStatus('adminActivityStatus','دریافت سوابق ناموفق بود: '+e.message)}
+}
+$('loadAdminActivityButton').addEventListener('click',loadAdminActivity);
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
