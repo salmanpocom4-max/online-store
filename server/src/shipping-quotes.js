@@ -80,9 +80,18 @@ module.exports = function createShippingQuotesRouter({ pool, requireAdmin, allow
           [carrier||null,tracking||null,trackingUrl||null,req.params.id]
         );
         let notificationQueued=false;
-        if(changed) notificationQueued=await enqueueOrderNotification(client,req.params.id,'order.tracking_updated',{
-          tracking_number:tracking,carrier,tracking_url:trackingUrl,status:updated.rows[0].status
-        });
+        if(changed) {
+          await client.query(
+            'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+            [req.admin.sub,'order.shipment_update','order',String(req.params.id),
+              JSON.stringify({shipping_carrier:previous.shipping_carrier,tracking_number:previous.tracking_number,tracking_url:previous.tracking_url}),
+              JSON.stringify({shipping_carrier:updated.rows[0].shipping_carrier,tracking_number:updated.rows[0].tracking_number,tracking_url:updated.rows[0].tracking_url,shipped_at:updated.rows[0].shipped_at}),
+              req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
+          );
+          notificationQueued=await enqueueOrderNotification(client,req.params.id,'order.tracking_updated',{
+            tracking_number:tracking,carrier,tracking_url:trackingUrl,status:updated.rows[0].status
+          });
+        }
         await client.query('COMMIT');
         res.json({item:updated.rows[0],notification_queued:notificationQueued,message:'اطلاعات ارسال سفارش ثبت شد.'});
       }catch(_error){await client.query('ROLLBACK');res.status(503).json({error:'ثبت اطلاعات ارسال ناموفق بود.'});}
