@@ -283,7 +283,7 @@
 <div class="actions"><button type="button" id="previewBulkImportButton">بررسی و پیش‌نمایش</button><button type="button" id="commitBulkImportButton" class="secondary" disabled>ثبت محصولات تأییدشده</button></div>
 <div id="bulkImportSelectionControls" class="actions" style="display:none;margin-top:10px"><button type="button" id="selectAllBulkImportButton" class="secondary">انتخاب همه محصولات آماده</button><button type="button" id="clearBulkImportSelectionButton" class="secondary">لغو انتخاب همه</button><span id="bulkImportSelectionCount" class="muted" aria-live="polite"></span></div>
 <div id="bulkImportStatus" class="status">هنوز فایلی بررسی نشده است.</div>
-<div id="bulkImportReport" class="panel" style="display:grid;gap:8px;margin-top:12px"></div>
+<div id="bulkImportReport" class="panel" style="display:none;gap:8px;margin-top:12px"></div>
 <div id="bulkImportPreview" class="table-wrap" style="margin-top:12px"></div>
 </section>
 
@@ -1838,7 +1838,7 @@ $('clearBulkImportSelectionButton').addEventListener('click',()=>{
 $('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 $('fetchBasalamBoothButton').addEventListener('click',async()=>{
- const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('bulkImportReport').innerHTML='';$('commitBulkImportButton').disabled=true;
+ const button=$('fetchBasalamBoothButton');button.disabled=true;bulkImportImportToken=null;bulkImportPreview=null;$('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('commitBulkImportButton').disabled=true;
  try{
   showStatus('bulkImportStatus','در حال دریافت فهرست عمومی غرفه از باسلام؛ ممکن است کمی زمان ببرد...');
   const result=await request('/api/admin/product-imports/basalam/preview',{method:'POST',body:JSON.stringify({booth_url:$('basalamBoothUrl').value.trim()})});
@@ -1893,7 +1893,7 @@ $('commitBulkImportButton').addEventListener('click',async()=>{
  if(!confirm('فقط '+selectedRows.length+' محصول انتخاب‌شده ثبت شوند؟'+(reviewCount?'\nتوجه: '+reviewCount+' مورد مشابه پس از بررسی دستی انتخاب شده‌اند.':'')))return;
  $('commitBulkImportButton').disabled=true;
  try{const endpoint=bulkImportImportToken?'/api/admin/product-imports/basalam/commit':'/api/admin/product-imports/commit';const result=await request(endpoint,{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows,import_token:bulkImportImportToken,selected_rows:selectedRows,edited_items:bulkImportDraftItems.map((item,index)=>JSON.stringify(item)===JSON.stringify(bulkImportOriginalItems[index])?null:{row:index+1,item}).filter(Boolean)})});
- showStatus('bulkImportStatus',result.message);$('bulkImportReport').innerHTML=renderBulkImportResultReport(result);bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
+ showStatus('bulkImportStatus',result.message);const reportHtml=renderBulkImportResultReport(result);$('bulkImportReport').innerHTML=reportHtml;$('bulkImportReport').style.display=reportHtml?'grid':'none';bulkImportPreview=null;bulkImportRows=[];bulkImportImportToken=null;bulkImportSelectedRows.clear();$('bulkImportSelectionControls').style.display='none';$('bulkImportText').value='';$('bulkImportPreview').innerHTML='';$('refreshButton').click();}
  catch(error){showStatus('bulkImportStatus','ثبت گروهی انجام نشد: '+error.message);$('commitBulkImportButton').disabled=false;}
 });
 
