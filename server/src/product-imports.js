@@ -29,7 +29,32 @@ function normalizeItem(item, index) {
     try { if (new URL(image).protocol !== 'https:') throw new Error(); }
     catch (_error) { return { error: 'ردیف ' + (index + 1) + ': تصویر باید نشانی HTTPS معتبر داشته باشد.' }; }
   }
-  return { item: { name, sku, slug, price_toman: price, stock_quantity: stock, description, image_url: image } };
+  const variants = [];
+  if (Array.isArray(item.variants)) {
+    if (item.variants.length > 100) return { error: 'ردیف ' + (index + 1) + ': تعداد تنوع‌ها بیش از حد مجاز است.' };
+    for (let variantIndex = 0; variantIndex < item.variants.length; variantIndex++) {
+      const variant = item.variants[variantIndex];
+      const optionValues = variant?.option_values;
+      if (!optionValues || typeof optionValues !== 'object' || Array.isArray(optionValues) ||
+          Object.keys(optionValues).length < 1 || Object.keys(optionValues).length > 20) {
+        return { error: 'ردیف ' + (index + 1) + ': مشخصات یکی از تنوع‌ها معتبر نیست.' };
+      }
+      const safeOptions = {};
+      for (const [key, value] of Object.entries(optionValues)) {
+        const optionKey = cleanText(key, 100), optionValue = cleanText(value, 160);
+        if (!optionKey || !optionValue) return { error: 'ردیف ' + (index + 1) + ': نام یا مقدار تنوع خالی است.' };
+        safeOptions[optionKey] = optionValue;
+      }
+      const variantPrice = Number(variant.price_toman);
+      const variantSku = cleanText(variant.sku, 80) || null;
+      if (!Number.isSafeInteger(variantPrice) || variantPrice < 0) {
+        return { error: 'ردیف ' + (index + 1) + ': قیمت یکی از تنوع‌ها معتبر نیست.' };
+      }
+      variants.push({ sku: variantSku, option_values: safeOptions, price_toman: variantPrice,
+        stock_quantity: 0, image_url: null });
+    }
+  }
+  return { item: { name, sku, slug, price_toman: price, stock_quantity: 0, description, image_url: image, variants } };
 }
 
 function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
@@ -72,7 +97,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       res.json({
         source: 'basalam', vendor: extracted.vendor, total: preview.length,
         booth_product_count: extracted.booth_product_count, truncated: extracted.truncated,
-        variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,
+        variant_product_count: extracted.variant_product_count, detail_failures: extracted.detail_failures,\n        imported_variant_count: items.reduce((sum, item) => sum + (item.variants?.length || 0), 0),
         ready_count: preview.filter(x => !x.duplicate).length,
         duplicate_count: preview.filter(x => x.duplicate).length,
         items: preview, import_token: timestamp + '.' + signature
@@ -124,6 +149,15 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
            VALUES ($1,$2,$3,$4,$5,0,$6,$7) RETURNING id`,
           [item.name,item.sku,item.slug,item.description,item.price_toman,item.image_url,req.admin.sub]
         );
+        for (const variant of item.variants || []) {
+          const optionSignature = JSON.stringify(Object.fromEntries(Object.entries(variant.option_values).sort(([a],[b]) => a.localeCompare(b))));
+          await client.query(
+            `INSERT INTO product_variants
+             (product_id,sku,option_values,option_signature,price_toman,stock_quantity,image_url)
+             VALUES ($1,$2,$3::jsonb,$4,$5,0,$6)`,
+            [result.rows[0].id,variant.sku,JSON.stringify(variant.option_values),optionSignature,variant.price_toman,variant.image_url]
+          );
+        }
         await client.query(
           `INSERT INTO admin_audit_logs
            (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent)
@@ -135,7 +169,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
       }
       await client.query('COMMIT');
       res.status(201).json({ ok:true, imported_count:inserted, skipped_count:skipped,
-        message: inserted + ' محصول ثبت شد و ' + skipped + ' مورد تکراری نادیده گرفته شد. موجودی همه محصولات جدید صفر است.' });
+        message: inserted + ' محصول و ' + items.reduce((sum, item) => sum + (item.variants?.length || 0), 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
     } catch (error) {
       await client.query('ROLLBACK');
       if (error.code === '23505') return res.status(409).json({ error: 'به دلیل تداخل کد کالا یا شناسه نشانی، ثبت گروهی انجام نشد؛ هیچ تغییر نیمه‌کاره‌ای ذخیره نشد.' });
