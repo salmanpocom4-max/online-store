@@ -24,5 +24,17 @@ assert.match(adminUi, /warehouse:\['inventory','returns'\]/);
 assert.match(adminUi, /currentAdmin\?\.role==='warehouse'\)actions=item\.status==='approved'/);
 assert.match(operations, /\/api\/admin\/returns\/:id\/review',requireAdmin,allowRoles\('owner','manager','orders'\)/);
 assert.match(operations, /\/api\/admin\/returns\/:id\/refund',requireAdmin,allowRoles\('owner','manager','orders'\)/);
+const adminManagement = fs.readFileSync('server/src/admin-management.js', 'utf8');
+assert.match(adminManagement, /\/api\/admin\/admin-activity/);
+assert.match(adminManagement, /req\.query\.from/);
+assert.match(adminManagement, /req\.query\.to/);
+assert.match(adminManagement, /req\.query\.staff/);
+assert.match(adminManagement, /req\.query\.action/);
+assert.match(adminManagement, /allowRoles\('owner', 'manager'\)/);
+assert.match(adminUi, /activityFrom/);
+assert.match(adminUi, /activityTo/);
+assert.match(adminUi, /activityStaff/);
+assert.match(adminUi, /activityAction/);
+assert.match(adminUi, /nextAdminActivityButton/);
 
 console.log('Admin role and stock-safety assertions passed.');
