@@ -101,14 +101,45 @@ function safeImage(value) {
   } catch (_error) { return null; }
 }
 
+// Basalam exposes product images in slightly different shapes between its
+// search cards and detail responses. Inspect only known image-bearing fields.
+function findImageUrl(value, depth = 0) {
+  if (depth > 4 || value == null) return null;
+  const direct = safeImage(value);
+  if (direct) return direct;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const found = findImageUrl(entry, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof value !== 'object') return null;
+  const fields = ['large', 'medium', 'original', 'url', 'src', 'image_url',
+    'thumbnail', 'thumbnail_url', 'photo', 'photos', 'images', 'image',
+    'cover', 'cover_image', 'picture', 'picture_url', 'main_image', 'mainImage'];
+  for (const field of fields) {
+    if (Object.prototype.hasOwnProperty.call(value, field)) {
+      const found = findImageUrl(value[field], depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 function mapProduct(detail, card) {
   const id = Number(detail?.id || card?.id);
   const name = String(detail?.title || card?.name || '').trim().slice(0, 240);
   const price = toman(detail?.price ?? card?.price);
   if (!Number.isSafeInteger(id) || id < 1 || !name || price === null) return null;
   const photos = Array.isArray(detail?.photos) ? detail.photos : [];
-  const firstPhoto = photos[0] || {};
-  const image = safeImage(firstPhoto.large || firstPhoto.medium);
+  const imageCandidates = [
+    photos,
+    detail?.images, detail?.image, detail?.image_url, detail?.thumbnail,
+    card?.photos, card?.images, card?.image, card?.image_url,
+    card?.thumbnail, card?.thumbnail_url, card?.picture
+  ];
+  const image = imageCandidates.map(candidate => findImageUrl(candidate)).find(Boolean) || null;
   const description = typeof detail?.description === 'string' ? detail.description.trim().slice(0, 1000) : '';
   const variants = (Array.isArray(detail?.variants) ? detail.variants : []).slice(0, 100).map((variant) => {
     const optionValues = {};
@@ -226,4 +257,4 @@ async function fetchBasalamBooth(boothUrl, options = {}) {
   };
 }
 
-module.exports = { fetchBasalamBooth, parseBoothUrl };
+module.exports = { fetchBasalamBooth, parseBoothUrl, mapProduct, safeImage, findImageUrl };

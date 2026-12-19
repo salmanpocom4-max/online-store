@@ -283,6 +283,9 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     const selectedEntries = selectedRows === undefined
       ? finalItems.map((item, index) => ({ item, row: index + 1 }))
       : selectedRows.map(row => ({ item: finalItems[row - 1], row }));
+    if (source === 'basalam' && selectedEntries.some(entry => !entry.item.image_url)) {
+      return res.status(422).json({ error: 'برای ثبت محصول باسلام، تصویر الزامی است. محصول بدون تصویر وارد نمی‌شود؛ دوباره دریافت کنید تا تصویر از باسلام بازیابی شود.' });
+    }
     const itemsToImport = selectedEntries.map(entry => entry.item);
     let client;
     try { client = await pool.connect(); }
