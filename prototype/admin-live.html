@@ -268,7 +268,7 @@
 <section id="productTools" class="panel hidden">
 <section class="panel" id="bulkProductImport" style="background:#fbfdfb;border:1px solid var(--line);margin-bottom:18px">
 <h3 style="font-size:15px;margin-top:0">ورود گروهی محصولات از پلتفرم‌ها</h3>
-<p class="muted">منبع را انتخاب کن، فایل CSV خروجی یا اطلاعات کپی‌شده را وارد کن، پیش‌نمایش را بررسی کن و فقط موارد تأییدشده را ثبت کن. ورود گروهی فعلاً محصول جدید می‌سازد و محصولات تکراری را رد می‌کند؛ محصول قبلی را خودکار بازنویسی نمی‌کند.</p>
+<p class="muted">منبع را انتخاب کن، فایل CSV خروجی یا اطلاعات کپی‌شده را وارد کن، پیش‌نمایش را بررسی کن و فقط موارد تأییدشده را ثبت کن. انتخاب نام پلتفرم فعلاً اتصال مستقیم به حساب آن پلتفرم ایجاد نمی‌کند؛ در این مرحله باید فایل خروجی یا اطلاعات مجاز همان منبع را وارد کنی. ورود گروهی فقط محصول جدید می‌سازد و محصولات تکراری را رد می‌کند؛ محصول قبلی را خودکار بازنویسی نمی‌کند.</p>
 <div class="grid">
 <label class="field">منبع محصولات<select id="bulkImportSource">
 <option value="basalam">باسلام</option><option value="digikala">دیجی‌کالا</option><option value="telegram">تلگرام</option><option value="rubika">روبیکا</option><option value="snappshop">اسنپ‌شاپ</option>
@@ -1774,7 +1774,7 @@ function parseBulkCsv(text){
  row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);
  if(rows.length<2)throw new Error('حداقل یک ردیف محصول همراه با سطر عنوان لازم است.');
  const normalizeHeader=v=>String(v||'').trim().toLowerCase().replace(/[\s_\-]/g,'');
- const aliases={name:['نام','ناممحصول','عنوان','title','name','productname'],sku:['کدکالا','کد','شناسهکالا','sku','productsku'],price_toman:['قیمت','قیمتفروش','قیمتتومان','price','pricetoman','saleprice'],stock_quantity:['موجودی','تعداد','stock','quantity','stockquantity'],description:['توضیحات','شرح','description'],image_url:['تصویر','عکس','تصویرمحصول','image','imageurl','image_url'],slug:['شناسهنشانی','slug','urlkey']};
+ const aliases={name:['نام','ناممحصول','عنوان','title','name','productname'],sku:['کدکالا','کد','شناسهکالا','sku','productsku'],price_toman:['قیمت','قیمتفروش','قیمتتومان','قیمتفروشتومان','price','pricetoman','saleprice'],stock_quantity:['موجودی','تعداد','stock','quantity','stockquantity'],description:['توضیحات','شرح','description'],image_url:['تصویر','عکس','تصویرمحصول','image','imageurl','image_url'],slug:['شناسهنشانی','slug','urlkey']};
  const headers=rows[0].map(normalizeHeader), map={};
  for(const [key,names] of Object.entries(aliases)){const at=headers.findIndex(h=>names.map(normalizeHeader).includes(h));if(at>=0)map[key]=at;}
  if(map.name===undefined||map.price_toman===undefined)throw new Error('ستون نام محصول و قیمت فروش الزامی است.');
