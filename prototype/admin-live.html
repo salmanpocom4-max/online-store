@@ -124,6 +124,24 @@
 <div id="adminActivityList" style="display:grid;gap:8px"></div>
 </section>
 <section id="reportTools" class="panel hidden">
+<section id="physicalInventoryCountPanel" class="panel" style="border:1px solid var(--line);margin-bottom:16px">
+ <h3 style="font-size:15px;margin:0 0 8px">شمارش فیزیکی و تطبیق موجودی</h3>
+ <p class="muted">یک برگه شمارش از موجودی فعلی بساز. ثبت تعدادها به‌تنهایی موجودی فروشگاه را تغییر نمی‌دهد؛ فقط پس از تکمیل همه ردیف‌ها و تأیید نهایی مدیر، اختلاف‌ها اصلاح می‌شوند.</p>
+ <label class="field">توضیح برگه شمارش<input id="physicalCountNote" maxlength="500" placeholder="مثلاً شمارش انبار اصلی - نوبت اول"></label>
+ <div class="actions"><button type="button" id="createPhysicalCountButton">ایجاد برگه شمارش جدید</button><button type="button" id="refreshPhysicalCountsButton" class="secondary">به‌روزرسانی فهرست</button></div>
+ <div id="physicalCountStatus" class="status">هنوز برگه‌ای انتخاب نشده است.</div>
+ <div id="physicalCountSessions" style="display:grid;gap:8px;margin-top:10px"></div>
+ <div id="physicalCountWorkspace" class="hidden" style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
+  <h4 id="physicalCountTitle" style="font-size:14px">جزئیات برگه شمارش</h4>
+  <div class="grid">
+   <label class="field">جست‌وجوی کالا یا کد<input id="physicalCountSearch" maxlength="120" placeholder="نام یا کد فنی"></label>
+  </div>
+  <div class="actions"><button type="button" id="searchPhysicalCountButton" class="secondary">جست‌وجو</button><button type="button" id="nextPhysicalCountPageButton" class="secondary">ردیف‌های بعدی</button><button type="button" id="finalizePhysicalCountButton" class="danger">تأیید نهایی و اعمال اختلاف‌ها</button></div>
+  <div id="physicalCountItemsStatus" class="status"></div>
+  <div id="physicalCountItems" style="display:grid;gap:8px;margin-top:10px"></div>
+ </div>
+</section>
+
 <section id="inventorySummaryPanel" class="panel">
  <h3 style="font-size:15px;margin-top:18px">گزارش موجودی اول و پایان دوره</h3>
  <p class="muted" style="font-size:12px">محاسبه بر پایه موجودی فعلی و گردش‌های ثبت‌شده در دفتر انبار؛ کالاهای دارای تنوع به تفکیک هر تنوع محاسبه می‌شوند.</p>
@@ -1246,6 +1264,79 @@ $('loadInventorySummaryButton').addEventListener('click',()=>loadInventorySummar
 $('nextInventorySummaryButton').addEventListener('click',()=>loadInventorySummary(false));
 $('resetInventorySummaryButton').addEventListener('click',()=>{['inventorySummaryFrom','inventorySummaryTo','inventorySummarySearch'].forEach(id=>$(id).value='');inventorySummaryOffset=0;$('inventorySummaryTotals').innerHTML='';$('inventorySummaryList').innerHTML='';$('nextInventorySummaryButton').disabled=true;showStatus('inventorySummaryStatus','فیلترها پاک شدند.');});
 
+let physicalCountId=null,physicalCountOffset=0,physicalCountTotal=0,physicalCountFinalized=false;
+async function loadPhysicalCountSessions(){
+ showStatus('physicalCountStatus','در حال دریافت برگه‌های شمارش...');
+ try{
+  const data=await request('/api/admin/inventory-counts');
+  $('physicalCountSessions').innerHTML='';
+  (data.items||[]).forEach(s=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
+   const info=document.createElement('div');info.style.cssText='display:grid;gap:4px';
+   const title=document.createElement('strong');title.textContent='برگه شماره '+s.id+' · '+(s.status==='finalized'?'نهایی‌شده':'پیش‌نویس');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=(s.note||'بدون توضیح')+' · ثبت‌شده: '+Number(s.counted_count||0)+' از '+Number(s.item_count||0);
+   info.append(title,meta);
+   const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='بازکردن';open.addEventListener('click',()=>openPhysicalCount(s.id));
+   card.append(info,open);$('physicalCountSessions').append(card);
+  });
+  showStatus('physicalCountStatus','تعداد برگه‌ها: '+(data.items||[]).length+' · برگه‌های اخیر نمایش داده شدند.');
+ }catch(e){showStatus('physicalCountStatus','دریافت برگه‌ها ناموفق بود: '+e.message)}
+}
+async function openPhysicalCount(id,reset=true){
+ physicalCountId=id;if(reset)physicalCountOffset=0;
+ $('physicalCountWorkspace').classList.remove('hidden');
+ await loadPhysicalCountPage(true);
+}
+async function loadPhysicalCountPage(reset=false){
+ if(!physicalCountId)return;
+ if(reset)physicalCountOffset=0;
+ showStatus('physicalCountItemsStatus','در حال دریافت ردیف‌ها...');
+ try{
+  const q=$('physicalCountSearch').value.trim();
+  const params=new URLSearchParams({limit:'50',offset:String(physicalCountOffset)});
+  if(q)params.set('q',q);
+  const data=await request('/api/admin/inventory-counts/'+physicalCountId+'?'+params.toString());
+  physicalCountFinalized=data.item.status==='finalized';physicalCountTotal=Number(data.total||0);
+  $('physicalCountTitle').textContent='برگه شماره '+data.item.id+' · '+(physicalCountFinalized?'نهایی‌شده':'پیش‌نویس');
+  if(reset)$('physicalCountItems').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:7px';
+   const name=document.createElement('strong');name.textContent=(item.product_name||'کالای بدون نام')+(item.item_type==='variant'?' · تنوع':' · محصول');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent='کد: '+(item.sku||'—')+(item.option_values?' · '+JSON.stringify(item.option_values):'')+' · موجودی سیستم: '+Number(item.system_quantity).toLocaleString('fa-IR');
+   const fields=document.createElement('div');fields.className='grid';
+   const qtyLabel=document.createElement('label');qtyLabel.className='field';qtyLabel.textContent='تعداد شمارش‌شده';
+   const qty=document.createElement('input');qty.type='number';qty.min='0';qty.step='1';qty.max='2147483647';qty.value=item.counted_quantity===null?'':String(item.counted_quantity);qty.disabled=physicalCountFinalized;qtyLabel.append(qty);
+   const noteLabel=document.createElement('label');noteLabel.className='field';noteLabel.textContent='دلیل اختلاف (در صورت اختلاف اجباری)';
+   const note=document.createElement('input');note.maxLength=500;note.value=item.note||'';note.placeholder='مثلاً کسری یا اضافه‌شدن کالا';note.disabled=physicalCountFinalized;noteLabel.append(note);
+   fields.append(qtyLabel,noteLabel);
+   const actions=document.createElement('div');actions.className='actions';
+   const save=document.createElement('button');save.type='button';save.className='secondary';save.textContent=physicalCountFinalized?'ثبت‌شده':'ذخیره شمارش';save.disabled=physicalCountFinalized;
+   save.addEventListener('click',async()=>{
+    if(!/^\d+$/.test(qty.value)||Number(qty.value)>2147483647){showStatus('physicalCountItemsStatus','تعداد باید عدد صحیح صفر یا بیشتر باشد.');return}
+    try{await request('/api/admin/inventory-counts/'+physicalCountId+'/items/'+item.id,{method:'PATCH',body:JSON.stringify({counted_quantity:Number(qty.value),note:note.value})});showStatus('physicalCountItemsStatus','شمارش ذخیره شد. موجودی اصلی تغییر نکرده است.');save.textContent='ذخیره شد';}
+    catch(e){showStatus('physicalCountItemsStatus','ذخیره ناموفق: '+e.message)}
+   });
+   actions.append(save);card.append(name,meta,fields,actions);$('physicalCountItems').append(card);
+  });
+  physicalCountOffset+=(data.items||[]).length;
+  $('nextPhysicalCountPageButton').disabled=physicalCountOffset>=physicalCountTotal;
+  $('finalizePhysicalCountButton').disabled=physicalCountFinalized;
+  showStatus('physicalCountItemsStatus','نمایش '+(data.items||[]).length+' ردیف از '+physicalCountTotal+' مورد. ثبت تعدادها به‌تنهایی موجودی را تغییر نمی‌دهد.');
+ }catch(e){showStatus('physicalCountItemsStatus','دریافت ردیف‌ها ناموفق بود: '+e.message)}
+}
+$('createPhysicalCountButton').addEventListener('click',async()=>{
+ try{const data=await request('/api/admin/inventory-counts',{method:'POST',body:JSON.stringify({note:$('physicalCountNote').value})});$('physicalCountNote').value='';showStatus('physicalCountStatus','برگه شماره '+data.item.id+' ایجاد شد؛ موجودی سیستم هنوز تغییر نکرده است.');await loadPhysicalCountSessions();await openPhysicalCount(data.item.id);}
+ catch(e){showStatus('physicalCountStatus','ایجاد برگه ناموفق بود: '+e.message)}
+});
+$('refreshPhysicalCountsButton').addEventListener('click',loadPhysicalCountSessions);
+$('searchPhysicalCountButton').addEventListener('click',()=>{physicalCountOffset=0;$('physicalCountItems').innerHTML='';loadPhysicalCountPage(true)});
+$('nextPhysicalCountPageButton').addEventListener('click',()=>loadPhysicalCountPage(false));
+$('finalizePhysicalCountButton').addEventListener('click',async()=>{
+ if(!physicalCountId||physicalCountFinalized)return;
+ if(!confirm('آیا همه ردیف‌های این برگه شمارش شده‌اند؟ پس از تأیید، اختلاف‌ها به موجودی اصلی اعمال می‌شوند و برگه قابل ویرایش نخواهد بود.'))return;
+ try{const data=await request('/api/admin/inventory-counts/'+physicalCountId+'/finalize',{method:'POST',body:'{}'});showStatus('physicalCountItemsStatus',data.message+' · اختلاف اصلاح‌شده: '+Number(data.adjusted_count||0).toLocaleString('fa-IR'));await loadPhysicalCountSessions();await openPhysicalCount(physicalCountId);}
+ catch(e){showStatus('physicalCountItemsStatus','نهایی‌سازی انجام نشد: '+e.message+' · هیچ تغییر ناقصی ثبت نشد.')}
+});
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
 </body></html>
