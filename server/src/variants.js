@@ -92,10 +92,18 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
           [req.params.productId, b.sku ? b.sku.trim() : null, JSON.stringify(b.option_values), signature, b.price_toman, b.stock_quantity, b.image_url || null]
         );
         if (b.stock_quantity > 0) {
-          await client.query(
+          const movement = await client.query(
             `INSERT INTO variant_stock_movements (variant_id, admin_id, movement_type, quantity_change, note)
-             VALUES ($1,$2,'initial',$3,'موجودی اولیه تنوع هنگام ثبت')`,
+             VALUES ($1,$2,'initial',$3,'موجودی اولیه تنوع هنگام ثبت')
+             RETURNING id, note`,
             [inserted.rows[0].id, req.admin.sub, b.stock_quantity]
+          );
+          await client.query(
+            'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+            [req.admin.sub,'variant.initial_stock','product_variant',String(inserted.rows[0].id),
+              JSON.stringify({stock_quantity:0}),
+              JSON.stringify({stock_quantity:b.stock_quantity,note:movement.rows[0].note,stock_movement_id:movement.rows[0].id}),
+              req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
           );
         }
         await client.query('COMMIT');
@@ -154,10 +162,18 @@ function createVariantsRouter({ pool, requireAdmin, allowRoles, validPositiveId 
           );
           insertedItems.push(inserted.rows[0]);
           if (item.stock_quantity > 0) {
-            await client.query(
+            const movement = await client.query(
               `INSERT INTO variant_stock_movements (variant_id, admin_id, movement_type, quantity_change, note)
-               VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ورود گروهی تنوع‌ها')`,
+               VALUES ($1,$2,'initial',$3,'موجودی اولیه هنگام ورود گروهی تنوع‌ها')
+               RETURNING id, note`,
               [inserted.rows[0].id, req.admin.sub, item.stock_quantity]
+            );
+            await client.query(
+              'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+              [req.admin.sub,'variant.initial_stock','product_variant',String(inserted.rows[0].id),
+                JSON.stringify({stock_quantity:0}),
+                JSON.stringify({stock_quantity:item.stock_quantity,note:movement.rows[0].note,stock_movement_id:movement.rows[0].id}),
+                req.ip||null,typeof req.get('user-agent')==='string'?req.get('user-agent').slice(0,1000):null]
             );
           }
         }
