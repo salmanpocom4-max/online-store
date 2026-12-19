@@ -1,4 +1,6 @@
 const express = require('express');
+const multer = require('multer');
+const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 
 module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
   const router = express.Router();
@@ -134,6 +136,117 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     } catch (_error) {
       await client.query('ROLLBACK');
       res.status(500).json({ error: 'ذخیره شمارش ناموفق بود.' });
+    } finally { client.release(); }
+  });
+
+  function csvCell(value) {
+    const text = value === null || value === undefined ? '' : String(value);
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function parseCsvLine(line) {
+    const values = [];
+    let value = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const char = line[i];
+      if (char === '"' && quoted && line[i + 1] === '"') { value += '"'; i += 1; }
+      else if (char === '"') quoted = !quoted;
+      else if (char === ',' && !quoted) { values.push(value); value = ''; }
+      else value += char;
+    }
+    if (quoted) throw new Error('ساختار CSV معتبر نیست؛ کوتیشن بسته نشده است.');
+    values.push(value);
+    return values;
+  }
+
+  router.get('/api/admin/inventory-counts/:id/export.csv', ...managers, async (req, res) => {
+    if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برگه معتبر نیست.' });
+    try {
+      const session = await pool.query('SELECT id,status FROM inventory_count_sessions WHERE id=$1', [req.params.id]);
+      if (!session.rowCount) return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
+      const result = await pool.query(
+        `SELECT i.id AS item_id,i.item_type,
+          CASE WHEN i.item_type='product' THEN p.name ELSE vp.name END AS product_name,
+          CASE WHEN i.item_type='product' THEN p.sku ELSE v.sku END AS sku,
+          CASE WHEN i.item_type='variant' THEN v.option_values ELSE NULL END AS options,
+          i.system_quantity,i.counted_quantity,i.note
+         FROM inventory_count_items i
+         LEFT JOIN products p ON p.id=i.product_id
+         LEFT JOIN product_variants v ON v.id=i.variant_id
+         LEFT JOIN products vp ON vp.id=v.product_id
+         WHERE i.session_id=$1 ORDER BY product_name,sku NULLS LAST,i.id`,
+        [req.params.id]
+      );
+      const rows = [['item_id','item_type','product_name','sku','options','system_quantity','counted_quantity','note']];
+      for (const row of result.rows) rows.push([
+        row.item_id,row.item_type,row.product_name,row.sku,
+        row.options ? JSON.stringify(row.options) : '',
+        row.system_quantity,row.counted_quantity,row.note
+      ]);
+      const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="inventory-count-' + req.params.id + '.csv"');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(csv);
+    } catch (_error) { res.status(500).json({ error: 'خروجی شمارش ناموفق بود.' }); }
+  });
+
+  router.post('/api/admin/inventory-counts/:id/import.csv', ...managers, csvUpload.single('file'), async (req, res) => {
+    if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برگه معتبر نیست.' });
+    if (!req.file || !req.file.buffer) return res.status(400).json({ error: 'فایل CSV را انتخاب کنید.' });
+    let source = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
+    if (source.includes('\u0000')) return res.status(400).json({ error: 'فایل CSV معتبر نیست.' });
+    const lines = source.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(line => line.trim() !== '');
+    if (lines.length < 2 || lines.length > 10001) return res.status(400).json({ error: 'فایل باید بین ۱ تا ۱۰٬۰۰۰ ردیف داده داشته باشد.' });
+    let parsed;
+    try { parsed = lines.map(parseCsvLine); }
+    catch (error) { return res.status(400).json({ error: error.message }); }
+    const headers = parsed[0].map(value => value.trim().toLowerCase());
+    const idIndex = headers.indexOf('item_id');
+    const qtyIndex = headers.indexOf('counted_quantity');
+    const noteIndex = headers.indexOf('note');
+    if (idIndex < 0 || qtyIndex < 0 || noteIndex < 0) return res.status(400).json({ error: 'ستون‌های item_id، counted_quantity و note باید در فایل وجود داشته باشند.' });
+    const updates = [];
+    const seen = new Set();
+    for (const row of parsed.slice(1)) {
+      if (row.length <= Math.max(idIndex, qtyIndex, noteIndex)) return res.status(400).json({ error: 'تعداد ستون‌های یکی از ردیف‌ها ناقص است.' });
+      const rawId = row[idIndex].trim();
+      const rawQty = row[qtyIndex].trim();
+      const note = row[noteIndex].trim();
+      if (!rawId || !rawQty) continue;
+      if (!/^\d+$/.test(rawId) || !/^\d+$/.test(rawQty) || Number(rawQty) > 2147483647) return res.status(400).json({ error: 'شناسه و تعداد باید عدد صحیح معتبر باشند.' });
+      const itemId = Number(rawId);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || seen.has(itemId)) return res.status(400).json({ error: 'شناسه ردیف نامعتبر یا تکراری است.' });
+      if (note.length > 500) return res.status(400).json({ error: 'دلیل هر ردیف حداکثر ۵۰۰ نویسه باشد.' });
+      seen.add(itemId);
+      updates.push({ itemId, counted: Number(rawQty), note });
+    }
+    if (!updates.length) return res.status(400).json({ error: 'هیچ تعداد شمارش‌شده‌ای برای واردکردن پیدا نشد.' });
+    let client;
+    try { client = await pool.connect(); }
+    catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
+    try {
+      await client.query('BEGIN');
+      const session = await client.query('SELECT status FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
+      if (!session.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' }); }
+      if (session.rows[0].status !== 'draft') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'برگه نهایی‌شده قابل ورود اطلاعات نیست.' }); }
+      for (const update of updates) {
+        const result = await client.query(
+          `UPDATE inventory_count_items SET counted_quantity=$1,note=$2,counted_by=$3,counted_at=NOW()
+           WHERE id=$4 AND session_id=$5 RETURNING id`,
+          [update.counted, update.note || null, req.admin.sub, update.itemId, req.params.id]
+        );
+        if (!result.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'ردیف شماره ' + update.itemId + ' متعلق به این برگه نیست؛ هیچ ردیفی وارد نشد.' });
+        }
+      }
+      await client.query('COMMIT');
+      res.json({ ok: true, imported_count: updates.length, message: 'اطلاعات فایل با موفقیت وارد شد؛ موجودی اصلی هنوز تغییر نکرده است.' });
+    } catch (_error) {
+      await client.query('ROLLBACK');
+      res.status(500).json({ error: 'ورود فایل ناموفق بود؛ هیچ تغییر ناقصی ثبت نشد.' });
     } finally { client.release(); }
   });
 
