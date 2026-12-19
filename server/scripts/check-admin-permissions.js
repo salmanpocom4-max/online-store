@@ -274,3 +274,24 @@ const warehouseVariantPatch = variants.slice(variants.indexOf("router.patch('/ap
 assert.match(warehouseVariantPatch, /req\.admin\.role === 'warehouse'[\s\S]{0,180}price_toman[\s\S]{0,180}warehouseSafe/);
 assert.match(warehouseVariantPatch, /res\.json\(\{ item: responseItem \}\)/);
 console.log('Warehouse variant update response privacy assertions passed.');
+
+const productImports = fs.readFileSync('server/src/product-imports.js', 'utf8');
+assert.match(index, /createProductImportsRouter/);
+assert.match(index, /app\.use\(createProductImportsRouter/);
+assert.match(productImports, /\/api\/admin\/product-imports\/preview/);
+assert.match(productImports, /\/api\/admin\/product-imports\/commit/);
+assert.match(productImports, /allowRoles\('owner', 'manager', 'catalog'\)/);
+assert.match(productImports, /MAX_ITEMS = 500/);
+assert.match(productImports, /duplicate_count/);
+assert.match(productImports, /BEGIN/);
+assert.match(productImports, /ROLLBACK/);
+assert.match(productImports, /admin_audit_logs/);
+assert.match(adminUi, /bulkProductImport/);
+assert.match(adminUi, /basalam/);
+assert.match(adminUi, /digikala/);
+assert.match(adminUi, /telegram/);
+assert.match(adminUi, /rubika/);
+assert.match(adminUi, /snappshop/);
+assert.match(adminUi, /previewBulkImportButton/);
+assert.match(adminUi, /commitBulkImportButton/);
+console.log('Multi-source product import access, preview, duplicate and transaction assertions passed.');
