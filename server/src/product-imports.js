@@ -264,7 +264,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles }) {
           'SELECT id FROM products WHERE ($1::text IS NOT NULL AND sku=$1) OR slug=$2 LIMIT 1 FOR UPDATE',
           [item.sku, item.slug]
         );
-        if (duplicate.rowCount) { skipped++; continue; }
+        if (duplicate.rowCount) { skipped++; skippedRows.push({ row, name: item.name, sku: item.sku, reason: 'duplicate' }); continue; }
         const result = await client.query(
           `INSERT INTO products (name,sku,slug,description,price_toman,stock_quantity,image_url,created_by)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
