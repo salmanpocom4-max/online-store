@@ -1,0 +1,154 @@
+const express = require('express');
+const multer = require('multer');
+const rateLimit = require('express-rate-limit');
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function hasImageSignature(buffer, mimeType) {
+  if (!Buffer.isBuffer(buffer)) return false;
+  if (mimeType === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+  if (mimeType === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (mimeType === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  return false;
+}
+
+function cleanText(value, maxLength) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+function normalizeSuggestion(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('ساختار پیشنهاد هوش مصنوعی معتبر نیست.');
+  const attributes = {};
+  if (value.attributes && typeof value.attributes === 'object' && !Array.isArray(value.attributes)) {
+    for (const [key, raw] of Object.entries(value.attributes).slice(0, 30)) {
+      const name = cleanText(key, 80);
+      const item = cleanText(raw, 240);
+      if (name && item) attributes[name] = item;
+    }
+  }
+  const missing = Array.isArray(value.missing_information)
+    ? value.missing_information.map(item => cleanText(item, 120)).filter(Boolean).slice(0, 12)
+    : [];
+  return {
+    name: cleanText(value.name, 240),
+    slug: cleanText(value.slug, 260).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''),
+    description: cleanText(value.description, 1000),
+    country_of_origin: cleanText(value.country_of_origin, 100),
+    technical_code: cleanText(value.technical_code, 100),
+    category_name: cleanText(value.category_name, 120),
+    brand_name: cleanText(value.brand_name, 120),
+    attributes,
+    missing_information: missing
+  };
+}
+
+function parseAssistantContent(content) {
+  if (typeof content !== 'string' || !content.trim()) throw new Error('پاسخ هوش مصنوعی خالی بود.');
+  const unfenced = content.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '');
+  return normalizeSuggestion(JSON.parse(unfenced));
+}
+
+function createProductAiRouter({ requireAdmin, allowRoles }) {
+  const router = express.Router();
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 4, fieldSize: 4000 },
+    fileFilter: (_req, file, callback) => {
+      if (!ALLOWED_IMAGE_TYPES.has(file.mimetype)) return callback(new Error('فقط عکس JPG، PNG یا WebP پذیرفته می‌شود.'));
+      callback(null, true);
+    }
+  });
+  const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 8,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'تعداد درخواست‌های هوش مصنوعی زیاد است؛ کمی بعد دوباره تلاش کن.' }
+  });
+
+  router.post('/api/admin/products/ai-suggest', requireAdmin, allowRoles('owner', 'manager', 'catalog'), limiter,
+    (req, res, next) => upload.single('image')(req, res, error => {
+      if (error) return res.status(400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'حجم عکس بیشتر از ۵ مگابایت است.' : error.message });
+      next();
+    }),
+    async (req, res) => {
+      const apiKey = process.env.PRODUCT_AI_API_KEY;
+      const endpoint = process.env.PRODUCT_AI_API_URL || 'https://api.openai.com/v1/chat/completions';
+      const model = process.env.PRODUCT_AI_MODEL || 'gpt-4o-mini';
+      if (!apiKey) return res.status(503).json({ error: 'سرویس هوش مصنوعی هنوز برای سرور تنظیم نشده است.' });
+      let endpointUrl;
+      try { endpointUrl = new URL(endpoint); } catch { return res.status(503).json({ error: 'نشانی سرویس هوش مصنوعی معتبر نیست.' }); }
+      if (endpointUrl.protocol !== 'https:') return res.status(503).json({ error: 'نشانی سرویس هوش مصنوعی باید امن (HTTPS) باشد.' });
+
+      const prompt = cleanText(req.body.prompt, 1200);
+      if (!prompt && !req.file) return res.status(400).json({ error: 'عکس یا توضیح محصول را ارسال کن.' });
+      if (req.file && !hasImageSignature(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({ error: 'محتوای فایل با نوع عکس اعلام‌شده مطابقت ندارد.' });
+      }
+      let categories = [];
+      let brands = [];
+      try { categories = JSON.parse(cleanText(req.body.categories, 4000)); } catch {}
+      try { brands = JSON.parse(cleanText(req.body.brands, 4000)); } catch {}
+      if (!Array.isArray(categories)) categories = [];
+      if (!Array.isArray(brands)) brands = [];
+      categories = categories.filter(x => typeof x === 'string').slice(0, 200);
+      brands = brands.filter(x => typeof x === 'string').slice(0, 200);
+
+      const instruction = [
+        'You create a cautious Persian ecommerce product draft from user-provided text and/or a product photo.',
+        'Return ONLY a JSON object with keys: name, slug, description, country_of_origin, technical_code, category_name, brand_name, attributes, missing_information.',
+        'Write name, description, and attribute names/values in Persian. slug may use lowercase Latin letters, digits, Persian letters, hyphens, and underscores.',
+        'Never invent a model, compatibility, dimensions, material, country, technical code, brand, or any factual specification not clearly supported by the image or user text.',
+        'If a fact is uncertain, leave its field empty and mention it in missing_information.',
+        'Use category_name and brand_name only when they clearly match one of the supplied choices; otherwise leave them empty.',
+        'Do not generate price, stock, purchase cost, discounts, or image URLs.',
+        'Keep description factual, useful, concise, and free of unsupported promises.',
+        'Available categories: ' + JSON.stringify(categories),
+        'Available brands: ' + JSON.stringify(brands)
+      ].join('\n');
+      const messageContent = [{ type: 'text', text: instruction + '\n\nUser notes: ' + (prompt || 'No additional notes.') }];
+      if (req.file) {
+        messageContent.push({
+          type: 'image_url',
+          image_url: { url: 'data:' + req.file.mimetype + ';base64,' + req.file.buffer.toString('base64'), detail: 'high' }
+        });
+      }
+      try {
+        const response = await fetch(endpointUrl, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            temperature: 0.2,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: 'You are a careful product catalog assistant. Never invent product facts. Respond only with valid JSON.' },
+              { role: 'user', content: messageContent }
+            ]
+          }),
+          signal: AbortSignal.timeout(45000)
+        });
+        if (!response.ok) {
+          const status = response.status;
+          return res.status(status === 429 ? 503 : 502).json({ error: status === 429 ? 'سرویس هوش مصنوعی فعلاً شلوغ است؛ کمی بعد دوباره تلاش کن.' : 'سرویس هوش مصنوعی پاسخ موفق نداد.' });
+        }
+        const payload = await response.json();
+        const raw = payload && payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content;
+        const suggestion = parseAssistantContent(raw);
+        if (!suggestion.name && !suggestion.description && !Object.keys(suggestion.attributes).length) {
+          return res.status(502).json({ error: 'اطلاعات کافی برای ساخت پیشنهاد پیدا نشد؛ توضیح بیشتری وارد کن.' });
+        }
+        return res.json({ suggestion });
+      } catch (error) {
+        return res.status(502).json({ error: error && error.name === 'TimeoutError' ? 'پاسخ هوش مصنوعی بیش از حد طول کشید؛ دوباره تلاش کن.' : 'ارتباط با سرویس هوش مصنوعی برقرار نشد یا پاسخ آن قابل‌خواندن نبود.' });
+      }
+    }
+  );
+  return router;
+}
+
+module.exports = createProductAiRouter;
+module.exports.hasImageSignature = hasImageSignature;
+module.exports.normalizeSuggestion = normalizeSuggestion;
+module.exports.parseAssistantContent = parseAssistantContent;
