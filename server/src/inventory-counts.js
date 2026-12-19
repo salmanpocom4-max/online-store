@@ -5,6 +5,16 @@ const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 
 module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
   const router = express.Router();
   const managers = [requireAdmin, allowRoles('owner', 'manager')];
+  const countReaders = [requireAdmin, (req, res, next) => {
+    if (!['owner', 'manager', 'warehouse'].includes(req.admin?.role)) return res.status(403).json({ error: 'شما اجازه مشاهده شمارش انبار را ندارید.' });
+    return next();
+  }];
+  async function canAccessCount(req, res, session) {
+    if (['owner', 'manager'].includes(req.admin.role)) return true;
+    if (req.admin.role === 'warehouse' && String(session.assigned_to || '') === String(req.admin.sub)) return true;
+    res.status(403).json({ error: 'این برگه شمارش به حساب شما اختصاص داده نشده است.' });
+    return false;
+  }
 
   function validCount(value) {
     return Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
@@ -12,27 +22,34 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
 
   router.post('/api/admin/inventory-counts', ...managers, async (req, res) => {
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
-    if (note.length > 500) return res.status(400).json({ error: 'توضیح حداکثر ۵۰۰ نویسه باشد.' });
+    const locationLabel = typeof req.body?.location_label === 'string' ? req.body.location_label.trim() : '';
+    const categoryId = req.body?.category_id === null || req.body?.category_id === '' || req.body?.category_id === undefined ? null : Number(req.body.category_id);
+    const assignedTo = req.body?.assigned_to === null || req.body?.assigned_to === '' || req.body?.assigned_to === undefined ? null : Number(req.body.assigned_to);
+    if (note.length > 500 || locationLabel.length > 120) return res.status(400).json({ error: 'توضیح حداکثر ۵۰۰ و محل انبار حداکثر ۱۲۰ نویسه باشد.' });
+    if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) return res.status(400).json({ error: 'دسته‌بندی معتبر نیست.' });
+    if (assignedTo !== null && (!Number.isSafeInteger(assignedTo) || assignedTo <= 0)) return res.status(400).json({ error: 'کارمند انتخاب‌شده معتبر نیست.' });
     let client;
     try { client = await pool.connect(); }
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
       const session = await client.query(
-        'INSERT INTO inventory_count_sessions(note,created_by) VALUES($1,$2) RETURNING id,status,note,created_at',
-        [note || null, req.admin.sub]
+        'INSERT INTO inventory_count_sessions(note,created_by,scope_category_id,assigned_to,location_label) VALUES($1,$2,$3,$4,$5) RETURNING id,status,note,created_at,scope_category_id,assigned_to,location_label',
+        [note || null, req.admin.sub, categoryId, assignedTo, locationLabel || null]
       );
       const id = session.rows[0].id;
       await client.query(
         `INSERT INTO inventory_count_items(session_id,item_type,product_id,system_quantity)
          SELECT $1,'product',p.id,p.stock_quantity FROM products p
-         WHERE NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)`,
-        [id]
+         WHERE ($2::bigint IS NULL OR p.category_id=$2)
+           AND NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)`,
+        [id, categoryId]
       );
       await client.query(
         `INSERT INTO inventory_count_items(session_id,item_type,variant_id,system_quantity)
-         SELECT $1,'variant',pv.id,pv.stock_quantity FROM product_variants pv`,
-        [id]
+         SELECT $1,'variant',pv.id,pv.stock_quantity FROM product_variants pv
+         JOIN products p ON p.id=pv.product_id WHERE ($2::bigint IS NULL OR p.category_id=$2)`,
+        [id, categoryId]
       );
       const totals = await client.query(
         'SELECT COUNT(*)::integer AS total FROM inventory_count_items WHERE session_id=$1', [id]
@@ -45,32 +62,46 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     } finally { client.release(); }
   });
 
-  router.get('/api/admin/inventory-counts', ...managers, async (_req, res) => {
+  router.get('/api/admin/inventory-counts/assignable-staff', ...managers, async (_req, res) => {
+    try {
+      const result = await pool.query("SELECT id,full_name FROM admins WHERE is_active=TRUE AND role='warehouse' ORDER BY full_name,id");
+      res.json({ items: result.rows });
+    } catch (_error) { res.status(500).json({ error: 'دریافت فهرست کارکنان انبار ناموفق بود.' }); }
+  });
+
+  router.get('/api/admin/inventory-counts', ...countReaders, async (req, res) => {
     try {
       const result = await pool.query(
-        `SELECT s.id,s.status,s.note,s.created_at,s.finalized_at,
+        `SELECT s.id,s.status,s.note,s.location_label,s.scope_category_id,c.name AS category_name,
+          s.assigned_to,assigned.full_name AS assigned_to_name,s.created_at,s.finalized_at,
           a.full_name AS created_by_name, f.full_name AS finalized_by_name,
           COUNT(i.id)::integer AS item_count,
           COUNT(i.id) FILTER (WHERE i.counted_quantity IS NOT NULL)::integer AS counted_count
          FROM inventory_count_sessions s
+         LEFT JOIN categories c ON c.id=s.scope_category_id
+         LEFT JOIN admins assigned ON assigned.id=s.assigned_to
          LEFT JOIN admins a ON a.id=s.created_by
          LEFT JOIN admins f ON f.id=s.finalized_by
          LEFT JOIN inventory_count_items i ON i.session_id=s.id
-         GROUP BY s.id,a.full_name,f.full_name ORDER BY s.created_at DESC,s.id DESC LIMIT 50`
+         WHERE ($1 IN ('owner','manager') OR s.assigned_to=$2)
+         GROUP BY s.id,c.name,assigned.full_name,a.full_name,f.full_name
+         ORDER BY s.created_at DESC,s.id DESC LIMIT 50`,
+        [req.admin.role, req.admin.sub]
       );
       res.json({ items: result.rows });
     } catch (_error) { res.status(500).json({ error: 'دریافت برگه‌های شمارش ناموفق بود.' }); }
   });
 
-  router.get('/api/admin/inventory-counts/:id', ...managers, async (req, res) => {
+  router.get('/api/admin/inventory-counts/:id', ...countReaders, async (req, res) => {
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برگه معتبر نیست.' });
     try {
       const session = await pool.query(
-        `SELECT s.id,s.status,s.note,s.created_at,s.finalized_at,a.full_name AS created_by_name
-         FROM inventory_count_sessions s LEFT JOIN admins a ON a.id=s.created_by WHERE s.id=$1`,
+        `SELECT s.id,s.status,s.note,s.location_label,s.scope_category_id,c.name AS category_name,s.assigned_to,assigned.full_name AS assigned_to_name,s.created_at,s.finalized_at,a.full_name AS created_by_name
+         FROM inventory_count_sessions s LEFT JOIN categories c ON c.id=s.scope_category_id LEFT JOIN admins assigned ON assigned.id=s.assigned_to LEFT JOIN admins a ON a.id=s.created_by WHERE s.id=$1`,
         [req.params.id]
       );
       if (!session.rowCount) return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
+      if (!await canAccessCount(req, res, session.rows[0])) return;
       const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
       const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
       const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
@@ -99,7 +130,7 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     } catch (_error) { res.status(500).json({ error: 'دریافت جزئیات شمارش ناموفق بود.' }); }
   });
 
-  router.patch('/api/admin/inventory-counts/:id/items/:itemId', ...managers, async (req, res) => {
+  router.patch('/api/admin/inventory-counts/:id/items/:itemId', ...countReaders, async (req, res) => {
     if (!validPositiveId(req.params.id) || !validPositiveId(req.params.itemId)) return res.status(400).json({ error: 'شناسه برگه یا ردیف معتبر نیست.' });
     const counted = req.body?.counted_quantity;
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
@@ -110,11 +141,12 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
-      const session = await client.query('SELECT status FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
+      const session = await client.query('SELECT status,assigned_to FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
       if (!session.rowCount) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
       }
+      if (!await canAccessCount(req, res, session.rows[0])) { await client.query('ROLLBACK'); return; }
       if (session.rows[0].status !== 'draft') {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'این برگه نهایی شده و قابل ویرایش نیست.' });
@@ -162,11 +194,12 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     return values;
   }
 
-  router.get('/api/admin/inventory-counts/:id/export.csv', ...managers, async (req, res) => {
+  router.get('/api/admin/inventory-counts/:id/export.csv', ...countReaders, async (req, res) => {
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برگه معتبر نیست.' });
     try {
-      const session = await pool.query('SELECT id,status FROM inventory_count_sessions WHERE id=$1', [req.params.id]);
+      const session = await pool.query('SELECT id,status,assigned_to FROM inventory_count_sessions WHERE id=$1', [req.params.id]);
       if (!session.rowCount) return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' });
+      if (!await canAccessCount(req, res, session.rows[0])) return;
       const result = await pool.query(
         `SELECT i.id AS item_id,i.item_type,
           CASE WHEN i.item_type='product' THEN p.name ELSE vp.name END AS product_name,
@@ -194,7 +227,7 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     } catch (_error) { res.status(500).json({ error: 'خروجی شمارش ناموفق بود.' }); }
   });
 
-  router.post('/api/admin/inventory-counts/:id/import.csv', ...managers, csvUpload.single('file'), async (req, res) => {
+  router.post('/api/admin/inventory-counts/:id/import.csv', ...countReaders, csvUpload.single('file'), async (req, res) => {
     if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه برگه معتبر نیست.' });
     if (!req.file || !req.file.buffer) return res.status(400).json({ error: 'فایل CSV را انتخاب کنید.' });
     let source = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
@@ -230,8 +263,9 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
     catch (_error) { return res.status(503).json({ error: 'پایگاه داده در دسترس نیست.' }); }
     try {
       await client.query('BEGIN');
-      const session = await client.query('SELECT status FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
+      const session = await client.query('SELECT status,assigned_to FROM inventory_count_sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
       if (!session.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'برگه شمارش پیدا نشد.' }); }
+      if (!await canAccessCount(req, res, session.rows[0])) { await client.query('ROLLBACK'); return; }
       if (session.rows[0].status !== 'draft') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'برگه نهایی‌شده قابل ورود اطلاعات نیست.' }); }
       for (const update of updates) {
         const result = await client.query(
