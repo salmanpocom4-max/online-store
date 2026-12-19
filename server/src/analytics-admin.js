@@ -1,0 +1,189 @@
+const express = require('express');
+
+module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allowRoles }) {
+  const router = express.Router();
+  const managers = allowRoles('owner', 'manager');
+
+  function validDate(value) {
+    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00.000Z');
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+
+  function range(req, res) {
+    const from = req.query.from;
+    const to = req.query.to;
+    if (!validDate(from) || !validDate(to) || to < from) {
+      res.status(400).json({ error: 'بازه تاریخ معتبر نیست؛ تاریخ‌ها را به شکل YYYY-MM-DD وارد کنید.' });
+      return null;
+    }
+    const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000 + 1;
+    if (days > 366) {
+      res.status(400).json({ error: 'بازه گزارش حداکثر می‌تواند ۳۶۶ روز باشد.' });
+      return null;
+    }
+    return { from, to, endExclusive: new Date(Date.parse(to + 'T00:00:00Z') + 86400000).toISOString() };
+  }
+
+  router.get('/api/admin/reports/sales', requireAdmin, managers, async (req, res) => {
+    const dates = range(req, res);
+    if (!dates) return;
+    try {
+      const [summary, daily, topProducts, paymentMethods] = await Promise.all([
+        pool.query(
+          `SELECT COUNT(*)::integer AS paid_orders,
+                  COALESCE(SUM(total_toman),0)::text AS paid_revenue_toman,
+                  COALESCE(SUM(subtotal_toman),0)::text AS items_revenue_toman,
+                  COALESCE(SUM(shipping_fee_toman),0)::text AS shipping_revenue_toman,
+                  COALESCE(SUM(discount_toman),0)::text AS discounts_toman
+           FROM orders
+           WHERE payment_status='paid' AND created_at >= $1::date AND created_at < $2::timestamptz`,
+          [dates.from, dates.endExclusive]
+        ),
+        pool.query(
+          `SELECT TO_CHAR(day::date,'YYYY-MM-DD') AS day,
+                  COALESCE(SUM(o.total_toman),0)::text AS revenue_toman,
+                  COUNT(o.id)::integer AS orders
+           FROM generate_series($1::date, ($2::date - INTERVAL '1 day'), INTERVAL '1 day') day
+           LEFT JOIN orders o ON o.created_at >= day AND o.created_at < day + INTERVAL '1 day'
+             AND o.payment_status='paid'
+           GROUP BY day ORDER BY day`,
+          [dates.from, dates.endExclusive]
+        ),
+        pool.query(
+          `SELECT oi.product_id, oi.product_name_snapshot AS product_name,
+                  COALESCE(SUM(oi.quantity),0)::integer AS units_sold,
+                  COALESCE(SUM(oi.line_total_toman),0)::text AS revenue_toman
+           FROM order_items oi JOIN orders o ON o.id=oi.order_id
+           WHERE o.payment_status='paid' AND o.created_at >= $1::date AND o.created_at < $2::timestamptz
+           GROUP BY oi.product_id, oi.product_name_snapshot
+           ORDER BY SUM(oi.quantity) DESC, SUM(oi.line_total_toman) DESC
+           LIMIT 10`,
+          [dates.from, dates.endExclusive]
+        ),
+        pool.query(
+          `SELECT payment_method, COUNT(*)::integer AS orders,
+                  COALESCE(SUM(total_toman),0)::text AS revenue_toman
+           FROM orders
+           WHERE payment_status='paid' AND created_at >= $1::date AND created_at < $2::timestamptz
+           GROUP BY payment_method ORDER BY SUM(total_toman) DESC`,
+          [dates.from, dates.endExclusive]
+        )
+      ]);
+      res.json({
+        from: dates.from, to: dates.to,
+        summary: summary.rows[0],
+        daily: daily.rows,
+        top_products: topProducts.rows,
+        payment_methods: paymentMethods.rows,
+        currency: 'toman',
+        revenue_basis: 'فقط سفارش‌های پرداخت‌شده؛ مبلغ سود محاسبه نمی‌شود.'
+      });
+    } catch (_error) {
+      res.status(503).json({ error: 'گزارش فروش فعلاً در دسترس نیست.' });
+    }
+  });
+
+  router.get('/api/admin/reports/inventory', requireAdmin, managers, async (_req, res) => {
+    try {
+      const [summary, lowStock, topStock] = await Promise.all([
+        pool.query(
+          `SELECT COUNT(*) FILTER (WHERE is_active=TRUE)::integer AS active_products,
+                  COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity=0)::integer AS out_of_stock,
+                  COUNT(*) FILTER (WHERE is_active=TRUE AND stock_quantity BETWEEN 1 AND 5)::integer AS low_stock_at_five,
+                  COALESCE(SUM(stock_quantity) FILTER (WHERE is_active=TRUE),0)::text AS total_units,
+                  COALESCE(SUM(stock_quantity::numeric * price_toman) FILTER (WHERE is_active=TRUE),0)::text AS retail_value_toman
+           FROM products`
+        ),
+        pool.query(
+          `SELECT id,name,sku,stock_quantity,price_toman
+           FROM products WHERE is_active=TRUE AND stock_quantity BETWEEN 0 AND 5
+           ORDER BY stock_quantity ASC,name ASC LIMIT 100`
+        ),
+        pool.query(
+          `SELECT id,name,sku,stock_quantity,price_toman
+           FROM products WHERE is_active=TRUE AND stock_quantity>0
+           ORDER BY stock_quantity DESC,name ASC LIMIT 10`
+        )
+      ]);
+      res.json({
+        summary: summary.rows[0], low_stock: lowStock.rows, highest_stock: topStock.rows,
+        currency: 'toman',
+        retail_value_note: 'ارزش موجودی بر اساس قیمت فروش فعلی است، نه بهای تمام‌شده و نه سود.'
+      });
+    } catch (_error) {
+      res.status(503).json({ error: 'گزارش انبار فعلاً در دسترس نیست.' });
+    }
+  });
+
+
+  function validCost(value) {
+    return Number.isSafeInteger(value) && value >= 0 && value <= 9000000000000;
+  }
+
+  router.patch('/api/admin/products/:id/cost', requireAdmin, managers, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(String(req.params.id)) || !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
+        (req.body.cost_price_toman !== null && !validCost(req.body.cost_price_toman))) {
+      return res.status(400).json({ error: 'بهای خرید باید عدد صحیح نامنفی یا خالی باشد.' });
+    }
+    try {
+      const result = await pool.query(
+        'UPDATE products SET cost_price_toman=$1,updated_at=NOW() WHERE id=$2 AND is_active=TRUE RETURNING id',
+        [req.body.cost_price_toman, req.params.id]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'بهای خرید داخلی ذخیره شد؛ فقط مدیران مجاز به مشاهده و ویرایش آن هستند.' });
+    } catch (_error) { res.status(503).json({ error: 'ذخیره بهای خرید ناموفق بود.' }); }
+  });
+
+  router.patch('/api/admin/products/:id/variants/:variantId/cost', requireAdmin, managers, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(String(req.params.id)) || !/^[1-9]\\d*$/.test(String(req.params.variantId)) ||
+        !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
+        (req.body.cost_price_toman !== null && !validCost(req.body.cost_price_toman))) {
+      return res.status(400).json({ error: 'بهای خرید تنوع باید عدد صحیح نامنفی یا خالی باشد.' });
+    }
+    try {
+      const result = await pool.query(
+        'UPDATE product_variants SET cost_price_toman=$1,updated_at=NOW() WHERE id=$2 AND product_id=$3 AND is_active=TRUE RETURNING id',
+        [req.body.cost_price_toman, req.params.variantId, req.params.id]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'تنوع فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'بهای خرید داخلی تنوع ذخیره شد.' });
+    } catch (_error) { res.status(503).json({ error: 'ذخیره بهای خرید تنوع ناموفق بود.' }); }
+  });
+
+  router.get('/api/admin/reports/profit', requireAdmin, managers, async (req, res) => {
+    const dates = range(req, res);
+    if (!dates) return;
+    try {
+      const result = await pool.query(
+        `SELECT COUNT(DISTINCT o.id)::integer AS paid_orders,
+                COALESCE(SUM(oi.line_total_toman),0)::text AS item_revenue_toman,
+                COALESCE(SUM(oi.cost_unit_price_snapshot_toman * oi.quantity)
+                  FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS known_cost_toman,
+                COALESCE(SUM(oi.line_total_toman)
+                  FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS revenue_with_known_cost_toman,
+                COUNT(*) FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NULL)::integer AS lines_missing_cost,
+                COUNT(*)::integer AS total_lines
+         FROM orders o JOIN order_items oi ON oi.order_id=o.id
+         WHERE o.payment_status='paid' AND o.created_at >= $1::date AND o.created_at < $2::timestamptz`,
+        [dates.from, dates.endExclusive]
+      );
+      const row = result.rows[0];
+      const coveredRevenue = Number(row.revenue_with_known_cost_toman || 0);
+      const knownCost = Number(row.known_cost_toman || 0);
+      res.json({
+        from: dates.from, to: dates.to, paid_orders: row.paid_orders,
+        item_revenue_toman: row.item_revenue_toman,
+        known_cost_toman: row.known_cost_toman,
+        gross_profit_on_costed_lines_toman: String(coveredRevenue - knownCost),
+        revenue_with_known_cost_toman: row.revenue_with_known_cost_toman,
+        lines_missing_cost: row.lines_missing_cost, total_lines: row.total_lines,
+        completeness: Number(row.total_lines) ? Number(row.total_lines-row.lines_missing_cost)/Number(row.total_lines) : 1,
+        note: 'این گزارش فقط برای مدیران مجاز است. سود ناخالص اقلامی است که بهای خریدشان در زمان سفارش ثبت شده؛ هزینه ارسال، سربار، مالیات و مرجوعی‌ها در آن منظور نشده‌اند. سفارش‌های قدیمی فاقد snapshot در محاسبه سود وارد نمی‌شوند.'
+      });
+    } catch (_error) { res.status(503).json({ error: 'گزارش سود داخلی فعلاً در دسترس نیست.' }); }
+  });
+
+  return router;
+};
