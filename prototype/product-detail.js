@@ -28,8 +28,19 @@ function render(data){
  document.getElementById('specifications').innerHTML=(data.specifications||[]).map(x=>'<div class="pd-spec"><span>'+esc(x.name)+(x.unit?' ('+esc(x.unit)+')':'')+'</span><b>'+esc(x.value)+'</b></div>').join('');document.getElementById('specifications').closest('.pd-section').hidden=!(data.specifications||[]).length;
  document.getElementById('reviews').innerHTML=(data.reviews||[]).map(x=>'<article class="pd-review"><strong>'+esc(x.full_name||'خریدار')+' · '+'★'.repeat(x.rating)+'</strong><p>'+esc(x.title||'')+' '+esc(x.body)+'</p></article>').join('');document.getElementById('reviews').closest('.pd-section').hidden=!(data.reviews||[]).length;
  renderRelated('similarProducts',data.similar_products||[]);renderRelated('complementaryProducts',data.complementary_products||[]);document.getElementById('similarProducts').closest('.pd-section').hidden=!(data.similar_products||[]).length;document.getElementById('complementaryProducts').closest('.pd-section').hidden=!(data.complementary_products||[]).length;
- document.getElementById('addToCart').disabled=Number(p.stock_quantity)<=0;
- document.getElementById('addToCart').addEventListener('click',()=>{let cart=JSON.parse(localStorage.getItem('store_detail_cart')||'[]');cart.push({product_id:p.id,name:p.name,price:current,quantity:1});localStorage.setItem('store_detail_cart',JSON.stringify(cart));alert('محصول به سبد آزمایشی اضافه شد.')});
+ const stock=Number(p.stock_quantity),hasStock=Number.isFinite(stock)&&stock>0;
+ const quantityControl=document.getElementById('quantityControl'),quantityInput=document.getElementById('productQuantity'),quantityHint=document.getElementById('quantityHint');
+ quantityControl.hidden=!hasStock;quantityInput.max=hasStock?String(stock):'1';quantityInput.value='1';
+ quantityHint.textContent=hasStock?'حداکثر '+new Intl.NumberFormat('fa-IR').format(stock)+' عدد قابل سفارش در این پیش‌نمایش.':'';
+ document.getElementById('decreaseQuantity').onclick=()=>{quantityInput.value=String(Math.max(1,(Number(quantityInput.value)||1)-1))};
+ document.getElementById('increaseQuantity').onclick=()=>{quantityInput.value=String(Math.min(stock||1,(Number(quantityInput.value)||1)+1))};
+ quantityInput.addEventListener('change',()=>{const n=Number(quantityInput.value);quantityInput.value=String(Number.isSafeInteger(n)?Math.min(stock||1,Math.max(1,n)):1)});
+ const addButton=document.getElementById('addToCart');addButton.disabled=!hasStock;addButton.textContent=hasStock?'افزودن به سبد خرید':'ناموجود';
+ addButton.onclick=()=>{const quantity=Number(quantityInput.value);if(!Number.isSafeInteger(quantity)||quantity<1||quantity>stock){quantityInput.value='1';alert('تعداد انتخاب‌شده معتبر نیست.');return}
+  let cart;try{cart=JSON.parse(localStorage.getItem('store_detail_cart')||'[]');if(!Array.isArray(cart))cart=[]}catch(_error){cart=[]}
+  const existing=cart.find(x=>Number(x.product_id)===Number(p.id));if(existing){existing.quantity=Math.min(stock,(Number(existing.quantity)||0)+quantity)}else{cart.push({product_id:p.id,name:p.name,price:current,quantity})}
+  localStorage.setItem('store_detail_cart',JSON.stringify(cart));alert('تعداد '+new Intl.NumberFormat('fa-IR').format(quantity)+' عدد به سبد آزمایشی اضافه شد.')
+ };
  page.hidden=false;statusBox.hidden=true;
 }
 document.getElementById('thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-image-index]');if(b)showImage(Number(b.dataset.imageIndex))});
