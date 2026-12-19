@@ -202,11 +202,33 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
     }catch(_error){res.status(503).json({error:'دریافت هزینه‌ها انجام نشد.'});}
   });
 
+
+  router.patch('/api/admin/orders/:id/financial-costs', requireAdmin, managers, async (req,res)=>{
+    if(!/^[1-9]\\d*$/.test(String(req.params.id)))return res.status(400).json({error:'شناسه سفارش معتبر نیست.'});
+    const body=req.body||{},fields=['shipping_cost_toman','gateway_fee_toman','tax_cost_toman'];
+    const updates={};
+    for(const field of fields){
+      if(Object.prototype.hasOwnProperty.call(body,field)){
+        if(!validCost(body[field]))return res.status(400).json({error:'هزینه ارسال، کارمزد و مالیات باید عدد صحیح نامنفی باشند.'});
+        updates[field]=body[field];
+      }
+    }
+    if(!Object.keys(updates).length)return res.status(400).json({error:'حداقل یک هزینه برای ثبت ارسال کن.'});
+    try{
+      const result=await pool.query(
+        'UPDATE orders SET shipping_cost_toman=COALESCE($1,shipping_cost_toman),gateway_fee_toman=COALESCE($2,gateway_fee_toman),tax_cost_toman=COALESCE($3,tax_cost_toman) WHERE id=$4 RETURNING id,order_number,shipping_cost_toman,gateway_fee_toman,tax_cost_toman',
+        [updates.shipping_cost_toman??null,updates.gateway_fee_toman??null,updates.tax_cost_toman??null,req.params.id]
+      );
+      if(!result.rowCount)return res.status(404).json({error:'سفارش پیدا نشد.'});
+      res.json({ok:true,item:result.rows[0]});
+    }catch(_error){res.status(503).json({error:'ثبت هزینه‌های سفارش انجام نشد؛ migration مالی سفارش باید اجرا شده باشد.'});}
+  });
+
   router.get('/api/admin/reports/profit', requireAdmin, managers, async (req, res) => {
     const dates = range(req, res);
     if (!dates) return;
     try {
-      const [result, expenses, refunds] = await Promise.all([
+      const [result, expenses, refunds, orderCosts, returnedCosts] = await Promise.all([
         pool.query(
           `SELECT COUNT(DISTINCT o.id)::integer AS paid_orders,
                   COALESCE(SUM(oi.line_total_toman),0)::text AS item_revenue_toman,
@@ -221,22 +243,28 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
           [dates.from, dates.endExclusive]
         ),
         pool.query(`SELECT COALESCE(SUM(amount_toman),0)::text AS expenses_toman FROM operating_expenses WHERE expense_date >= $1::date AND expense_date < $2::date`,[dates.from,dates.endExclusive]),
-        pool.query(`SELECT COALESCE(SUM(refund_amount_toman),0)::text AS refunds_toman FROM return_requests WHERE refunded_at >= $1::date AND refunded_at < $2::timestamptz`,[dates.from,dates.endExclusive])
+        pool.query(`SELECT COALESCE(SUM(refund_amount_toman),0)::text AS refunds_toman FROM return_requests WHERE refunded_at >= $1::date AND refunded_at < $2::timestamptz`,[dates.from,dates.endExclusive]),
+        pool.query(`SELECT COALESCE(SUM(shipping_cost_toman),0)::text AS shipping_cost_toman, COALESCE(SUM(gateway_fee_toman),0)::text AS gateway_fee_toman, COALESCE(SUM(tax_cost_toman),0)::text AS tax_cost_toman FROM orders WHERE payment_status IN ('paid','refunded') AND created_at >= $1::date AND created_at < $2::timestamptz`,[dates.from,dates.endExclusive]),
+        pool.query(`SELECT COALESCE(SUM(rri.restocked_cost_credit_toman),0)::text AS returned_cost_credit_toman FROM return_request_items rri JOIN return_requests rr ON rr.id=rri.return_request_id WHERE rr.restocked_at >= $1::date AND rr.restocked_at < $2::timestamptz`,[dates.from,dates.endExclusive])
       ]);
-      const row = result.rows[0], coveredRevenue = Number(row.revenue_with_known_cost_toman || 0), knownCost = Number(row.known_cost_toman || 0);
-      const gross = coveredRevenue-knownCost, expenseTotal=Number(expenses.rows[0].expenses_toman||0), refundTotal=Number(refunds.rows[0].refunds_toman||0);
+      const row=result.rows[0],coveredRevenue=Number(row.revenue_with_known_cost_toman||0),knownCost=Number(row.known_cost_toman||0);
+      const returnedCostCredit=Number(returnedCosts.rows[0].returned_cost_credit_toman||0);
+      const gross=coveredRevenue-knownCost+returnedCostCredit;
+      const expenseTotal=Number(expenses.rows[0].expenses_toman||0),refundTotal=Number(refunds.rows[0].refunds_toman||0);
+      const shippingCost=Number(orderCosts.rows[0].shipping_cost_toman||0),gatewayFee=Number(orderCosts.rows[0].gateway_fee_toman||0),taxCost=Number(orderCosts.rows[0].tax_cost_toman||0);
       res.json({
-        from: dates.from, to: dates.to, paid_orders: row.paid_orders,
-        item_revenue_toman: row.item_revenue_toman, known_cost_toman: row.known_cost_toman,
-        gross_profit_on_costed_lines_toman: String(gross),
-        revenue_with_known_cost_toman: row.revenue_with_known_cost_toman,
-        lines_missing_cost: row.lines_missing_cost, total_lines: row.total_lines,
-        completeness: Number(row.total_lines) ? Number(row.total_lines-row.lines_missing_cost)/Number(row.total_lines) : 1,
-        operating_expenses_toman: String(expenseTotal), refunds_toman: String(refundTotal),
-        provisional_net_profit_toman: String(gross-expenseTotal-refundTotal),
-        note: 'سود خالص در این گزارش برآوردی است: سود ناخالص فقط اقلام دارای بهای خرید ثبت‌شده را پوشش می‌دهد و هزینه‌های ثبت‌شده و بازپرداخت‌های انجام‌شده را کم می‌کند. هزینه حمل دریافتی از مشتری، مالیات تکلیفی/ارزش افزوده، بهای کالای مرجوعیِ قابل فروش، کارمزدهای ثبت‌نشده و اقلام فاقد بهای خرید ممکن است کامل نباشند؛ برای حسابداری قطعی کافی نیست.'
+        from:dates.from,to:dates.to,paid_orders:row.paid_orders,item_revenue_toman:row.item_revenue_toman,
+        known_cost_toman:row.known_cost_toman,gross_profit_on_costed_lines_toman:String(gross),
+        revenue_with_known_cost_toman:row.revenue_with_known_cost_toman,
+        returned_cost_credit_toman:String(returnedCostCredit),
+        lines_missing_cost:row.lines_missing_cost,total_lines:row.total_lines,
+        completeness:Number(row.total_lines)?Number(row.total_lines-row.lines_missing_cost)/Number(row.total_lines):1,
+        operating_expenses_toman:String(expenseTotal),refunds_toman:String(refundTotal),
+        shipping_cost_toman:String(shippingCost),gateway_fee_toman:String(gatewayFee),tax_cost_toman:String(taxCost),
+        provisional_net_profit_toman:String(gross-expenseTotal-refundTotal-shippingCost-gatewayFee-taxCost),
+        note:'سود خالص برآوردی است. بهای خرید اقلام فاقد snapshot در سود لحاظ نشده؛ بهای خرید کالای مرجوعی فقط وقتی به محاسبه برمی‌گردد که دریافت و ورود مجدد به انبار ثبت شده باشد. هزینه‌های سفارش باید جداگانه ثبت شوند و نباید دوباره در دفتر هزینه‌های عمومی وارد شوند. مالیات و کارمزد فقط به میزان ثبت‌شده محاسبه می‌شوند؛ هزینه تعویض/ارسال مجدد و سایر تعدیلات ممکن است کامل نباشند.'
       });
-    } catch (_error) { res.status(503).json({ error: 'گزارش سود داخلی فعلاً در دسترس نیست؛ migration هزینه‌ها باید اجرا شده باشد.' }); }
+    } catch (_error) { res.status(503).json({error:'گزارش سود داخلی فعلاً در دسترس نیست؛ migration هزینه‌ها و هزینه‌های سفارش باید اجرا شده باشند.'}); }
   });
 
   return router;
