@@ -330,7 +330,7 @@ assert.match(productImports, /new Set\(selectedRows\)\.size !== selectedRows\.le
 assert.match(productNameMatching, /function normalizeComparableName\(value\)/);
 assert.match(productNameMatching, /function compareProductNames\(left, right\)/);
 assert.match(productNameMatching, /similarity >= 0\.72/);
-assert.equal((productImports.match(/review_required_count:/g) || []).length, 2);
+assert.equal((productImports.match(/review_required_count:/g) || []).length, 3);
 assert.match(productNameMatching, /possible_duplicate: possibleDuplicates\.length > 0/);
 assert.match(adminUi, /function renderBulkImportPreview/);
 assert.match(adminUi, /saveBulkImportDraftButton/);
