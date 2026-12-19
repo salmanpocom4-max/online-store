@@ -808,7 +808,7 @@ app.post('/api/admin/notification-outbox/:id/retry', requireAdmin, allowRoles('o
   try{
     await client.query('BEGIN');
     const found=await client.query(
-      `SELECT n.id,n.status,n.event_key,n.channel,t.is_active
+      `SELECT n.id,n.status,n.event_key,n.channel,n.attempts,t.is_active
        FROM notification_outbox n
        LEFT JOIN notification_templates t ON t.event_key=n.event_key AND t.channel=n.channel
        WHERE n.id=$1 FOR UPDATE OF n`,
