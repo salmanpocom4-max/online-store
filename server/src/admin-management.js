@@ -158,11 +158,11 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
   router.get('/api/admin/admin-activity', requireAdmin, allowRoles('owner', 'manager'), async (req, res) => {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
     const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
-    const from = req.query.from || '';
-    const to = req.query.to || '';
+    const from = typeof req.query.from === 'string' ? req.query.from : '';
+    const to = typeof req.query.to === 'string' ? req.query.to : '';
     const staff = typeof req.query.staff === 'string' ? req.query.staff.trim().slice(0, 120) : '';
     const action = typeof req.query.action === 'string' ? req.query.action.trim().slice(0, 100) : '';
-    const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    const validDate = value => value.length === 10 && value[4] === '-' && value[7] === '-' &&
       !Number.isNaN(Date.parse(value + 'T00:00:00Z')) &&
       new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
     if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && to < from)) {
@@ -171,7 +171,29 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
     try {
       const values = [];
       const where = [];
-      if (from) { values.push(from); where.push('l.created_at >= 
+      const param = () => '$' + values.length;
+      if (from) { values.push(from); where.push('l.created_at >= ' + param() + '::date'); }
+      if (to) { values.push(to); where.push('l.created_at < (' + param() + '::date + INTERVAL \'1 day\')'); }
+      if (staff) { values.push('%' + staff + '%'); where.push('a.full_name ILIKE ' + param()); }
+      if (action) { values.push(action); where.push('l.action=' + param()); }
+      const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+      const count = await pool.query(
+        'SELECT COUNT(*)::integer AS total FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id' + clause,
+        values
+      );
+      values.push(limit); const limitParam = param();
+      values.push(offset); const offsetParam = param();
+      const result = await pool.query(
+        'SELECT l.id,l.action,l.entity_type,l.entity_id,l.before_data,l.after_data,l.ip_address,l.created_at,a.full_name AS admin_name ' +
+        'FROM admin_audit_logs l LEFT JOIN admins a ON a.id=l.admin_id' + clause +
+        ' ORDER BY l.created_at DESC,l.id DESC LIMIT ' + limitParam + ' OFFSET ' + offsetParam,
+        values
+      );
+      res.json({ items: result.rows, total: count.rows[0].total, limit, offset });
+    } catch (_error) {
+      res.status(500).json({ error: 'دریافت سوابق فعالیت مدیران ناموفق بود.' });
+    }
+  });
 
   return router;
 };
