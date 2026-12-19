@@ -135,7 +135,7 @@ assert.match(supplierSyncSource, /محصولات ثبت‌شده و موجودی
 assert.doesNotMatch(supplierSyncSource, /DELETE FROM products|UPDATE products SET stock_quantity/);
 assert.match(adminUi, /supplierSyncPanel/);
 assert.match(adminUi, /supplierSyncMarkup/);
-assert.match(adminUi, /ضریب افزایش/);
+assert.match(adminUi, /درصد افزایش قیمت/);
 console.log('Supplier synchronization and price markup assertions passed.');
 
 
