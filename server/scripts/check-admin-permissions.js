@@ -13,6 +13,13 @@ const customerTicketRoute = customerCommerce.slice(
 assert.ok(customerTicketRoute.includes('SELECT id FROM orders WHERE id=$1 AND customer_id=$2'));
 assert.ok(customerTicketRoute.includes('!/^[1-9]\\d*$/'));
 assert.ok(customerTicketRoute.indexOf('SELECT id FROM orders') < customerTicketRoute.indexOf('INSERT INTO support_tickets'));
+const customerOrdersRoute = customerCommerce.slice(
+  customerCommerce.indexOf("router.get('/api/customer/orders'"),
+  customerCommerce.indexOf("router.post('/api/customer/orders/:id/shipping-quote'")
+);
+assert.ok(customerOrdersRoute.includes("'actor_type',h.actor_type,'created_at',h.created_at"));
+assert.ok(!customerOrdersRoute.includes("'note',h.note"));
+
 
 
 assert.match(index, /req\.admin\.role === 'warehouse'[\s\S]{0,180}price_toman/);
