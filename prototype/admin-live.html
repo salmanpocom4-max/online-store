@@ -926,7 +926,7 @@ $('saveProductButton').addEventListener('click',async()=>{
  if(imageUrls.some(url=>!/^https:\/\//i.test(url))){showStatus('dataStatus','نشانی تصاویر بیشتر باید با HTTPS شروع شود.');return}
  const imageSource=$('productImageSource').value.trim();
  if(imageSource&&!/^https:\/\//i.test(imageSource)){showStatus('dataStatus','نشانی صفحه منبع تصاویر باید با HTTPS شروع شود.');return}
- const parseIds=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(!/^[1-9]\\d*$/.test(x)||!Number.isSafeInteger(Number(x)))throw new Error('شناسه محصولات مرتبط باید عدد مثبت باشد.');return Number(x)});
+ const parseIds=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(!/^[1-9]\d*$/.test(x)||!Number.isSafeInteger(Number(x)))throw new Error('شناسه محصولات مرتبط باید عدد مثبت باشد.');return Number(x)});
  let similar=[],complementary=[];
  try{similar=parseIds('productSimilarIds');complementary=parseIds('productComplementaryIds')}catch(e){showStatus('dataStatus',e.message);return}
  if(new Set(similar).size!==similar.length||new Set(complementary).size!==complementary.length){showStatus('dataStatus','شناسه تکراری در فهرست محصولات مرتبط وجود دارد.');return}
