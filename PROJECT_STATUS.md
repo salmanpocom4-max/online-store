@@ -456,3 +456,11 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Product image cap remains 30 active images. First image becomes primary when product has no active primary image. Existing image records and archived files are not deleted.
 - Production prerequisite: mount persistent storage for `PRODUCT_IMAGE_UPLOAD_DIR`, set `PUBLIC_BASE_URL` to the HTTPS API origin, and back up image files separately from PostgreSQL. Ephemeral storage is not suitable. No live server/storage is configured, so actual production upload is not yet available.
 - Source code and UI changes are on the feature branch only; no deployment or production database changes were made.
+
+
+## Reversible product-relation management (2026-12-19)
+- Added additive migration `20261224_product_relations_archive.sql` with an `is_active` flag and an index. Existing product links remain active; no relation rows are deleted.
+- Product detail reads now show only active links. Re-adding an archived relation reactivates the existing row through the existing upsert path.
+- Admin panel now offers “خارج‌کردن از نمایش” for similar/complementary links. The API soft-deactivates the selected relation; it retains the database record for later recovery.
+- Demo mode mirrors the interaction locally and clearly reports that it is not saved to the server.
+- The migration workflow now checks for the new column. No production database migration or deployment was run.
