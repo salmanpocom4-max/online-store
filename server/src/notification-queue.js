@@ -11,7 +11,10 @@ const STATUS_LABELS = {
   returned: 'مرجوع شد'
 };
 
-async function enqueueOrderNotification(client, orderId, eventKey, variables = {}) {
+async function enqueueOrderNotification(client, orderId, eventKey, variables = {}, occurrenceId) {
+  if (!Number.isSafeInteger(Number(occurrenceId)) || Number(occurrenceId) <= 0) {
+    throw new TypeError('A persisted positive event occurrence ID is required for notification deduplication.');
+  }
   const result = await client.query(
     `SELECT o.id,o.order_number,o.total_toman,c.phone,nt.subject,nt.body
      FROM orders o
@@ -40,7 +43,7 @@ async function enqueueOrderNotification(client, orderId, eventKey, variables = {
     message=message.replace(new RegExp('\\{\\{'+key+'\\}\\}','g'),safe);
     if(subject)subject=subject.replace(new RegExp('\\{\\{'+key+'\\}\\}','g'),safe);
   }
-  const dedupe=crypto.createHash('sha256').update(JSON.stringify([orderId,eventKey,values])).digest('hex');
+  const dedupe=crypto.createHash('sha256').update(JSON.stringify([orderId,eventKey,Number(occurrenceId),values])).digest('hex');
   await client.query(
     `INSERT INTO notification_outbox(customer_id,channel,event_key,recipient,subject,body,dedupe_key)
      SELECT customer_id,'sms',$2,phone,$3,$4,$5 FROM orders WHERE id=$1
