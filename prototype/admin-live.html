@@ -73,8 +73,8 @@
 </div>
 <div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="reportTools" class="panel hidden">
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
-<div class="grid"><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
-<div class="actions"><button id="loadReportsButton">دریافت گزارش</button></div>
+<div class="grid"><label class="field">ماه گزارش<input id="reportMonth" type="month"></label><div class="field" style="align-self:end"><button type="button" id="applyReportMonthButton" class="secondary">انتخاب کل ماه</button></div><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
+<div class="actions"><button id="loadReportsButton">دریافت گزارش</button><button type="button" id="exportMonthlyReportButton" class="secondary">خروجی Excel گزارش مالی</button></div><div id="monthlyExportStatus" class="status">برای دریافت خروجی، ابتدا وارد حساب مدیر شو و بازه تاریخ را انتخاب کن.</div>
 <div id="reportSummary" class="status">برای دیدن گزارش، بازه تاریخ را انتخاب کن.</div>
 <h3 style="font-size:14px">فروش روزانه</h3><div class="table-wrap"><table><thead id="reportDailyHead"></thead><tbody id="reportDailyBody"></tbody></table></div>
 <h3 style="font-size:14px">۱۰ کالای پرفروش</h3><div class="table-wrap"><table><thead id="reportTopHead"></thead><tbody id="reportTopBody"></tbody></table></div>
@@ -294,6 +294,79 @@ $('saveOrderCostsButton').addEventListener('click',async()=>{
 });
 $('loadExpensesButton').addEventListener('click',async()=>{const from=$('reportFrom').value,to=$('reportTo').value;if(!from||!to||to<from){showStatus('expensesSummary','بازه تاریخ معتبر نیست.');return}try{const d=await request('/api/admin/expenses?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));const items=d.items||[];$('expensesSummary').textContent=items.length?items.map(x=>x.expense_date+' · '+x.category+' · '+x.description+' · '+toman(x.amount_toman)).join('\n'):'هزینه‌ای ثبت نشده است.'}catch(e){showStatus('expensesSummary','دریافت هزینه‌ها ناموفق بود: '+e.message)}});
 $('loadProfitButton').addEventListener('click',loadProfitReport);
+
+function csvCell(value){
+ let s=String(value===null||value===undefined?'':value);
+ if(/^[=+@\\-]/.test(s))s="'"+s;
+ return '"'+s.replace(/"/g,'""')+'"';
+}
+function csvLine(values){return values.map(csvCell).join(',')}
+$('applyReportMonthButton').addEventListener('click',()=>{
+ const month=$('reportMonth').value;
+ if(!/^\\d{4}-\\d{2}$/.test(month)){showStatus('monthlyExportStatus','ماه معتبر را انتخاب کن.');return}
+ const [y,m]=month.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
+ $('reportFrom').value=month+'-01';$('reportTo').value=month+'-'+String(last).padStart(2,'0');
+ showStatus('monthlyExportStatus','بازه کامل ماه انتخاب شد.');
+});
+$('exportMonthlyReportButton').addEventListener('click',async()=>{
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!token){showStatus('monthlyExportStatus','ابتدا وارد حساب مدیر شو.');return}
+ if(!from||!to||to<from){showStatus('monthlyExportStatus','بازه تاریخ معتبر انتخاب کن.');return}
+ showStatus('monthlyExportStatus','در حال آماده‌سازی خروجی مالی محرمانه...');
+ try{
+  const [sales,profit,expenses]=await Promise.all([
+   request('/api/admin/reports/sales?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)),
+   request('/api/admin/reports/profit?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)),
+   request('/api/admin/expenses?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to))
+  ]);
+  const s=sales.summary||{},p=profit||{};
+  const rows=[
+   ['گزارش مالی فروشگاه','از تاریخ',from,'تا تاریخ',to,'واحد','تومان'],
+   [],
+   ['خلاصه فروش'],
+   ['تعداد سفارش پرداخت‌شده',s.paid_orders||0],
+   ['فروش نهایی',s.paid_revenue_toman||0],
+   ['فروش اقلام',s.items_revenue_toman||0],
+   ['درآمد ارسال از مشتری',s.shipping_revenue_toman||0],
+   ['تخفیف',s.discounts_toman||0],
+   [],
+   ['خلاصه سود برآوردی'],
+   ['درآمد اقلام دارای بهای خرید',p.revenue_with_known_cost_toman||0],
+   ['بهای خرید ثبت‌شده',p.known_cost_toman||0],
+   ['سود ناخالص با اعتبار مرجوعی سالم',p.gross_profit_on_costed_lines_toman||0],
+   ['اعتبار بهای کالای برگشتی به انبار',p.returned_cost_credit_toman||0],
+   ['بازپرداخت مشتریان',p.refunds_toman||0],
+   ['هزینه‌های عمومی',p.operating_expenses_toman||0],
+   ['هزینه ارسال پرداختی سفارش‌ها',p.shipping_cost_toman||0],
+   ['کارمزد درگاه',p.gateway_fee_toman||0],
+   ['مالیات ثبت‌شده',p.tax_cost_toman||0],
+   ['سود خالص برآوردی',p.provisional_net_profit_toman||0],
+   ['پوشش بهای خرید (درصد)',Math.round(Number(p.completeness||0)*100)],
+   ['ردیف‌های فاقد بهای خرید',p.lines_missing_cost||0],
+   ['کل ردیف‌های فروش',p.total_lines||0],
+   [],
+   ['فروش روزانه'],
+   ['تاریخ','تعداد سفارش','فروش تومان'],
+   ...(sales.daily||[]).map(x=>[x.day,x.orders,x.revenue_toman]),
+   [],
+   ['۱۰ کالای پرفروش'],
+   ['نام کالا','تعداد فروخته‌شده','فروش تومان'],
+   ...(sales.top_products||[]).map(x=>[x.product_name,x.units_sold,x.revenue_toman]),
+   [],
+   ['دفتر هزینه‌های عمومی'],
+   ['تاریخ','دسته','شرح','مبلغ تومان'],
+   ...(expenses.items||[]).map(x=>[x.expense_date,x.category,x.description,x.amount_toman]),
+   [],
+   ['توضیح گزارش',p.note||'سود برآوردی است و جایگزین حسابداری قطعی نیست.']
+  ];
+  const csv='\\uFEFF'+rows.map(csvLine).join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='monthly-financial-report-'+from+'-to-'+to+'.csv';
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  showStatus('monthlyExportStatus','خروجی گزارش مالی آماده شد. فایل CSV با Excel باز می‌شود؛ بهای خرید و سود فقط در این خروجی مدیریتی قرار دارند.');
+ }catch(e){showStatus('monthlyExportStatus','تهیه خروجی ناموفق بود: '+e.message)}
+});
 $('loadReportsButton').addEventListener('click',loadReports);
 (function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('expenseDate').value=iso(today)})();
 $('refreshButton').addEventListener('click',async()=>{
