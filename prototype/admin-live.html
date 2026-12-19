@@ -71,7 +71,18 @@
 <div class="nav" id="dataNav">
 <button data-kind="products" class="active">محصولات</button><button data-kind="reviews">دیدگاه‌ها</button><button data-kind="categories">دسته‌بندی‌ها</button><button data-kind="orders">سفارش‌ها</button><button data-kind="returns">مرجوعی‌ها</button><button data-kind="payments">پرداخت‌ها</button><button data-kind="customers">مشتریان</button><button data-kind="inventory">انبار</button><button data-kind="variants">تنوع محصولات</button>
 </div>
-<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="categoryTools" class="panel hidden">
+<div class="actions"><button id="refreshButton">دریافت اطلاعات</button></div><section id="inventoryTools" class="panel hidden">
+<h2>کنترل موجودی و هشدار کمبود کالا</h2>
+<p class="muted">می‌توانی کالا را با نام یا کد جست‌وجو کنی، حد هشدار را تغییر بدهی و سوابق گردش هر کالا را ببینی.</p>
+<div class="grid">
+<label class="field">جست‌وجوی کالا<input id="inventorySearch" maxlength="100" placeholder="نام کالا یا کد SKU"></label>
+<label class="field">حد هشدار موجودی<input id="inventoryThreshold" type="number" min="0" max="1000000" step="1" value="5"></label>
+<label class="field" style="display:flex;align-items:center;gap:8px"><input id="inventoryLowOnly" type="checkbox" style="width:auto"> فقط کالاهای کم‌موجودی</label>
+</div>
+<div class="actions"><button id="inventoryApplyButton">اعمال فیلتر و دریافت موجودی</button></div>
+<div id="inventorySummary" class="status">برای دریافت آمار انبار، دکمه دریافت اطلاعات را بزن.</div>
+</section>
+<section id="categoryTools" class="panel hidden">
 <h2>مدیریت دسته‌بندی‌ها</h2><div class="grid">
 <label class="field">نام دسته‌بندی<input id="catName" maxlength="120"></label>
 <label class="field">شناسه نشانی<input id="catSlug" maxlength="160" placeholder="مثلاً poshak"></label>
@@ -184,7 +195,7 @@ $('logoutButton').addEventListener('click',()=>{token='';$('workspace').classLis
 $('dataNav').addEventListener('click',e=>{
  const b=e.target.closest('[data-kind]');if(!b)return;
  kind=b.dataset.kind;
- $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');
+ $('categoryTools').classList.toggle('hidden',kind!=='categories');$('variantTools').classList.toggle('hidden',kind!=='variants');$('productTools').classList.toggle('hidden',kind!=='products');$('inventoryTools').classList.toggle('hidden',kind!=='inventory');
  document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));
  showStatus('dataStatus','بخش '+labels[kind]+' انتخاب شد. برای دریافت اطلاعات دکمه را بزن.');
  if(kind==='products'&&token)loadProductMeta().catch(e=>showStatus('dataStatus','دریافت دسته‌ها و برندها ناموفق بود: '+e.message));
@@ -205,18 +216,35 @@ $('saveCategoryButton').addEventListener('click',async()=>{
  }catch(e){showStatus('dataStatus','ذخیره دسته‌بندی ناموفق بود: '+e.message)}
 });
 $('cancelCategoryButton').addEventListener('click',resetCategoryForm);
+$('inventoryApplyButton').addEventListener('click',()=>{if(kind!=='inventory')return;$('refreshButton').click()});
+$('tableBody').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-inventory-history]');if(!button)return;
+ try{
+  const result=await request('/api/admin/inventory/'+button.dataset.inventoryHistory+'/history');
+  const product=result.product||{},moves=result.movements||[];
+  const lines=moves.map(m=>(m.movement_type||'')+' | تغییر: '+m.quantity_change+' | '+(m.note||'بدون توضیح')+' | '+(m.admin_name||'مدیر')+' | '+(m.created_at||'')).join('\\n');
+  showStatus('inventorySummary','سوابق '+(product.name||'کالا')+' | موجودی فعلی: '+Number(product.stock_quantity||0)+'\\n'+(lines||'برای این کالا سابقه‌ای ثبت نشده است.'));
+ }catch(error){showStatus('inventorySummary','دریافت سوابق ناموفق بود: '+error.message)}
+});
 $('refreshButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
  if(kind==='variants'){await loadVariants();return}
  showStatus('dataStatus','در حال دریافت '+labels[kind]+'...');
  try{
-  const d=await request(routes[kind]);
+  const inventoryQuery=kind==='inventory'?'?q='+encodeURIComponent($('inventorySearch').value.trim())+'&threshold='+encodeURIComponent($('inventoryThreshold').value||'5')+'&low_stock='+($('inventoryLowOnly').checked?'true':'false'):'';
+  const d=await request(routes[kind]+inventoryQuery);
   const items=Array.isArray(d.items)?d.items:[];
   if(kind==='products'){
    productItems=items;
    $('tableHead').innerHTML='<tr><th>انتخاب</th>'+columns.products.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr><td><input type="checkbox" class="catalog-product-select" data-product-id="'+item.id+'"></td>'+columns.products.map(c=>{let v=item[c[0]];if(v===null||v===undefined)v='—';if(typeof v==='boolean')v=v?'بله':'خیر';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td><button class="secondary" data-product-edit="'+item.id+'">ویرایش</button> '+(item.is_active?'<button class="danger" data-product-disable="'+item.id+'">غیرفعال‌سازی</button>':'—')+'</td></tr>').join('');
    showStatus('dataStatus',items.length+' محصول دریافت شد.');
+  }else if(kind==='inventory'){
+   const summary=d.summary||{};
+   $('inventorySummary').textContent='کالاهای فعال: '+Number(summary.active_products||0)+' | ناموجود: '+Number(summary.out_of_stock||0)+' | کم‌موجودی تا '+Number(d.threshold??5)+': '+Number(summary.low_stock||0);
+   $('tableHead').innerHTML='<tr><th>نام کالا</th><th>کد کالا</th><th>دسته‌بندی</th><th>موجودی</th><th>وضعیت</th><th>آخرین گردش</th><th>سوابق</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr><td>'+escapeHtml(String(item.name||'—'))+'</td><td>'+escapeHtml(String(item.sku||'—'))+'</td><td>'+escapeHtml(String(item.category_name||'—'))+'</td><td>'+Number(item.stock_quantity||0)+'</td><td>'+(Number(item.stock_quantity)===0?'ناموجود':Number(item.stock_quantity)<=Number(d.threshold??5)?'کم‌موجودی':'موجود')+'</td><td>'+escapeHtml(String(item.last_stock_activity||'—'))+'</td><td><button class="secondary" data-inventory-history="'+Number(item.id)+'">مشاهده گردش</button></td></tr>').join('');
+   showStatus('dataStatus',items.length+' کالا در این صفحه دریافت شد. برای دیدن صفحه‌های بعدی از جست‌وجو استفاده کن.');
   }else if(kind==='orders'){
    $('tableHead').innerHTML='<tr>'+columns.orders.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
    $('tableBody').innerHTML=items.map(item=>'<tr>'+columns.orders.map(c=>{let v=item[c[0]];if(c[0]==='checkout_type')v=v==='guest'?'مهمان':v==='account'?'حساب مشتری':v;if(v===null||v===undefined)v='—';return '<td>'+escapeHtml(String(v))+'</td>'}).join('')+'<td>'+(item.shipping_quote_status!=='accepted'&&!['cancelled','returned'].includes(item.status)?'<button class="secondary" data-shipping-quote="'+Number(item.id)+'" data-current-fee="'+Number(item.shipping_fee_toman||0)+'">تعیین هزینه ارسال</button>':'—')+'</td></tr>').join('');
