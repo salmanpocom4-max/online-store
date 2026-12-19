@@ -63,7 +63,7 @@ const returnReviewRoute = operations.slice(
   operations.indexOf("router.patch('/api/admin/returns/:id/receive'")
 );
 assert.match(returnReviewRoute, /ORDER BY order_item_id/);
-assert.match(returnReviewRoute, /FROM order_items WHERE id=\\$1 AND order_id=\\$2 FOR UPDATE/);
+assert.match(returnReviewRoute, /FROM order_items WHERE id=\$1 AND order_id=\$2 FOR UPDATE/);
 
 const adminManagement = fs.readFileSync('server/src/admin-management.js', 'utf8');
 assert.match(adminManagement, /\/api\/admin\/admin-activity/);
