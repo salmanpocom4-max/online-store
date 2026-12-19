@@ -140,7 +140,9 @@ module.exports = function createInventoryCountsRouter({ pool, requireAdmin, allo
   });
 
   function csvCell(value) {
-    const text = value === null || value === undefined ? '' : String(value);
+    let text = value === null || value === undefined ? '' : String(value);
+    text = text.replace(/[\\r\\n]+/g, ' ');
+    if (/^[=+@\\t\\r-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
