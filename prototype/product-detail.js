@@ -6,7 +6,7 @@ const apiBase=localStorage.getItem('store_api_base_url')||'';
 function setText(id,value){document.getElementById(id).textContent=value??'—'}
 function setOptional(id,value){const el=document.getElementById(id);el.textContent=value||'';if(el.tagName==='DD')el.parentElement.hidden=!value;else el.hidden=!value}
 function renderRelated(id,items){const el=document.getElementById(id);el.innerHTML=items.length?items.map(p=>'<a href="product.html?id='+encodeURIComponent(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<b>'+esc(p.name)+'</b><small>'+money(p.price_toman)+'</small></a>').join(''):'<p>هنوز محصولی ثبت نشده است.</p>'}
-function safeImageUrl(value){const url=String(value||'').trim();return /^https?:\\/\\//i.test(url)||/^\\/uploads\\/[a-zA-Z0-9._/-]+$/.test(url)?url:''}
+function safeImageUrl(value){const url=String(value||'').trim();return (url.startsWith('https://')||url.startsWith('http://')||(url.startsWith('/uploads/')&&/^\\/uploads\\/[a-zA-Z0-9._/-]+$/.test(url)))?url:''}
 let currentImages=[],currentImageIndex=0;
 function showImage(index){if(!currentImages.length)return;currentImageIndex=(index+currentImages.length)%currentImages.length;const item=currentImages[currentImageIndex],main=document.getElementById('mainImage');main.src=item.url;main.alt=item.alt;document.querySelectorAll('.pd-thumbs button').forEach((button,i)=>{button.classList.toggle('active',i===currentImageIndex);button.setAttribute('aria-pressed',String(i===currentImageIndex))});}
 function render(data){
