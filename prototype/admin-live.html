@@ -1890,7 +1890,7 @@ $('supplierSyncConnections').addEventListener('click',async event=>{
   }else if(button.dataset.supplierSyncNow){
    button.disabled=true;showStatus('supplierSyncStatus','در حال دریافت و به‌روزرسانی محصولات غرفه...');
    const result=await request('/api/admin/supplier-sync/connections/'+id+'/sync-now',{method:'POST',body:'{}'});
-   showStatus('supplierSyncStatus',result.message+' محصولات تازه: '+result.result.created+' | قیمت‌های تغییرکرده: '+result.result.updated+' | قیمت‌های بدون تغییر: '+result.result.unchanged+' | تنوع‌های به‌روزشده: '+result.result.variants_updated+(result.result.truncated?' | توجه: تعداد غرفه بیش از سقف ۵۰۰ محصول است.':''));
+   showStatus('supplierSyncStatus',result.message+' محصولات تازه: '+result.result.created+' | قیمت‌های تغییرکرده: '+result.result.updated+' | قیمت‌های بدون تغییر: '+result.result.unchanged+' | تنوع‌های به‌روزشده: '+result.result.variants_updated+(result.result.truncated?' | توجه: تعداد محصولات غرفه از سقف ۵۰۰۰ محصول در هر نوبت بیشتر است؛ باقی محصولات در نوبت‌های بعدی بررسی می‌شوند.':''));
   }else if(button.dataset.supplierToggle){
    const card=button.closest('div[style*="border:1px solid"]'),active=button.textContent.trim()==='توقف موقت';
    const result=await request('/api/admin/supplier-sync/connections/'+id,{method:'PATCH',body:JSON.stringify({is_active:!active})});showStatus('supplierSyncStatus',result.message);
