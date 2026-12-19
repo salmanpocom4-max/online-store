@@ -2089,6 +2089,18 @@ $('fetchBasalamBoothButton').addEventListener('click',()=>fetchBasalamImportPage
 $('fetchNextBasalamPageButton').addEventListener('click',()=>{
  if(bulkImportBasalamNextOffset!==null)fetchBasalamImportPage(bulkImportBasalamNextOffset,true);
 });
+let bulkImportLastReport=null;
+function downloadBulkImportReportCsv(){
+ if(!bulkImportLastReport)return;
+ const result=bulkImportLastReport,report=result.report||{},imported=Array.isArray(report.imported)?report.imported:[],skipped=Array.isArray(report.skipped)?report.skipped:[];
+ const cell=value=>{let s=String(value??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ const rows=[['گزارش ورود محصولات باسلام'],['انتخاب‌شده',report.selected_count||0,'ثبت‌شده',result.imported_count||0,'تکراری و ثبت‌نشده',result.skipped_count||0],[],['وضعیت','ردیف','نام محصول','کد کالا','تعداد تنوع','علت ثبت‌نشدن']];
+ for(const item of imported)rows.push(['ثبت شد',item.row,item.name,item.sku||'',item.variant_count||0,'']);
+ for(const item of skipped)rows.push(['ثبت نشد',item.row,item.name,item.sku||'',0,'محصول تکراری است']);
+ const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})),a=document.createElement('a');
+ a.href=url;a.download='basalam-import-report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
 function renderBulkImportResultReport(result){
  const report=result.report;
  if(!report)return '';
@@ -2098,6 +2110,7 @@ function renderBulkImportResultReport(result){
  const selected=Number(report.selected_count)||0;
  const inserted=Number(result.imported_count??imported.length)||0;
  const rejected=Number(result.skipped_count??skipped.length)||0;
+ bulkImportLastReport=result;
  const scanned=bulkImportPreview&&Array.isArray(bulkImportPreview.items)?bulkImportPreview.items.length:0;
  const page=bulkImportBasalamOffset>=0&&bulkImportBasalamTotal?Math.floor(bulkImportBasalamOffset/500)+1:null;
  const rows=imported.map(item=>'<tr><td><strong style="color:#246447">ثبت شد</strong></td><td>'+item.row+'</td><td>'+safe(item.name)+'</td><td>'+safe(item.sku||'—')+'</td><td>'+(item.variant_count||0)+' تنوع</td></tr>')
@@ -2109,9 +2122,10 @@ function renderBulkImportResultReport(result){
   '<div class="status">انتخاب‌شده برای ثبت<strong style="display:block;font-size:20px">'+selected+'</strong></div>'+
   '<div class="status">واقعاً ثبت‌شده<strong style="display:block;font-size:20px;color:#246447">'+inserted+'</strong></div>'+
   '<div class="status">ثبت‌نشده به‌علت تکراری‌بودن<strong style="display:block;font-size:20px;color:#a53e36">'+rejected+'</strong></div></div>'+
-  '<p class="muted" style="margin:0">این آمار فقط مربوط به همین نوبت ثبت است؛ «بررسی‌شده» به معنی ثبت‌شده نیست. جمع انتخاب‌شده باید برابر مجموع ثبت‌شده و ردشده باشد.</p>'+
+  '<p class="muted" style="margin:0"><button type="button" id="downloadBasalamImportReportButton" class="secondary">دریافت گزارش Excel (CSV)</button>'+\n   '<p class="muted" style="margin:0">این آمار فقط مربوط به همین نوبت ثبت است؛ «بررسی‌شده» به معنی ثبت‌شده نیست. جمع انتخاب‌شده باید برابر مجموع ثبت‌شده و ردشده باشد.</p>'+
   '<div class="table-wrap"><table><thead><tr><th>نتیجه</th><th>ردیف</th><th>نام محصول</th><th>کد کالا</th><th>جزئیات</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">موردی برای گزارش وجود ندارد.</td></tr>')+'</tbody></table></div>';
 }
+$('bulkImportReport').addEventListener('click',event=>{if(event.target&&event.target.id==='downloadBasalamImportReportButton')downloadBulkImportReportCsv();});
 function parseBulkCsv(text){
  const delimiter=text.includes('\t')&&!text.includes(',')?'\t':',', rows=[];let row=[],cell='',quoted=false;
  for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell='';}else cell+=ch;}
