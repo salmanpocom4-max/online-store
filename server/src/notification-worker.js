@@ -16,8 +16,10 @@ async function claimOne() {
     await client.query('BEGIN');
     const result = await client.query(
       `SELECT id,channel,recipient,subject,body,attempts
-       FROM notification_outbox
-       WHERE ((status IN ('queued','failed') AND next_attempt_at<=NOW())
+       FROM notification_outbox n
+       WHERE (NOT EXISTS (SELECT 1 FROM notification_templates t WHERE t.event_key=n.event_key AND t.channel=n.channel)
+          OR EXISTS (SELECT 1 FROM notification_templates t WHERE t.event_key=n.event_key AND t.channel=n.channel AND t.is_active=TRUE))
+         AND ((status IN ('queued','failed') AND next_attempt_at<=NOW())
           OR (status='processing' AND next_attempt_at<=NOW()))
          AND attempts<$1
        ORDER BY next_attempt_at,created_at,id
