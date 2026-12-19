@@ -13,7 +13,7 @@ const overlay = document.getElementById('overlay');
 const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0;
+let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0, liveCatalogOffset = 0, liveCatalogTotal = 0, liveCatalogLoadingMore = false;
 const variantCache = Object.create(null);
 const CART_STORAGE_KEY = 'online_store_cart_v1';
 function loadSavedCart(){
@@ -118,7 +118,7 @@ function updateSearchSuggestions(term) {
     }).catch(()=>{});
 }
 function filterProducts() {
-  if(liveCatalogMode){clearTimeout(liveFetchTimer);liveFetchTimer=setTimeout(fetchLiveCatalog,260);return}
+  if(liveCatalogMode){clearTimeout(liveFetchTimer);liveCatalogOffset=0;liveCatalogLoadingMore=false;liveFetchTimer=setTimeout(fetchLiveCatalog,260);return}
   const term=normalizeSearch(searchInput.value),brand=normalizeSearch(document.getElementById('filterBrand')?.value),model=normalizeSearch(document.getElementById('filterModel')?.value),country=normalizeSearch(document.getElementById('filterCountry')?.value);
   const min=Number(document.getElementById('minPrice')?.value)||0,max=Number(document.getElementById('maxPrice')?.value)||Infinity,stockMode=document.getElementById('stockFilter')?.value||'all';
   updateSearchSuggestions(searchInput.value.trim());let visible=0;
@@ -142,6 +142,12 @@ function wireCategoryButtons(){
 }
 wireCategoryButtons();
 searchInput.addEventListener('input', filterProducts);
+const loadMoreButton=document.getElementById('loadMoreProducts');
+if(loadMoreButton)loadMoreButton.addEventListener('click',()=>{
+ if(!liveCatalogMode||liveCatalogLoadingMore)return;
+ liveCatalogLoadingMore=true;loadMoreButton.disabled=true;loadMoreButton.textContent='در حال دریافت...';
+ fetchLiveCatalog().finally(()=>{liveCatalogLoadingMore=false;loadMoreButton.disabled=false;loadMoreButton.textContent='نمایش محصولات بیشتر'});
+});
 sortSelect.addEventListener('change', () => {
   if(liveCatalogMode){filterProducts();return}
   const grid = document.getElementById('productGrid');
@@ -435,15 +441,19 @@ async function fetchLiveCatalog(){
  const country=document.getElementById('filterCountry')?.value.trim(),model=document.getElementById('filterModel')?.value.trim();
  if(country)params.set('country',country);if(model)params.set('model',model);
  const stock=document.getElementById('stockFilter')?.value;if(stock==='available')params.set('in_stock','true');if(stock==='unavailable')params.set('in_stock','false');
- const sort=sortSelect.value;params.set('sort',sort==='low'?'price_asc':sort==='high'?'price_desc':sort==='popular'?'popular':'newest');params.set('limit','100');
+ const sort=sortSelect.value;params.set('sort',sort==='low'?'price_asc':sort==='high'?'price_desc':sort==='popular'?'popular':sort==='name'?'name_asc':'newest');params.set('limit','100');params.set('offset',String(liveCatalogOffset));
  try{
   const response=await fetch(apiBase.replace(/\/+$/,'')+'/api/products?'+params.toString(),{headers:{Accept:'application/json'}});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();if(requestId!==liveRequestId)return;
-  const items=[...(data.items||[])];if(sort==='name')items.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fa'));
-  const grid=document.getElementById('productGrid');
-  grid.innerHTML=items.map(renderLiveProduct).join('');
+  const items=[...(data.items||[])],grid=document.getElementById('productGrid');
+  const html=items.map(renderLiveProduct).join('');
+  if(liveCatalogOffset===0)grid.innerHTML=html;else grid.insertAdjacentHTML('beforeend',html);
   cards=[...grid.querySelectorAll('.product-card')];liveCatalogLoaded=true;
+  liveCatalogTotal=Number(data.total||0);liveCatalogOffset=Number(data.offset||0)+items.length;
+  const moreButton=document.getElementById('loadMoreProducts'),paginationStatus=document.getElementById('paginationStatus');
+  if(moreButton){moreButton.hidden=liveCatalogOffset>=liveCatalogTotal||items.length===0;moreButton.disabled=false}
+  if(paginationStatus)paginationStatus.textContent='نمایش '+money(cards.length)+' از '+money(liveCatalogTotal)+' محصول';
   cards.forEach(card=>{
    attachVariantPicker(card);
    const add=card.querySelector('.add-button');if(add)add.addEventListener('click',()=>addCardToCart(card,add));
@@ -477,7 +487,7 @@ async function activateLiveCatalog(){
   if(categoryGrid){categoryGrid.innerHTML='<button class="category-card active" data-category="همه"><span>▦</span><strong>همه کالاها</strong><small>مشاهده همه محصولات</small></button>'+categories.map(c=>'<button class="category-card" data-category="'+escapeText(c.name)+'" data-category-id="'+Number(c.id)+'"><span>◇</span><strong>'+escapeText(c.name)+'</strong><small>مشاهده محصولات</small></button>').join('');wireCategoryButtons()}
   const brandSelect=document.getElementById('filterBrand');
   if(brandSelect)brandSelect.innerHTML='<option value="">همه برندها</option>'+brands.map(b=>'<option value="'+Number(b.id)+'">'+escapeText(b.name)+'</option>').join('');
-  liveCatalogMode=true;await fetchLiveCatalog();
+  liveCatalogMode=true;liveCatalogOffset=0;await fetchLiveCatalog();
  }catch(error){liveCatalogMode=false;showToast('اتصال کاتالوگ زنده برقرار نشد؛ پیش‌نمایش نمونه نمایش داده می‌شود.')}
 }
 
