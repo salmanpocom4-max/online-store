@@ -116,5 +116,74 @@ module.exports = function createAnalyticsAdminRouter({ pool, requireAdmin, allow
     }
   });
 
+
+  function validCost(value) {
+    return Number.isSafeInteger(value) && value >= 0 && value <= 9000000000000;
+  }
+
+  router.patch('/api/admin/products/:id/cost', requireAdmin, managers, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(String(req.params.id)) || !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
+        (req.body.cost_price_toman !== null && !validCost(req.body.cost_price_toman))) {
+      return res.status(400).json({ error: 'بهای خرید باید عدد صحیح نامنفی یا خالی باشد.' });
+    }
+    try {
+      const result = await pool.query(
+        'UPDATE products SET cost_price_toman=$1,updated_at=NOW() WHERE id=$2 AND is_active=TRUE RETURNING id',
+        [req.body.cost_price_toman, req.params.id]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'محصول فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'بهای خرید داخلی ذخیره شد؛ فقط مدیران مجاز به مشاهده و ویرایش آن هستند.' });
+    } catch (_error) { res.status(503).json({ error: 'ذخیره بهای خرید ناموفق بود.' }); }
+  });
+
+  router.patch('/api/admin/products/:id/variants/:variantId/cost', requireAdmin, managers, async (req, res) => {
+    if (!/^[1-9]\\d*$/.test(String(req.params.id)) || !/^[1-9]\\d*$/.test(String(req.params.variantId)) ||
+        !Object.prototype.hasOwnProperty.call(req.body || {}, 'cost_price_toman') ||
+        (req.body.cost_price_toman !== null && !validCost(req.body.cost_price_toman))) {
+      return res.status(400).json({ error: 'بهای خرید تنوع باید عدد صحیح نامنفی یا خالی باشد.' });
+    }
+    try {
+      const result = await pool.query(
+        'UPDATE product_variants SET cost_price_toman=$1,updated_at=NOW() WHERE id=$2 AND product_id=$3 AND is_active=TRUE RETURNING id',
+        [req.body.cost_price_toman, req.params.variantId, req.params.id]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'تنوع فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'بهای خرید داخلی تنوع ذخیره شد.' });
+    } catch (_error) { res.status(503).json({ error: 'ذخیره بهای خرید تنوع ناموفق بود.' }); }
+  });
+
+  router.get('/api/admin/reports/profit', requireAdmin, managers, async (req, res) => {
+    const dates = range(req, res);
+    if (!dates) return;
+    try {
+      const result = await pool.query(
+        `SELECT COUNT(DISTINCT o.id)::integer AS paid_orders,
+                COALESCE(SUM(oi.line_total_toman),0)::text AS item_revenue_toman,
+                COALESCE(SUM(oi.cost_unit_price_snapshot_toman * oi.quantity)
+                  FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS known_cost_toman,
+                COALESCE(SUM(oi.line_total_toman)
+                  FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NOT NULL),0)::text AS revenue_with_known_cost_toman,
+                COUNT(*) FILTER (WHERE oi.cost_unit_price_snapshot_toman IS NULL)::integer AS lines_missing_cost,
+                COUNT(*)::integer AS total_lines
+         FROM orders o JOIN order_items oi ON oi.order_id=o.id
+         WHERE o.payment_status='paid' AND o.created_at >= $1::date AND o.created_at < $2::timestamptz`,
+        [dates.from, dates.endExclusive]
+      );
+      const row = result.rows[0];
+      const coveredRevenue = Number(row.revenue_with_known_cost_toman || 0);
+      const knownCost = Number(row.known_cost_toman || 0);
+      res.json({
+        from: dates.from, to: dates.to, paid_orders: row.paid_orders,
+        item_revenue_toman: row.item_revenue_toman,
+        known_cost_toman: row.known_cost_toman,
+        gross_profit_on_costed_lines_toman: String(coveredRevenue - knownCost),
+        revenue_with_known_cost_toman: row.revenue_with_known_cost_toman,
+        lines_missing_cost: row.lines_missing_cost, total_lines: row.total_lines,
+        completeness: Number(row.total_lines) ? Number(row.total_lines-row.lines_missing_cost)/Number(row.total_lines) : 1,
+        note: 'این گزارش فقط برای مدیران مجاز است. سود ناخالص اقلامی است که بهای خریدشان در زمان سفارش ثبت شده؛ هزینه ارسال، سربار، مالیات و مرجوعی‌ها در آن منظور نشده‌اند. سفارش‌های قدیمی فاقد snapshot در محاسبه سود وارد نمی‌شوند.'
+      });
+    } catch (_error) { res.status(503).json({ error: 'گزارش سود داخلی فعلاً در دسترس نیست.' }); }
+  });
+
   return router;
 };
