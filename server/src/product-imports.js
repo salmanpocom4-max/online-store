@@ -96,7 +96,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     const boothUrl=cleanText(req.body?.booth_url,500),total=Number(req.body?.booth_product_count);let identifier;
     try{identifier=require('./basalam-public-import').parseBoothUrl(boothUrl)}catch(error){return res.status(error.status||400).json({error:error.message})}
     if(!Number.isSafeInteger(total)||total<0||total>10000000)return res.status(400).json({error:'تعداد محصولات غرفه معتبر نیست.'});
-    try{const result=await pool.query('INSERT INTO basalam_import_runs (admin_id,booth_url,booth_identifier,booth_product_count) VALUES ($1,$2,$3,$4) RETURNING id,started_at,status',[req.admin.sub,boothUrl,identifier,total]);res.status(201).json({run:result.rows[0]})}
+    try{const result=await pool.query('INSERT INTO basalam_import_runs (admin_id,booth_url,booth_identifier,booth_name,booth_product_count) VALUES ($1,$2,$3,$4,$5) RETURNING id,started_at,status',[req.admin.sub,boothUrl,identifier,cleanText(req.body?.booth_name,160)||identifier,total]);res.status(201).json({run:result.rows[0]})}
     catch(_error){res.status(503).json({error:'ساخت سابقه انتقال انجام نشد.'})}
   });
   router.get('/api/admin/product-imports/basalam/runs', ...access, async (req,res)=>{
@@ -368,6 +368,7 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
     try {
       await client.query('BEGIN');
       if(runId!==null){const run=await client.query('SELECT id,booth_identifier FROM basalam_import_runs WHERE id=$1 AND admin_id=$2 FOR UPDATE',[runId,req.admin.sub]);if(!run.rowCount||run.rows[0].booth_identifier!==boothIdentifier)throw Object.assign(new Error('سابقه انتقال پیدا نشد یا متعلق به این غرفه نیست.'),{status:404});}
+      if(runId!==null){const previousPage=await client.query('SELECT id FROM basalam_import_run_pages WHERE run_id=$1 AND page_offset=$2 FOR UPDATE',[runId,pageOffset]);if(previousPage.rowCount)throw Object.assign(new Error('این صفحه قبلاً در همین انتقال ثبت شده است؛ برای جلوگیری از دوباره‌شماری، صفحه دیگری را ادامه بده.'),{status:409});}
       for (const { item, row } of selectedEntries) {
         const duplicate = await client.query(
           'SELECT id FROM products WHERE ($1::text IS NOT NULL AND sku=$1) OR slug=$2 LIMIT 1 FOR UPDATE',
@@ -404,13 +405,15 @@ function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth
         await client.query('INSERT INTO basalam_import_run_pages (run_id,page_offset,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures,report) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) ON CONFLICT (run_id,page_offset) DO UPDATE SET scanned_count=EXCLUDED.scanned_count,extracted_count=EXCLUDED.extracted_count,selected_count=EXCLUDED.selected_count,imported_count=EXCLUDED.imported_count,skipped_count=EXCLUDED.skipped_count,detail_failures=EXCLUDED.detail_failures,report=EXCLUDED.report,committed_at=NOW()',[runId,pageOffset,scannedCount,extractedCount,itemsToImport.length,inserted,skipped,detailFailures,JSON.stringify(pageReport)]);
         await client.query("UPDATE basalam_import_runs r SET scanned_count=x.scanned,extracted_count=x.extracted,selected_count=x.selected,imported_count=x.imported,skipped_count=x.skipped,detail_failures=x.failures,status=CASE WHEN x.scanned>=r.booth_product_count THEN 'completed' ELSE 'running' END,completed_at=CASE WHEN x.scanned>=r.booth_product_count THEN COALESCE(r.completed_at,NOW()) ELSE NULL END,updated_at=NOW() FROM (SELECT COALESCE(SUM(scanned_count),0)::integer scanned,COALESCE(SUM(extracted_count),0)::integer extracted,COALESCE(SUM(selected_count),0)::integer selected,COALESCE(SUM(imported_count),0)::integer imported,COALESCE(SUM(skipped_count),0)::integer skipped,COALESCE(SUM(detail_failures),0)::integer failures FROM basalam_import_run_pages WHERE run_id=$1) x WHERE r.id=$1",[runId]);
       }
+      let runSummary=null;
+      if(runId!==null){const summary=await client.query('SELECT id,status,booth_product_count,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures FROM basalam_import_runs WHERE id=$1 AND admin_id=$2',[runId,req.admin.sub]);runSummary=summary.rows[0]||null;}
       await client.query('COMMIT');
-      let runSummary=null;if(runId!==null){const summary=await pool.query('SELECT id,status,booth_product_count,scanned_count,extracted_count,selected_count,imported_count,skipped_count,detail_failures FROM basalam_import_runs WHERE id=$1 AND admin_id=$2',[runId,req.admin.sub]);runSummary=summary.rows[0]||null;}
       res.status(201).json({ ok:true, run:runSummary, imported_count:inserted, skipped_count:skipped,
         report: { selected_count: itemsToImport.length, imported: importedRows, skipped: skippedRows },
         message: inserted + ' محصول از ' + itemsToImport.length + ' محصول انتخاب‌شده و ' + importedRows.reduce((sum, item) => sum + item.variant_count, 0) + ' تنوع ثبت شد؛ ' + skipped + ' محصول تکراری نادیده گرفته شد. موجودی همه موارد جدید صفر است.' });
     } catch (error) {
       await client.query('ROLLBACK');
+      if (error.status) return res.status(error.status).json({ error: error.message });
       if (error.code === '23505') return res.status(409).json({ error: 'به دلیل تداخل کد کالا یا شناسه نشانی، ثبت گروهی انجام نشد؛ هیچ تغییر نیمه‌کاره‌ای ذخیره نشد.' });
       res.status(500).json({ error: 'ثبت گروهی محصولات ناموفق بود.' });
     } finally { client.release(); }
