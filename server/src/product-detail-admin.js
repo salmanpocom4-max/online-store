@@ -15,6 +15,9 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       for (const image of body.images) {
         if (!image || typeof image.url !== 'string' || image.url.length > 2000 || !/^https:\/\//i.test(image.url) ||
             (image.alt_text !== undefined && image.alt_text !== null && (typeof image.alt_text !== 'string' || image.alt_text.length > 240)) ||
+            (image.source_url !== undefined && image.source_url !== null && (typeof image.source_url !== 'string' || image.source_url.length > 2000 || !/^https:\/\//i.test(image.source_url))) ||
+            (image.rights_status !== undefined && !['unverified','permission_granted','own_photo','licensed'].includes(image.rights_status)) ||
+            (image.rights_note !== undefined && image.rights_note !== null && (typeof image.rights_note !== 'string' || image.rights_note.length > 500)) ||
             (image.sort_order !== undefined && (!Number.isInteger(image.sort_order) || image.sort_order < 0 || image.sort_order > 100000)) ||
             (image.is_primary !== undefined && typeof image.is_primary !== 'boolean')) return 'یکی از تصاویر یا مشخصات آن معتبر نیست؛ فقط نشانی HTTPS پذیرفته می‌شود.';
       }
@@ -42,7 +45,7 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       const product = await pool.query('SELECT id,name,technical_code,price_toman,original_price_toman FROM products WHERE id=$1', [req.params.id]);
       if (!product.rowCount) return res.status(404).json({ error: 'محصول پیدا نشد.' });
       const [images, relations] = await Promise.all([
-        pool.query('SELECT id,image_url,alt_text,sort_order,is_primary FROM product_images WHERE product_id=$1 ORDER BY is_primary DESC,sort_order,id', [req.params.id]),
+        pool.query('SELECT id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note FROM product_images WHERE product_id=$1 AND is_active=TRUE ORDER BY is_primary DESC,sort_order,id', [req.params.id]),
         pool.query('SELECT r.related_product_id AS product_id,r.relation_type AS type,r.sort_order,p.name FROM product_relations r JOIN products p ON p.id=r.related_product_id WHERE r.product_id=$1 ORDER BY r.relation_type,r.sort_order', [req.params.id])
       ]);
       res.json({ item: product.rows[0], images: images.rows, relations: relations.rows });
@@ -75,8 +78,11 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       if (Array.isArray(req.body.images)) {
         for (const image of req.body.images) {
           await client.query(
-            'INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary) VALUES($1,$2,$3,$4,$5)',
-            [req.params.id, image.url, image.alt_text || null, image.sort_order ?? 0, image.is_primary === true]
+            if (image.is_primary === true) await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+          await client.query(
+            `INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [req.params.id, image.url, image.alt_text || null, image.sort_order ?? 0, image.is_primary === true, image.source_url || null, image.rights_status || 'unverified', image.rights_note || null]
           );
         }
       }
@@ -106,6 +112,56 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
       console.error('Admin product detail update failed:', error.message);
       res.status(503).json({ error: 'ذخیره اطلاعات تکمیلی ناموفق بود؛ وجود مهاجرت صفحه محصول را بررسی کنید.' });
     } finally { client.release(); }
+  });
+
+
+  // Image records are archived, never physically deleted, so accidental changes remain recoverable.
+  router.patch('/api/admin/products/:id/images/:imageId', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
+    const body = req.body || {};
+    const allowed = ['alt_text', 'sort_order', 'is_primary', 'rights_status', 'rights_note'];
+    if (!Object.keys(body).length || Object.keys(body).some(key => !allowed.includes(key)) ||
+        (body.alt_text !== undefined && body.alt_text !== null && (typeof body.alt_text !== 'string' || body.alt_text.length > 240)) ||
+        (body.sort_order !== undefined && (!Number.isInteger(body.sort_order) || body.sort_order < 0 || body.sort_order > 100000)) ||
+        (body.is_primary !== undefined && typeof body.is_primary !== 'boolean') ||
+        (body.rights_status !== undefined && !['unverified','permission_granted','own_photo','licensed'].includes(body.rights_status)) ||
+        (body.rights_note !== undefined && body.rights_note !== null && (typeof body.rights_note !== 'string' || body.rights_note.length > 500))) {
+      return res.status(400).json({ error: 'اطلاعات ویرایش تصویر معتبر نیست.' });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const image = await client.query('SELECT id FROM product_images WHERE id=$1 AND product_id=$2 AND is_active=TRUE FOR UPDATE', [req.params.imageId, req.params.id]);
+      if (!image.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'تصویر فعال پیدا نشد.' }); }
+      if (body.is_primary === true) await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+      const sets = [], values = [];
+      for (const key of allowed) if (Object.prototype.hasOwnProperty.call(body, key)) {
+        values.push(key === 'alt_text' || key === 'rights_note' ? (body[key] || null) : body[key]);
+        sets.push(key + '=};
+ + values.length);
+      }
+      values.push(req.params.imageId, req.params.id);
+      await client.query('UPDATE product_images SET ' + sets.join(', ') + ' WHERE id=};
+ + (values.length - 1) + ' AND product_id=};
+ + values.length, values);
+      await client.query('COMMIT');
+      res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
+    } catch (error) {
+      await client.query('ROLLBACK'); console.error('Admin product image update failed:', error.message);
+      res.status(503).json({ error: 'ویرایش تصویر انجام نشد.' });
+    } finally { client.release(); }
+  });
+
+  router.delete('/api/admin/products/:id/images/:imageId', ...canEdit, async (req, res) => {
+    if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
+    try {
+      const result = await pool.query('UPDATE product_images SET is_active=FALSE,is_primary=FALSE WHERE id=$1 AND product_id=$2 AND is_active=TRUE RETURNING id', [req.params.imageId, req.params.id]);
+      if (!result.rowCount) return res.status(404).json({ error: 'تصویر فعال پیدا نشد.' });
+      res.json({ ok: true, message: 'تصویر از نمایش خارج شد؛ سابقه آن برای بازیابی باقی ماند.' });
+    } catch (error) {
+      console.error('Admin product image archive failed:', error.message);
+      res.status(503).json({ error: 'خارج کردن تصویر از نمایش ناموفق بود.' });
+    }
   });
 
   return router;
