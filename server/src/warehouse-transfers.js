@@ -208,7 +208,7 @@ module.exports = function createWarehouseTransfersRouter({ pool, requireAdmin, a
         await client.query(
           `INSERT INTO warehouse_location_stock(location_id,${isProduct ? 'product_id' : 'variant_id'},quantity)
            VALUES($1,$2,$3)
-           ON CONFLICT (${isProduct ? 'location_id,product_id' : 'location_id,variant_id'})
+           ON CONFLICT (${isProduct ? 'location_id,product_id' : 'location_id,variant_id'}) WHERE ${isProduct ? 'product_id IS NOT NULL' : 'variant_id IS NOT NULL'}
            DO UPDATE SET quantity=warehouse_location_stock.quantity+EXCLUDED.quantity,updated_at=NOW()`,
           [t.destination_location_id, itemId, line.quantity]
         );
