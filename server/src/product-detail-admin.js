@@ -390,13 +390,6 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
 
   return router;
 };
- + (values.length - 1) + ' AND product_id=
-      res.json({ ok: true, message: 'مشخصات تصویر به‌روزرسانی شد.' });
-    } catch (error) {
-      await client.query('ROLLBACK'); console.error('Admin product image update failed:', error.message);
-      res.status(503).json({ error: 'ویرایش تصویر انجام نشد.' });
-    } finally { client.release(); }
-  });
 
   router.post('/api/admin/products/:id/images/:imageId/restore', ...canEdit, async (req, res) => {
     if (!validPositiveId(req.params.id) || !validPositiveId(req.params.imageId)) return res.status(400).json({ error: 'شناسه محصول یا تصویر معتبر نیست.' });
