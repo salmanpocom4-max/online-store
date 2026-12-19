@@ -769,6 +769,36 @@ app.get('/api/admin/notification-outbox', requireAdmin, allowRoles('owner','mana
   }catch(_error){res.status(503).json({error:'دریافت تاریخچه پیام‌ها ناموفق بود.'});}
 });
 
+app.post('/api/admin/notification-outbox/:id/retry', requireAdmin, allowRoles('owner','manager'), async (req,res) => {
+  const id=Number.parseInt(req.params.id,10);
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:'شناسه پیام معتبر نیست.'});
+  let client;
+  try{client=await pool.connect();}catch(_error){return res.status(503).json({error:'پایگاه داده در دسترس نیست.'});}
+  try{
+    await client.query('BEGIN');
+    const found=await client.query(
+      `SELECT n.id,n.status,n.event_key,n.channel,t.is_active
+       FROM notification_outbox n
+       LEFT JOIN notification_templates t ON t.event_key=n.event_key AND t.channel=n.channel
+       WHERE n.id=$1 FOR UPDATE OF n`,
+      [id]
+    );
+    if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'پیام پیدا نشد.'});}
+    const item=found.rows[0];
+    if(item.status!=='failed'){await client.query('ROLLBACK');return res.status(409).json({error:'فقط پیام‌های ناموفق را می‌توان دوباره در صف گذاشت.'});}
+    if(item.is_active===false){await client.query('ROLLBACK');return res.status(409).json({error:'قالب این پیام غیرفعال است؛ ابتدا قالب را فعال کن.'});}
+    await client.query(
+      `UPDATE notification_outbox
+       SET status='queued',attempts=0,next_attempt_at=NOW(),last_error=NULL
+       WHERE id=$1 AND status='failed'`,
+      [id]
+    );
+    await client.query('COMMIT');
+    res.json({message:'پیام دوباره در صف قرار گرفت. ارسال آن به فعال بودن worker و سرویس پیام‌رسان وابسته است.'});
+  }catch(_error){await client.query('ROLLBACK');res.status(503).json({error:'ارسال مجدد پیام در صف ناموفق بود.'});}
+  finally{client.release();}
+});
+
 const orderStatuses = ['pending_review', 'awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned'];
 const orderTransitions = {
   pending_review: ['awaiting_payment', 'paid', 'preparing', 'cancelled'],
