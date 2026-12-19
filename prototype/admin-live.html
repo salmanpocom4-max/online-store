@@ -433,8 +433,8 @@ $('saveVariantButton').addEventListener('click',async()=>{
 function downloadVariantTemplate(){
  const tsv=['sku','price_toman','stock_quantity','رنگ','سایز','image_url','',
  'PAD-BLK-42','450000','12','مشکی','۴۲','','',
- 'PAD-RED-42','450000','8','قرمز','۴۲',''].join('\\t');
- const blob=new Blob(['\\uFEFF'+tsv],{type:'text/tab-separated-values;charset=utf-8'});
+ 'PAD-RED-42','450000','8','قرمز','۴۲',''].join('\t');
+ const blob=new Blob(['\uFEFF'+tsv],{type:'text/tab-separated-values;charset=utf-8'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='variant-import-template.tsv';a.click();URL.revokeObjectURL(url);
 }
 $('downloadVariantTemplateButton').addEventListener('click',downloadVariantTemplate);
@@ -443,14 +443,14 @@ $('importVariantRowsButton').addEventListener('click',async()=>{
  const productId=$('variantProduct').value,raw=$('variantBulkData').value.trim();
  if(!productId){showStatus('variantBulkStatus','ابتدا محصول موردنظر را انتخاب کن.');return}
  if(!raw){showStatus('variantBulkStatus','اطلاعات Excel را در کادر جای‌گذاری کن.');return}
- const lines=raw.split(/\\r?\\n/).filter(line=>line.trim()!==''),headers=lines.shift().split('\\t').map(x=>x.trim());
+ const lines=raw.split(/\r?\n/).filter(line=>line.trim()!==''),headers=lines.shift().split('\t').map(x=>x.trim());
  const required=['sku','price_toman','stock_quantity'];
  if(required.some(key=>!headers.includes(key))||new Set(headers).size!==headers.length){showStatus('variantBulkStatus','سرستون‌ها باید یکتا باشند و sku، price_toman و stock_quantity را داشته باشند.');return}
  const imageIndex=headers.indexOf('image_url'),attributeIndexes=headers.map((h,i)=>({h,i})).filter(x=>!required.includes(x.h)&&x.h!=='image_url');
  if(!attributeIndexes.length){showStatus('variantBulkStatus','حداقل یک ستون ویژگی مثل رنگ یا سایز اضافه کن.');return}
  const rows=[];
  for(let i=0;i<lines.length;i++){
-  const cells=lines[i].split('\\t'),value=key=>cells[headers.indexOf(key)]??'';
+  const cells=lines[i].split('\t'),value=key=>cells[headers.indexOf(key)]??'';
   const option_values={};for(const col of attributeIndexes){const v=value(col.h).trim();if(v)option_values[col.h]=v}
   const price=Number(importDigits(value('price_toman').trim())),stock=Number(importDigits(value('stock_quantity').trim()));
   if(!Object.keys(option_values).length||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('variantBulkStatus','ردیف '+(i+2)+': ویژگی، قیمت یا موجودی معتبر نیست.');return}
