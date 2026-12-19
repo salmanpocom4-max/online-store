@@ -432,13 +432,26 @@ $('comparePeriodsButton').addEventListener('click',async()=>{
 $('loadReportsButton').addEventListener('click',loadReports);
 (function(){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-29);const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');$('reportFrom').value=iso(start);$('reportTo').value=iso(today);$('reportMonth').value=iso(today).slice(0,7);$('expenseDate').value=iso(today)})();
 async function loadNotificationTemplates(){
+  const notificationEventLabels={
+    'order.created':'ثبت سفارش جدید',
+    'order.status.awaiting_payment':'در انتظار پرداخت',
+    'order.status.paid':'تأیید پرداخت',
+    'order.status.preparing':'آماده‌سازی سفارش',
+    'order.status.shipped':'ارسال سفارش',
+    'order.status.delivered':'تحویل سفارش',
+    'order.status.cancelled':'لغو سفارش',
+    'order.status.returned':'مرجوعی سفارش',
+    'order.tracking_updated':'به‌روزرسانی رهگیری'
+  };
+  const notificationPlaceholders='متغیرهای قابل استفاده: {{order_number}} شماره سفارش، {{total_toman}} مبلغ سفارش، {{status_label}} وضعیت، {{carrier}} شرکت حمل‌ونقل، {{tracking_number}} کد رهگیری، {{tracking_url}} لینک رهگیری.';
   showStatus('notificationTemplatesStatus','در حال دریافت قالب‌های پیام...');
   try{
     const data=await request('/api/admin/notification-templates'),items=data.items||[];
     $('notificationTemplatesList').innerHTML=items.map(t=>'<article style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:9px">'
-      +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+escapeHtml(t.event_key)+' · '+(t.channel==='sms'?'پیامک':'ایمیل')+'</strong><span style="font-size:12px;color:'+(t.is_active?'#246447':'#a53e36')+'">'+(t.is_active?'فعال':'غیرفعال')+'</span></div>'
+      +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+escapeHtml(notificationEventLabels[t.event_key]||t.event_key)+' · '+(t.channel==='sms'?'پیامک':'ایمیل')+'</strong><span style="font-size:12px;color:'+(t.is_active?'#246447':'#a53e36')+'">'+(t.is_active?'فعال':'غیرفعال')+'</span></div>'
       +(t.channel==='email'?'<label class="field">عنوان ایمیل<input data-notification-subject="'+t.id+'" maxlength="200" value="'+escapeHtml(t.subject||'')+'" style="width:100%;box-sizing:border-box"></label>':'')
       +'<label class="field">متن پیام<textarea data-notification-body="'+t.id+'" maxlength="5000" rows="4" style="width:100%;box-sizing:border-box;resize:vertical">'+escapeHtml(t.body||'')+'</textarea></label>'
+      +'<small class="muted">'+escapeHtml(notificationPlaceholders)+'</small>'
       +'<div class="actions"><button type="button" data-notification-save="'+t.id+'">ذخیره متن ویرایش‌شده</button><button type="button" class="'+(t.is_active?'danger':'secondary')+'" data-notification-toggle="'+t.id+'" data-next-active="'+(!t.is_active)+'">'+(t.is_active?'غیرفعال کردن':'فعال کردن')+'</button></div>'
       +'<small class="muted">تغییر متن برای پیام‌های جدید است؛ پیام‌های قبلاً ساخته‌شده در صف تغییر نمی‌کنند.</small></article>').join('')||'هنوز قالب پیامی ثبت نشده است.';
     showStatus('notificationTemplatesStatus',items.length+' قالب پیام دریافت شد. متن هر پیام را می‌توانی ویرایش و جداگانه ذخیره کنی.');
