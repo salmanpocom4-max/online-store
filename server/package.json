@@ -12,7 +12,8 @@
     "test:product-ai": "node scripts/check-product-ai.js",
     "test:product-import-pagination": "node scripts/check-product-import-pagination.js",
     "test:basalam-draft-resume": "node scripts/check-basalam-draft-resume.js",
-    "test:basalam-history": "node scripts/check-basalam-history.js"
+    "test:basalam-history": "node scripts/check-basalam-history.js",
+    "test:basalam-image-matching": "node scripts/check-basalam-image-matching.js"
   },
   "engines": {
     "node": ">=20"

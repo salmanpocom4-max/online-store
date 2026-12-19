@@ -50,6 +50,8 @@ jobs:
         run: node server/scripts/check-basalam-draft-resume.js
       - name: Check Basalam durable history and source change detection
         run: node server/scripts/check-basalam-history.js
+      - name: Check Basalam duplicate image review
+        run: node server/scripts/check-basalam-image-matching.js
       - name: Check AI product suggestion validation in isolation
         run: node server/scripts/check-product-ai.js
       - name: Check storefront JavaScript

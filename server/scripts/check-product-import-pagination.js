@@ -26,7 +26,7 @@ async function main() {
   const calls = [];
   const pool = {
     async query(sql) {
-      if (sql.includes('SELECT name,sku,slug FROM products')) return { rows: [] };
+      if (sql.includes('SELECT name,sku,slug,image_url FROM products')) return { rows: [] };
       throw new Error('Unexpected database query: ' + sql);
     }
   };
