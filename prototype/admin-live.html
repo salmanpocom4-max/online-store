@@ -123,6 +123,19 @@
 <div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
 <div id="adminActivityList" style="display:grid;gap:8px"></div>
 </section>
+<section id="inventorySummaryPanel" class="panel">
+ <h3 style="font-size:15px;margin-top:18px">گزارش موجودی اول و پایان دوره</h3>
+ <p class="muted" style="font-size:12px">محاسبه بر پایه موجودی فعلی و گردش‌های ثبت‌شده در دفتر انبار؛ کالاهای دارای تنوع به تفکیک هر تنوع محاسبه می‌شوند.</p>
+ <div class="grid" style="margin:10px 0">
+  <label class="field">از تاریخ<input id="inventorySummaryFrom" type="date"></label>
+  <label class="field">تا تاریخ<input id="inventorySummaryTo" type="date"></label>
+  <label class="field">جست‌وجوی کالا یا کد<input id="inventorySummarySearch" type="search" maxlength="120" placeholder="نام یا کد فنی"></label>
+ </div>
+ <div class="actions"><button type="button" id="loadInventorySummaryButton" class="secondary">محاسبه گزارش</button><button type="button" id="resetInventorySummaryButton" class="secondary">پاک‌کردن</button><button type="button" id="nextInventorySummaryButton" class="secondary" disabled>موارد بعدی</button></div>
+ <div id="inventorySummaryStatus" class="status">برای محاسبه، تاریخ شروع و پایان را انتخاب کن.</div>
+ <div id="inventorySummaryTotals" class="grid" style="margin:10px 0"></div>
+ <div id="inventorySummaryList" style="display:grid;gap:8px"></div>
+</section>
 <section id="reportTools" class="panel hidden">
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
 <div class="grid"><label class="field">ماه گزارش<input id="reportMonth" type="month"></label><div class="field" style="align-self:end"><button type="button" id="applyReportMonthButton" class="secondary">انتخاب کل ماه</button></div><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
@@ -1191,6 +1204,47 @@ async function loadAdminActivity(reset=true){
 $('loadAdminActivityButton').addEventListener('click',()=>loadAdminActivity(true));
 $('nextAdminActivityButton').addEventListener('click',()=>loadAdminActivity(false));
 $('resetAdminActivityButton').addEventListener('click',()=>{['activityFrom','activityTo','activityStaff'].forEach(id=>$(id).value='');$('activitySource').value='audit';configureActivityActions();$('activityAction').value='';loadAdminActivity(true)});
+
+let inventorySummaryOffset=0;
+function renderInventorySummaryTotals(summary){
+ const labels=[['موجودی ابتدای دوره',summary.opening_stock],['ورودی دوره',summary.incoming],['خروجی دوره',summary.outgoing],['خالص اصلاحات',summary.adjustment_net],['موجودی پایان دوره',summary.closing_stock]];
+ $('inventorySummaryTotals').innerHTML='';
+ labels.forEach(([label,value])=>{
+  const card=document.createElement('div');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
+  const name=document.createElement('small');name.className='muted';name.textContent=label;
+  const number=document.createElement('strong');number.textContent=Number(value||0).toLocaleString('fa-IR')+' عدد';
+  card.append(name,number);$('inventorySummaryTotals').append(card);
+ });
+}
+async function loadInventorySummary(reset=true){
+ if(reset)inventorySummaryOffset=0;
+ const from=$('inventorySummaryFrom').value,to=$('inventorySummaryTo').value;
+ if(!from||!to||to<from){showStatus('inventorySummaryStatus','تاریخ شروع و پایان معتبر را انتخاب کن.');return}
+ showStatus('inventorySummaryStatus','در حال محاسبه موجودی...');
+ try{
+  const params=new URLSearchParams({from,to,limit:'50',offset:String(inventorySummaryOffset)});
+  if($('inventorySummarySearch').value.trim())params.set('q',$('inventorySummarySearch').value.trim());
+  const data=await request('/api/admin/inventory-summary?'+params.toString());
+  renderInventorySummaryTotals(data.summary||{});
+  if(reset)$('inventorySummaryList').innerHTML='';
+  (data.items||[]).forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px';
+   const title=document.createElement('strong');title.textContent=(item.product_name||'کالای بدون نام')+(item.item_type==='variant'?' · تنوع':' · محصول');
+   const meta=document.createElement('small');meta.className='muted';meta.textContent='کد: '+(item.sku||'—')+' · '+(item.is_active?'فعال':'غیرفعال');
+   const numbers=document.createElement('div');numbers.style.cssText='display:flex;flex-wrap:wrap;gap:8px;font-size:12px';
+   [['ابتدا',item.opening_stock],['ورود',item.incoming],['خروج',item.outgoing],['اصلاح خالص',item.adjustment_net],['پایان',item.closing_stock]].forEach(([label,value])=>{
+    const span=document.createElement('span');span.textContent=label+': '+Number(value||0).toLocaleString('fa-IR');numbers.append(span);
+   });
+   card.append(title,meta,numbers);$('inventorySummaryList').append(card);
+  });
+  inventorySummaryOffset+=(data.items||[]).length;
+  $('nextInventorySummaryButton').disabled=inventorySummaryOffset>=Number(data.summary?.item_count||0);
+  showStatus('inventorySummaryStatus','گزارش '+Number(data.summary?.item_count||0).toLocaleString('fa-IR')+' کالا و تنوع؛ '+(data.items||[]).length+' مورد در این صفحه. مبنا: '+data.basis);
+ }catch(e){showStatus('inventorySummaryStatus','محاسبه گزارش ناموفق بود: '+e.message)}
+}
+$('loadInventorySummaryButton').addEventListener('click',()=>loadInventorySummary(true));
+$('nextInventorySummaryButton').addEventListener('click',()=>loadInventorySummary(false));
+$('resetInventorySummaryButton').addEventListener('click',()=>{['inventorySummaryFrom','inventorySummaryTo','inventorySummarySearch'].forEach(id=>$(id).value='');inventorySummaryOffset=0;$('inventorySummaryTotals').innerHTML='';$('inventorySummaryList').innerHTML='';$('nextInventorySummaryButton').disabled=true;showStatus('inventorySummaryStatus','فیلترها پاک شدند.');});
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
