@@ -1,8 +1,25 @@
 const express = require('express');
+const multer = require('multer');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
 
-module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId }) {
+module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, allowRoles, validPositiveId, uploadDir }) {
   const router = express.Router();
   const canEdit = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
+  const imageDir = uploadDir || path.resolve(__dirname, '../uploads/products');
+  fs.mkdirSync(imageDir, { recursive: true });
+  const imageUpload = multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, imageDir),
+      filename: (_req, file, cb) => {
+        const ext = ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' })[file.mimetype];
+        cb(null, crypto.randomUUID() + (ext || '.upload'));
+      }
+    }),
+    limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 8, parts: 10 },
+    fileFilter: (_req, file, cb) => cb(null, ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype))
+  });
 
   function validate(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return 'اطلاعات ارسالی معتبر نیست.';
@@ -114,6 +131,81 @@ module.exports = function createProductDetailAdminRouter({ pool, requireAdmin, a
     } finally { client.release(); }
   });
 
+
+
+  router.post('/api/admin/products/:id/images/upload', ...canEdit, (req, res, next) => {
+    if (!validPositiveId(req.params.id)) return res.status(400).json({ error: 'شناسه محصول معتبر نیست.' });
+    imageUpload.single('image')(req, res, async error => {
+      if (error) {
+        const message = error.code === 'LIMIT_FILE_SIZE' ? 'حجم هر عکس حداکثر ۸ مگابایت است.' : 'فایل تصویر پذیرفته نشد؛ فقط JPG، PNG یا WebP مجاز است.';
+        return res.status(400).json({ error: message });
+      }
+      if (!req.file) return res.status(400).json({ error: 'یک فایل تصویر انتخاب کن.' });
+      const filePath = path.join(imageDir, path.basename(req.file.filename));
+      try {
+        const handle = await fs.promises.open(filePath, 'r');
+        const header = Buffer.alloc(12);
+        await handle.read(header, 0, header.length, 0);
+        await handle.close();
+        const detected = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff ? 'image/jpeg'
+          : header.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png'
+          : header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : null;
+        if (!detected || detected !== req.file.mimetype) {
+          await fs.promises.unlink(filePath).catch(() => {});
+          return res.status(400).json({ error: 'محتوای فایل با قالب تصویر اعلام‌شده مطابقت ندارد.' });
+        }
+        const { alt_text, source_url, rights_status, rights_note, sort_order, is_primary } = req.body;
+        if ((alt_text && alt_text.length > 240) ||
+            (source_url && (source_url.length > 2000 || !/^https:\/\//i.test(source_url))) ||
+            (rights_status && !['unverified','permission_granted','own_photo','licensed'].includes(rights_status)) ||
+            (rights_note && rights_note.length > 500) ||
+            (sort_order !== undefined && (!/^\d+$/.test(sort_order) || Number(sort_order) > 100000)) ||
+            (is_primary !== undefined && !['true','false'].includes(is_primary))) {
+          await fs.promises.unlink(filePath).catch(() => {});
+          return res.status(400).json({ error: 'مشخصات تصویر معتبر نیست.' });
+        }
+        const client = await pool.connect();
+        let committed = false;
+        try {
+          await client.query('BEGIN');
+          const product = await client.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [req.params.id]);
+          if (!product.rowCount) {
+            await client.query('ROLLBACK');
+            await fs.promises.unlink(filePath).catch(() => {});
+            return res.status(404).json({ error: 'محصول پیدا نشد.' });
+          }
+          const count = await client.query('SELECT COUNT(*)::integer AS count FROM product_images WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+          if (count.rows[0].count >= 30) {
+            await client.query('ROLLBACK');
+            await fs.promises.unlink(filePath).catch(() => {});
+            return res.status(409).json({ error: 'برای هر محصول حداکثر ۳۰ تصویر فعال می‌توان ثبت کرد.' });
+          }
+          const currentPrimary = await client.query('SELECT id FROM product_images WHERE product_id=$1 AND is_active=TRUE AND is_primary=TRUE LIMIT 1', [req.params.id]);
+          const makePrimary = is_primary === 'true' || !currentPrimary.rowCount;
+          if (makePrimary) await client.query('UPDATE product_images SET is_primary=FALSE WHERE product_id=$1 AND is_active=TRUE', [req.params.id]);
+          const publicBase = (process.env.PUBLIC_BASE_URL || (req.protocol + '://' + req.get('host'))).replace(/\/+$/, '');
+          const imageUrl = publicBase + '/uploads/products/' + path.basename(req.file.filename);
+          const inserted = await client.query(
+            'INSERT INTO product_images(product_id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,image_url,alt_text,sort_order,is_primary,source_url,rights_status,rights_note',
+            [req.params.id, imageUrl, alt_text || null, Number(sort_order || 0), makePrimary, source_url || null, rights_status || 'unverified', rights_note || null]
+          );
+          await client.query('COMMIT');
+          committed = true;
+          return res.status(201).json({ ok: true, image: inserted.rows[0], message: 'تصویر با موفقیت به گالری محصول اضافه شد.' });
+        } catch (dbError) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw dbError;
+        } finally {
+          client.release();
+          if (!committed) await fs.promises.unlink(filePath).catch(() => {});
+        }
+      } catch (uploadError) {
+        console.error('Product image upload failed:', uploadError.message);
+        await fs.promises.unlink(filePath).catch(() => {});
+        return res.status(503).json({ error: 'ذخیره تصویر انجام نشد؛ فضای ذخیره‌سازی و پایگاه داده را بررسی کنید.' });
+      }
+    });
+  });
 
   // Image records are archived, never physically deleted, so accidental changes remain recoverable.
   router.patch('/api/admin/products/:id/images/:imageId', ...canEdit, async (req, res) => {
