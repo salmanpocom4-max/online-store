@@ -122,6 +122,8 @@
 <div class="actions"><button type="button" id="loadAdminActivityButton" class="secondary">اعمال فیلتر و دریافت سوابق</button><button type="button" id="resetAdminActivityButton" class="secondary">پاک‌کردن فیلترها</button><button type="button" id="nextAdminActivityButton" class="secondary">سوابق بعدی</button></div>
 <div id="adminActivityStatus" class="status">برای مشاهده سوابق، بازه تاریخ و فیلترهای دلخواه را انتخاب کن.</div>
 <div id="adminActivityList" style="display:grid;gap:8px"></div>
+>
+<section id="reportTools" class="panel hidden">
 <section id="inventorySummaryPanel" class="panel">
  <h3 style="font-size:15px;margin-top:18px">گزارش موجودی اول و پایان دوره</h3>
  <p class="muted" style="font-size:12px">محاسبه بر پایه موجودی فعلی و گردش‌های ثبت‌شده در دفتر انبار؛ کالاهای دارای تنوع به تفکیک هر تنوع محاسبه می‌شوند.</p>
@@ -135,8 +137,7 @@
  <div id="inventorySummaryTotals" class="grid" style="margin:10px 0"></div>
  <div id="inventorySummaryList" style="display:grid;gap:8px"></div>
 </section>
-</section>
-<section id="reportTools" class="panel hidden">
+</section
 <h2>گزارش فروش و ارزش موجودی</h2><p class="muted">فقط سفارش‌های پرداخت‌شده در فروش منظور می‌شوند. ارزش موجودی بر اساس قیمت فروش است، نه بهای تمام‌شده یا سود.</p>
 <div class="grid"><label class="field">ماه گزارش<input id="reportMonth" type="month"></label><div class="field" style="align-self:end"><button type="button" id="applyReportMonthButton" class="secondary">انتخاب کل ماه</button></div><label class="field">از تاریخ<input id="reportFrom" type="date"></label><label class="field">تا تاریخ<input id="reportTo" type="date"></label></div>
 <div class="actions"><button id="loadReportsButton">دریافت گزارش</button><button type="button" id="exportMonthlyReportButton" class="secondary">خروجی Excel گزارش مالی</button></div><div id="monthlyExportStatus" class="status">برای دریافت خروجی، ابتدا وارد حساب مدیر شو و بازه تاریخ را انتخاب کن.</div>
