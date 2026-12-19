@@ -33,6 +33,7 @@ async function syncConnection(pool, connection) {
   let created = 0, updated = 0, unchanged = 0, variantsUpdated = 0;
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1,$2::integer)', [WORKER_LOCK_ID, Number(connection.id)]);
     for (const item of extracted.items) {
       const sourceId = String(item.source_product_id || '');
       if (!/^\d{1,20}$/.test(sourceId)) { unchanged++; continue; }
@@ -92,11 +93,11 @@ async function syncConnection(pool, connection) {
     }
     await client.query(
       `UPDATE supplier_sync_connections
-       SET last_synced_at=NOW(),next_sync_at=NOW() + (interval_minutes * INTERVAL '1 minute'),
+       SET booth_name=$3,last_synced_at=NOW(),next_sync_at=NOW() + (interval_minutes * INTERVAL '1 minute'),
            last_status='success',last_error=NULL,last_product_count=$2,
            updated_at=NOW()
        WHERE id=$1`,
-      [connection.id, extracted.items.length]
+      [connection.id, extracted.items.length, extracted.vendor?.name || connection.booth_identifier]
     );
     await client.query('COMMIT');
     return { created, updated, unchanged, variants_updated: variantsUpdated, fetched: extracted.items.length, truncated: extracted.truncated };
