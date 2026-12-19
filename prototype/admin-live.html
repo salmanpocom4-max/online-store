@@ -254,6 +254,15 @@ $('tableBody').addEventListener('click',async e=>{
   showStatus('inventorySummary','سوابق '+(product.name||'کالا')+' | موجودی فعلی: '+Number(product.stock_quantity||0)+'\n'+(lines||'برای این کالا سابقه‌ای ثبت نشده است.'));
  }catch(error){showStatus('inventorySummary','دریافت سوابق ناموفق بود: '+error.message)}
 });
+$('tableBody').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-reorder-save]');if(!button)return;
+ const id=button.dataset.reorderSave,input=$('tableBody').querySelector('[data-reorder-point="'+id+'"]'),raw=input.value.trim();
+ let reorder_point=null;
+ if(raw!==''){reorder_point=Number(importDigits(raw));if(!Number.isSafeInteger(reorder_point)||reorder_point<0||reorder_point>1000000){showStatus('inventorySummary','نقطه سفارش باید عدد صحیح بین صفر تا یک میلیون باشد.');return}}
+ if(!confirm(raw===''?'حد هشدار اختصاصی پاک و حد عمومی جایگزین شود؟':'نقطه سفارش اختصاصی این کالا ذخیره شود؟'))return;
+ try{await request('/api/admin/products/'+id+'/reorder-point',{method:'PATCH',body:JSON.stringify({reorder_point})});showStatus('inventorySummary','نقطه سفارش ذخیره شد. در فهرست بعدی با همین حد بررسی می‌شود.');$('refreshButton').click()}
+ catch(error){showStatus('inventorySummary','ذخیره نقطه سفارش ناموفق بود: '+error.message)}
+});
 function formatToman(value){return Number(value||0).toLocaleString('fa-IR')+' تومان'}
 async function loadReports(){
  const from=$('reportFrom').value,to=$('reportTo').value;
@@ -432,8 +441,8 @@ $('refreshButton').addEventListener('click',async()=>{
   }else if(kind==='inventory'){
    const summary=d.summary||{};
    $('inventorySummary').textContent='کالاهای فعال: '+Number(summary.active_products||0)+' | ناموجود: '+Number(summary.out_of_stock||0)+' | کم‌موجودی تا '+Number(d.threshold??5)+': '+Number(summary.low_stock||0);
-   $('tableHead').innerHTML='<tr><th>نام کالا</th><th>کد کالا</th><th>دسته‌بندی</th><th>موجودی</th><th>وضعیت</th><th>آخرین گردش</th><th>سوابق</th></tr>';
-   $('tableBody').innerHTML=items.map(item=>'<tr><td>'+escapeHtml(String(item.name||'—'))+'</td><td>'+escapeHtml(String(item.sku||'—'))+'</td><td>'+escapeHtml(String(item.category_name||'—'))+'</td><td>'+Number(item.stock_quantity||0)+'</td><td>'+(Number(item.stock_quantity)===0?'ناموجود':Number(item.stock_quantity)<=Number(d.threshold??5)?'کم‌موجودی':'موجود')+'</td><td>'+escapeHtml(String(item.last_stock_activity||'—'))+'</td><td><button class="secondary" data-inventory-history="'+Number(item.id)+'">مشاهده گردش</button> <button data-inventory-adjust="'+Number(item.id)+'">ثبت تغییر</button></td></tr>').join('');
+   $('tableHead').innerHTML='<tr><th>نام کالا</th><th>کد کالا</th><th>دسته‌بندی</th><th>موجودی</th><th>نقطه سفارش</th><th>وضعیت</th><th>آخرین گردش</th><th>سوابق</th></tr>';
+   $('tableBody').innerHTML=items.map(item=>'<tr><td>'+escapeHtml(String(item.name||'—'))+'</td><td>'+escapeHtml(String(item.sku||'—'))+'</td><td>'+escapeHtml(String(item.category_name||'—'))+'</td><td>'+Number(item.stock_quantity||0)+'</td><td><div style="display:flex;gap:5px;align-items:center"><input aria-label="نقطه سفارش" data-reorder-point="'+Number(item.id)+'" type="number" min="0" max="1000000" step="1" placeholder="عمومی: '+Number(d.threshold??5)+'" value="'+(item.reorder_point===null||item.reorder_point===undefined?'':Number(item.reorder_point))+'" style="width:86px;padding:6px;border:1px solid var(--line);border-radius:7px"><button class="secondary" data-reorder-save="'+Number(item.id)+'">ذخیره</button></div></td><td>'+(Number(item.stock_quantity)===0?'ناموجود':Number(item.stock_quantity)<=Number(item.reorder_point??d.threshold??5)?'کم‌موجودی':'موجود')+'</td><td>'+escapeHtml(String(item.last_stock_activity||'—'))+'</td><td><button class="secondary" data-inventory-history="'+Number(item.id)+'">مشاهده گردش</button> <button data-inventory-adjust="'+Number(item.id)+'">ثبت تغییر</button></td></tr>').join('');
    showStatus('dataStatus',items.length+' کالا در این صفحه دریافت شد. برای دیدن صفحه‌های بعدی از جست‌وجو استفاده کن.');
   }else if(kind==='orders'){
    $('tableHead').innerHTML='<tr>'+columns.orders.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>عملیات</th></tr>';
