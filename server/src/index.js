@@ -491,6 +491,10 @@ app.post('/api/admin/products/import', requireAdmin, allowRoles('owner', 'manage
           b.price_toman, b.stock_quantity, b.image_url || null, b.country_of_origin || null, req.admin.sub]
       );
       insertedItems.push(inserted.rows[0]);
+      await client.query(
+        'INSERT INTO admin_audit_logs (admin_id,action,entity_type,entity_id,before_data,after_data,ip_address,user_agent) VALUES ($1,$2,$3,$4,NULL,$5::jsonb,$6,$7)',
+        [req.admin.sub,'product.bulk_import_create','product',String(inserted.rows[0].id),JSON.stringify(inserted.rows[0]),req.ip || null,req.get('user-agent') || null]
+      );
       if (b.stock_quantity > 0) {
         await client.query(
           `INSERT INTO stock_movements (product_id, admin_id, movement_type, quantity_change, note)
