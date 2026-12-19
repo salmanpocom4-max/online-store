@@ -1940,7 +1940,7 @@ function parseBulkCsv(text){
 }
 $('bulkImportFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showStatus('bulkImportStatus','حجم فایل نباید بیشتر از ۲ مگابایت باشد.');e.target.value='';return;}$('bulkImportText').value=await file.text();showStatus('bulkImportStatus','فایل خوانده شد؛ اکنون پیش‌نمایش را اجرا کن.');});
 $('previewBulkImportButton').addEventListener('click',async()=>{
- bulkImportImportToken=null;$('bulkImportReport').innerHTML='';
+ bulkImportImportToken=null;bulkImportPreview=null;bulkImportRows=[];bulkImportSelectedRows.clear();$('bulkImportReport').innerHTML='';$('bulkImportReport').style.display='none';$('bulkImportPreview').innerHTML='';$('bulkImportSelectionControls').style.display='none';updateBulkImportSelectionUI();
  try{bulkImportRows=parseBulkCsv($('bulkImportText').value);if(bulkImportRows.length>500)throw new Error('حداکثر ۵۰۰ محصول در هر نوبت مجاز است.');
  showStatus('bulkImportStatus','در حال بررسی '+bulkImportRows.length+' محصول از '+bulkImportSources[$('bulkImportSource').value]+'...');
  const result=await request('/api/admin/product-imports/preview',{method:'POST',body:JSON.stringify({source:$('bulkImportSource').value,items:bulkImportRows})});
