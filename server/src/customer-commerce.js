@@ -129,6 +129,19 @@ module.exports = function createCustomerCommerceRouter({ pool }) {
 
   router.get('/api/customer/me', requireCustomer, (req, res) => res.json({ customer: req.customer }));
 
+  router.patch('/api/customer/me', requireCustomer, async (req,res)=>{
+    const fullName=typeof (req.body&&req.body.full_name)==='string'?req.body.full_name.trim():'';
+    if(fullName.length>120)return res.status(400).json({error:'نام نمی‌تواند بیشتر از ۱۲۰ نویسه باشد.'});
+    try{
+      const result=await pool.query(
+        'UPDATE customers SET full_name=$1 WHERE id=$2 RETURNING id,phone,full_name',
+        [fullName||null,req.customer.id]
+      );
+      res.json({customer:result.rows[0],message:'اطلاعات پروفایل ذخیره شد.'});
+    }catch(_error){res.status(503).json({error:'ذخیره پروفایل ناموفق بود.'});}
+  });
+
+
   router.get('/api/customer/wishlist', requireCustomer, async (req,res)=>{
     try{
       const result=await pool.query(
