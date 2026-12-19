@@ -2122,7 +2122,8 @@ function renderBulkImportResultReport(result){
   '<div class="status">انتخاب‌شده برای ثبت<strong style="display:block;font-size:20px">'+selected+'</strong></div>'+
   '<div class="status">واقعاً ثبت‌شده<strong style="display:block;font-size:20px;color:#246447">'+inserted+'</strong></div>'+
   '<div class="status">ثبت‌نشده به‌علت تکراری‌بودن<strong style="display:block;font-size:20px;color:#a53e36">'+rejected+'</strong></div></div>'+
-  '<p class="muted" style="margin:0"><button type="button" id="downloadBasalamImportReportButton" class="secondary">دریافت گزارش Excel (CSV)</button>'+\n   '<p class="muted" style="margin:0">این آمار فقط مربوط به همین نوبت ثبت است؛ «بررسی‌شده» به معنی ثبت‌شده نیست. جمع انتخاب‌شده باید برابر مجموع ثبت‌شده و ردشده باشد.</p>'+
+  '<div class="actions"><button type="button" id="downloadBasalamImportReportButton" class="secondary">دریافت گزارش Excel (CSV)</button></div>'+ 
+  '<p class="muted" style="margin:0">این آمار فقط مربوط به همین نوبت ثبت است؛ «بررسی‌شده» به معنی ثبت‌شده نیست. جمع انتخاب‌شده باید برابر مجموع ثبت‌شده و ردشده باشد.</p>'+
   '<div class="table-wrap"><table><thead><tr><th>نتیجه</th><th>ردیف</th><th>نام محصول</th><th>کد کالا</th><th>جزئیات</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">موردی برای گزارش وجود ندارد.</td></tr>')+'</tbody></table></div>';
 }
 $('bulkImportReport').addEventListener('click',event=>{if(event.target&&event.target.id==='downloadBasalamImportReportButton')downloadBulkImportReportCsv();});
