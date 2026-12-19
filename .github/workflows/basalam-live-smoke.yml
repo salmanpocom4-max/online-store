@@ -1,0 +1,74 @@
+name: Basalam public booth live smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/basalam-public-import.js'
+      - '.github/workflows/basalam-live-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  public-readonly-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public booth and product endpoints
+        run: |
+          node <<'NODE'
+          const base = 'https://core.basalam.com/api_v2';
+          const services = 'https://services.basalam.com/web/v1';
+          const headers = {
+            accept: 'application/json',
+            'accept-language': 'fa-IR,fa;q=0.9,en;q=0.8',
+            origin: 'https://basalam.com',
+            referer: 'https://basalam.com/',
+            'user-agent': 'Mozilla/5.0 (compatible; OnlineStoreBasalamSmoke/1.0)'
+          };
+          async function get(url) {
+            const response = await fetch(url, {headers, redirect: 'error', signal: AbortSignal.timeout(15000)});
+            if (!response.ok) throw new Error(new URL(url).host + ' returned HTTP ' + response.status);
+            return response.json();
+          }
+          (async () => {
+            const vendor = await get(base + '/vendor/identifier/motortaybad');
+            if (String(vendor.identifier || '').toLowerCase() !== 'motortaybad') {
+              throw new Error('Public booth lookup returned an unexpected identifier.');
+            }
+            console.log(JSON.stringify({
+              stage: 'vendor',
+              identifier: vendor.identifier,
+              title: vendor.title,
+              product_count: vendor.product_count
+            }));
+            const query = new URLSearchParams({
+              sort: 'newest', from: '0', size: '3', 'filters.vendorIdentifier': 'motortaybad'
+            });
+            const search = await get(services + '/search/product/search?' + query);
+            const products = Array.isArray(search.products) ? search.products : [];
+            console.log(JSON.stringify({
+              stage: 'search',
+              total: search.meta?.count ?? null,
+              returned: products.length,
+              sample_ids: products.slice(0, 3).map(p => p.id)
+            }));
+            if (!products.length) throw new Error('The public booth search returned no product cards.');
+            const detail = await get(base + '/product/' + Number(products[0].id));
+            const variant = Array.isArray(detail.variants) ? detail.variants[0] : null;
+            console.log(JSON.stringify({
+              stage: 'product_detail',
+              product_id: detail.id,
+              title_present: Boolean(detail.title),
+              price_present: detail.price != null,
+              photos: Array.isArray(detail.photos) ? detail.photos.length : 0,
+              variants: Array.isArray(detail.variants) ? detail.variants.length : 0,
+              first_variant_keys: variant ? Object.keys(variant) : [],
+              first_variant_properties: variant?.properties?.[0] ?? null
+            }));
+          })().catch(error => {
+            console.error('Basalam live smoke test failed:', error.message);
+            process.exitCode = 1;
+          });
+          NODE
