@@ -86,7 +86,6 @@ function applyEditedItems(items, rawEdits) {
 
 function createProductImportsRouter({ pool, requireAdmin, allowRoles, fetchBooth = fetchBasalamBooth }) {
   const router = express.Router();
-  const router = express.Router();
   const access = [requireAdmin, allowRoles('owner', 'manager', 'catalog')];
   router.post('/api/admin/product-imports/basalam/runs', ...access, async (req,res)=>{
     const boothUrl=cleanText(req.body?.booth_url,500),total=Number(req.body?.booth_product_count);let identifier;
