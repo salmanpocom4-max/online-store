@@ -21,6 +21,7 @@ jobs:
           node --check server/src/index.js
           node --check server/src/admin-management.js
           node --check server/src/inventory-counts.js
+          node --check server/src/warehouse-locations.js
           node --check server/src/catalog-extra.js
           node --check server/src/operations-extra.js
           node --check server/src/growth.js
@@ -109,6 +110,8 @@ jobs:
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.gateway_payment_attempts'), to_regclass('public.return_requests');"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.inventory_count_sessions'), to_regclass('public.inventory_count_items');"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='inventory_count_sessions' AND column_name IN ('scope_category_id','scope_brand_id','assigned_to','location_label') ORDER BY column_name;"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.warehouse_locations');"
+          psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT table_name,column_name FROM information_schema.columns WHERE (table_name='products' AND column_name='default_location_id') OR (table_name='product_variants' AND column_name='default_location_id') OR (table_name='inventory_count_sessions' AND column_name='location_id') ORDER BY table_name,column_name;"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='admins' AND column_name='token_version';"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='orders' AND column_name='checkout_type';"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='return_request_items' AND column_name='received_quantity';"
