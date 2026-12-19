@@ -839,8 +839,23 @@ $('catalogBrandList').addEventListener('click',async e=>{
 });
 $('tableBody').addEventListener('change',e=>{if(e.target.matches('.catalog-product-select'))$('selectedProductsCount').textContent=document.querySelectorAll('.catalog-product-select:checked').length+' محصول انتخاب شده'});
 $('exportProductsButton').addEventListener('click',async()=>{
- try{if(!productItems.length)throw new Error('ابتدا فهرست محصولات را دریافت کن.');await loadImportLibrary();const rows=productItems.map(p=>({شناسه:p.id,نام:p.name,کدکالا:p.sku||'',نشانی:p.slug,دسته:p.category_id||'',برند:p.brand_id||'',قیمت_تومان:p.price_toman,موجودی:p.stock_quantity,کشورسازنده:p.country_of_origin||'',تصویر:p.image_url||'',وضعیت:p.is_active?'فعال':'غیرفعال'}));const ws=window.XLSX.utils.json_to_sheet(rows),wb=window.XLSX.utils.book_new();window.XLSX.utils.book_append_sheet(wb,ws,'محصولات');window.XLSX.writeFile(wb,'products-export.xlsx');showStatus('dataStatus','خروجی Excel از '+rows.length+' محصول آماده شد.')}
- catch(e){showStatus('dataStatus','خروجی Excel ناموفق بود: '+e.message)}
+ const button=$('exportProductsButton');button.disabled=true;
+ try{
+  if(!token)throw new Error('ابتدا وارد حساب مدیر شو.');
+  await loadImportLibrary();let all=[],offset=0,limit=100;
+  while(true){
+   const page=await request('/api/admin/products?limit='+limit+'&offset='+offset),items=page.items||[];
+   all=all.concat(items);offset+=items.length;
+   showStatus('dataStatus','در حال دریافت همه محصولات برای خروجی: '+all.length+' مورد...');
+   if(items.length<limit)break;
+   if(offset>=100000)throw new Error('برای جلوگیری از دریافت نامحدود، سقف خروجی ۱۰۰ هزار محصول است.');
+  }
+  if(!all.length)throw new Error('محصولی برای خروجی پیدا نشد.');
+  const rows=all.map(p=>({شناسه:p.id,نام:p.name,کدکالا:p.sku||'',نشانی:p.slug,دسته:p.category_id||'',برند:p.brand_id||'',قیمت_تومان:p.price_toman,موجودی:p.stock_quantity,کشورسازنده:p.country_of_origin||'',تصویر:p.image_url||'',وضعیت:p.is_active?'فعال':'غیرفعال'}));
+  const ws=window.XLSX.utils.json_to_sheet(rows),wb=window.XLSX.utils.book_new();window.XLSX.utils.book_append_sheet(wb,ws,'محصولات');window.XLSX.writeFile(wb,'products-export-all.xlsx');
+  showStatus('dataStatus','خروجی Excel کامل آماده شد: '+rows.length+' محصول. اطلاعات بهای خرید و سود در این فایل وجود ندارد.');
+ }catch(e){showStatus('dataStatus','خروجی Excel ناموفق بود: '+e.message)}
+ finally{button.disabled=false}
 });
 $('applyBulkPriceButton').addEventListener('click',async()=>{
  const ids=Array.from(document.querySelectorAll('.catalog-product-select:checked')).map(x=>Number(x.dataset.productId)),amount=Number(importDigits($('bulkPriceAmount').value)),operation=$('bulkPriceOperation').value;
