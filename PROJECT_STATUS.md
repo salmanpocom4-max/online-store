@@ -484,3 +484,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Persian/Arabic numerals are normalized before numeric validation for price and stock.
 - The primary product image URL is now checked to require HTTPS, matching the validation already applied to additional gallery image URLs and image-source pages.
 - Source change committed on `feature/product-variants-smart-search` and re-fetched to confirm the new validation. GitHub Actions/check status was not returned at the time of this update; browser form testing remains pending. No production deployment, database, product data, or hosting configuration was changed.
+
+
+## Product detail and storefront cart key consistency (2026-12-20)
+- Aligned live-catalog product cart keys across the product detail page and storefront listing. Products with a valid database product ID now use `product-{id}` in both places; demo cards without IDs retain the name-based fallback. Variant items continue to use `variant-{id}`.
+- This prevents the same product being added from the listing and detail page as two separate cart lines solely because the pages used different keys. Existing cart contents are not deleted or rewritten, and order submission continues to send product/variant IDs for server-side price and stock validation.
+- Source change is on the development branch only. Runtime browser testing and CI result remain pending; no deployment, database, or customer data was changed.
