@@ -67,7 +67,7 @@ async function attachVariantPicker(card){
 }
 function addCardToCart(card,button){
  const name=card.dataset.name||button.dataset.product||'محصول';
- const variant=selectedVariant(card),key=variant?'variant-'+variant.id:'product-'+name;
+ const variant=selectedVariant(card),productId=Number(card.dataset.productId),key=variant?'variant-'+variant.id:(Number.isSafeInteger(productId)&&productId>0?'product-'+productId:'product-'+name);
  const stock=variant?Number(variant.stock):(card.dataset.stock!==undefined?Number(card.dataset.stock):null);
  if(stock!==null&&stock<=0){showToast('این کالا یا ترکیب فعلاً موجود نیست.');return}
  if(!cart[key])cart[key]={quantity:0,price:variant?Number(variant.price):Number(card.dataset.price),displayName:name+(variant?' — '+Object.entries(variant.options||{}).map(([k,v])=>k+': '+v).join('، '):''),stock,productId:Number(card.dataset.productId)||null,variantId:variant?.id||null};
