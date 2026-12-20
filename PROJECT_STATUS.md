@@ -471,3 +471,9 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Added an authenticated restore endpoint for archived images. It locks the product row, enforces the 30-active-image limit, and restores the image without deleting or duplicating its existing record. If the gallery has no active primary image, the restored image becomes primary.
 - Admin panel now shows a separate archived-images section with a restore action. Demo mode mirrors archive and restore locally and labels those changes as non-persistent.
 - No production migration or deployment was performed; this uses the existing additive image-library `is_active` column.
+
+## Product gallery mobile interaction refinement (2026-12-20)
+- Added touch-swipe navigation to the product image gallery and its enlarged lightbox, while leaving vertical page scrolling available.
+- Fixed gallery state handling when selecting product variants: a variant-specific image can temporarily replace the main image, and switching to a variant without its own image restores the original product gallery instead of losing it.
+- Lightbox image now follows gallery navigation so the enlarged image stays synchronized when swiping or using keyboard arrows.
+- Change committed on `feature/product-variants-smart-search`. Source was re-fetched and the expected changes were confirmed. Automated CI status was not returned at the time of this update; browser/mobile runtime verification remains pending. No database, hosting configuration, product data, or deployed files were changed.
