@@ -477,3 +477,10 @@ The code is stored in GitHub and some static checks were performed. The API has 
 - Fixed gallery state handling when selecting product variants: a variant-specific image can temporarily replace the main image, and switching to a variant without its own image restores the original product gallery instead of losing it.
 - Lightbox image now follows gallery navigation so the enlarged image stays synchronized when swiping or using keyboard arrows.
 - Change committed on `feature/product-variants-smart-search`. Source was re-fetched and the expected changes were confirmed. Automated CI status was not returned at the time of this update; browser/mobile runtime verification remains pending. No database, hosting configuration, product data, or deployed files were changed.
+
+## Product editor validation refinement (2026-12-20)
+- The main admin product form now rejects an empty selling-price field instead of silently converting it to zero. This matches the form's stated requirement that price is mandatory.
+- Product stock remains optional and defaults to zero when left blank, as the form's helper text already promises.
+- Persian/Arabic numerals are normalized before numeric validation for price and stock.
+- The primary product image URL is now checked to require HTTPS, matching the validation already applied to additional gallery image URLs and image-source pages.
+- Source change committed on `feature/product-variants-smart-search` and re-fetched to confirm the new validation. GitHub Actions/check status was not returned at the time of this update; browser form testing remains pending. No production deployment, database, product data, or hosting configuration was changed.
