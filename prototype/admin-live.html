@@ -905,9 +905,11 @@ $('loadProductMetaButton').addEventListener('click',async()=>{try{await loadProd
 $('cancelProductButton').addEventListener('click',resetProductForm);
 $('saveProductButton').addEventListener('click',async()=>{
  if(!token){showStatus('dataStatus','ابتدا وارد حساب مدیر شو.');return}
- const name=$('productName').value.trim(),slug=$('productSlug').value.trim(),price=Number($('productPrice').value),stock=Number($('productStock').value);
- if(!name||!slug||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','نام، شناسه نشانی، قیمت و موجودی معتبر را وارد کن.');return}
+ const name=$('productName').value.trim(),slug=$('productSlug').value.trim(),priceRaw=importDigits($('productPrice').value.trim()),stockRaw=importDigits($('productStock').value.trim());
+ const price=priceRaw===''?NaN:Number(priceRaw),stock=stockRaw===''?0:Number(stockRaw);
+ if(!name||!slug||priceRaw===''||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0){showStatus('dataStatus','نام و شناسه نشانی را وارد کن؛ قیمت فروش الزامی و موجودی اختیاری است. هر دو باید عدد صحیح نامنفی باشند.');return}
  const category=$('productCategory').value,brand=$('productBrand').value,image=$('productImage').value.trim();
+ if(image&&!/^https:\/\//i.test(image)){showStatus('dataStatus','نشانی تصویر اصلی محصول باید با HTTPS شروع شود.');return}
  const body={name,slug,sku:$('productSku').value.trim()||null,category_id:category?Number(category):null,brand_id:brand?Number(brand):null,country_of_origin:$('productCountry').value.trim()||null,price_toman:price,stock_quantity:stock,image_url:image||null,description:$('productDescription').value.trim()||null};
  if(editingProductId){
   const oldStock=Number(productItems.find(item=>String(item.id)===String(editingProductId))?.stock_quantity);
