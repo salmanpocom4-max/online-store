@@ -7,11 +7,11 @@ function setText(id,value){document.getElementById(id).textContent=value??'—'}
 function setOptional(id,value){const el=document.getElementById(id);el.textContent=value||'';if(el.tagName==='DD')el.parentElement.hidden=!value;else el.hidden=!value}
 function renderRelated(id,items){const el=document.getElementById(id);el.innerHTML=items.length?items.map(p=>'<a href="product.html?id='+encodeURIComponent(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<b>'+esc(p.name)+'</b><small>'+money(p.price_toman)+'</small></a>').join(''):'<p>هنوز محصولی ثبت نشده است.</p>'}
 function safeImageUrl(value){const url=String(value||'').trim();const local=url.startsWith('/uploads/')&&url.slice(9).split('/').every(part=>part&&part!=='.'&&part!=='..'&&/^[a-zA-Z0-9._-]+$/.test(part));return (url.startsWith('https://')||url.startsWith('http://')||local)?url:''}
-let currentImages=[],currentImageIndex=0;
-function showImage(index){if(!currentImages.length)return;currentImageIndex=(index+currentImages.length)%currentImages.length;const item=currentImages[currentImageIndex],main=document.getElementById('mainImage');main.src=item.url;main.alt=item.alt;document.querySelectorAll('.pd-thumbs button').forEach((button,i)=>{button.classList.toggle('active',i===currentImageIndex);button.setAttribute('aria-pressed',String(i===currentImageIndex))});}
+let currentImages=[],baseImages=[],currentImageIndex=0;
+function showImage(index){if(!currentImages.length)return;currentImageIndex=(index+currentImages.length)%currentImages.length;const item=currentImages[currentImageIndex],main=document.getElementById('mainImage');main.src=item.url;main.alt=item.alt;document.querySelectorAll('.pd-thumbs button').forEach((button,i)=>{button.classList.toggle('active',i===currentImageIndex);button.setAttribute('aria-pressed',String(i===currentImageIndex))});const lightbox=document.getElementById('imageLightbox');if(!lightbox.hidden){const lightboxImage=document.getElementById('lightboxImage');lightboxImage.src=item.url;lightboxImage.alt=item.alt}}
 function render(data){
  const p=data.item||{};document.title=esc(p.name)+' | فروشگاه اختصاصی';setText('crumbName',p.name);setOptional('categoryName',p.category_name);setText('productName',p.name);
- currentImages=(data.images?.length?data.images.map((x,i)=>({url:safeImageUrl(x.image_url),alt:x.alt_text||('تصویر '+(i+1))})):p.image_url?[{url:safeImageUrl(p.image_url),alt:p.name||'تصویر محصول'}]:[]).filter(x=>x.url);
+ baseImages=(data.images?.length?data.images.map((x,i)=>({url:safeImageUrl(x.image_url),alt:x.alt_text||('تصویر '+(i+1))})):p.image_url?[{url:safeImageUrl(p.image_url),alt:p.name||'تصویر محصول'}]:[]).filter(x=>x.url);currentImages=baseImages.slice();
  const gallery=document.querySelector('.pd-gallery'),main=document.getElementById('mainImage');
  gallery.hidden=!currentImages.length;
  if(currentImages.length){
@@ -37,7 +37,7 @@ function render(data){
   quantityHint.textContent=hasStock?'حداکثر '+new Intl.NumberFormat('fa-IR').format(stock)+' عدد قابل سفارش.':'';
   const addButton=document.getElementById('addToCart');addButton.disabled=!hasStock;addButton.textContent=hasStock?'افزودن به سبد خرید':'ناموجود';
   setText('currentPrice',money(availablePrice));
-  if(selectedVariant?.image_url){const imageUrl=safeImageUrl(selectedVariant.image_url);if(imageUrl){currentImages=[{url:imageUrl,alt:p.name||'تصویر تنوع'}];showImage(0);document.querySelector('.pd-gallery').hidden=false}}
+  const variantImage=selectedVariant?.image_url?safeImageUrl(selectedVariant.image_url):'';currentImages=variantImage?[{url:variantImage,alt:p.name||'تصویر تنوع'}]:baseImages.slice();showImage(0);document.querySelector('.pd-gallery').hidden=!currentImages.length;
  };
  document.getElementById('decreaseQuantity').onclick=()=>{quantityInput.value=String(Math.max(1,(Number(quantityInput.value)||1)-1))};
  document.getElementById('increaseQuantity').onclick=()=>{quantityInput.value=String(Math.min(availableStock||1,(Number(quantityInput.value)||1)+1))};
@@ -59,6 +59,8 @@ function render(data){
 document.getElementById('thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-image-index]');if(b)showImage(Number(b.dataset.imageIndex))});
 document.getElementById('mainImage').addEventListener('error',e=>{e.currentTarget.hidden=true});
 document.getElementById('mainImage').addEventListener('load',e=>{e.currentTarget.hidden=false});
+function enableImageSwipe(element){let startX=0,startY=0;element.addEventListener('touchstart',event=>{const touch=event.changedTouches?.[0];if(!touch)return;startX=touch.clientX;startY=touch.clientY},{passive:true});element.addEventListener('touchend',event=>{const touch=event.changedTouches?.[0];if(!touch||!currentImages.length)return;const deltaX=touch.clientX-startX,deltaY=touch.clientY-startY;if(Math.abs(deltaX)<45||Math.abs(deltaX)<Math.abs(deltaY)*1.2)return;showImage(currentImageIndex+(deltaX<0?1:-1))},{passive:true})}
+enableImageSwipe(document.querySelector('.pd-main-image'));enableImageSwipe(document.getElementById('lightboxImage'));
 document.getElementById('zoomImage').addEventListener('click',()=>{if(!currentImages.length)return;document.getElementById('lightboxImage').src=currentImages[currentImageIndex].url;document.getElementById('lightboxImage').alt=currentImages[currentImageIndex].alt;document.getElementById('imageLightbox').hidden=false;document.getElementById('closeLightbox').focus()});
 document.getElementById('closeLightbox').addEventListener('click',()=>{document.getElementById('imageLightbox').hidden=true;document.getElementById('lightboxImage').removeAttribute('src')});
 document.getElementById('imageLightbox').addEventListener('click',e=>{if(e.target.id==='imageLightbox')document.getElementById('closeLightbox').click()});
