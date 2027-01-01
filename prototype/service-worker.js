@@ -1,4 +1,4 @@
-const CACHE_NAME = 'online-store-shell-v1';
+const CACHE_NAME = 'online-store-shell-v2';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -54,7 +54,7 @@ self.addEventListener('fetch', event => {
           }
           return response;
         });
-        return cached || network;
+        return network.catch(() => cached);
       })
     );
   }
