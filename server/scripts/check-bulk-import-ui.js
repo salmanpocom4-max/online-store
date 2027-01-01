@@ -50,10 +50,10 @@ assert.match(basalamAdapter, /const CORE_HOST = 'core\.basalam\.com'/);
 assert.match(basalamAdapter, /const SEARCH_HOST = 'services\.basalam\.com'/);
 assert.match(basalamAdapter, /redirect: 'error'/);
 assert.match(basalamAdapter, /MAX_PRODUCTS = 500/);
-assert.match(demo, /href="basalam-import-demo\\.html"/);
+assert.ok(demo.includes('href="basalam-import-demo.html"'));
 assert.match(basalamDemo, /نسخه نمایشی/);
 assert.match(basalamDemo, /هیچ محصول واقعی ثبت نخواهد شد/);
-assert.match(basalamDemo, /href="\\.\\/admin-live\\.html/);
+assert.ok(basalamDemo.includes('href="./admin-live.html#bulkProductImport"'));
 
 const addMarkup = (price, percent) => Math.round(Number(price || 0) * (100 + percent) / 100);
 assert.equal(addMarkup(1000, 15), 1150);
