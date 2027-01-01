@@ -165,3 +165,10 @@ body.customer-modal-open{overflow:hidden}
 .reset-filters:focus-visible,.advanced-filters input:focus-visible,.advanced-filters select:focus-visible{outline:3px solid #d9365044;outline-offset:2px}
 .filter-feedback{min-height:1.4em;margin:-5px 0 10px;color:#b43b46;font-size:10px;line-height:1.7}
 @media(max-width:760px){.reset-filters{width:100%;min-height:38px;grid-column:1/-1}.filter-feedback{margin-top:-2px}}
+
+
+/* Cart and checkout interaction feedback */
+#checkoutButton:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.25)}
+.cart-row>div:first-child small+small{display:block;margin-top:4px;color:var(--ink);font-weight:600}
+.cart-drawer[aria-hidden="true"]{visibility:hidden}
+.cart-drawer[aria-hidden="false"]{visibility:visible}
