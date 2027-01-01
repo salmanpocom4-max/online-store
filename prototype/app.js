@@ -13,6 +13,9 @@ const cartTotal = document.getElementById('cartTotal');
 const overlay = document.getElementById('overlay');
 const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
+const normalizeDigits=value=>String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+function normalizeIranMobile(value){let phone=normalizeDigits(value).replace(/[\\s()-]/g,'');if(phone.startsWith('0098'))phone='+98'+phone.slice(4);if(phone.startsWith('98')&&!phone.startsWith('+'))phone='+'+phone;if(phone.startsWith('+98'))phone='0'+phone.slice(3);return /^09\\d{9}$/.test(phone)?phone:''}
+function normalizeIranPostalCode(value){const code=normalizeDigits(value).replace(/\\s/g,'');return code===''?'':/^\\d{10}$/.test(code)?code:null}
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0, liveCatalogOffset = 0, liveCatalogTotal = 0, liveCatalogLoadingMore = false;
 const variantCache = Object.create(null);
@@ -284,6 +287,10 @@ function ensureCustomerModal(){
     showToast(data.message||'پروفایل ذخیره شد.');showCustomerProfile();
    }else if(form.dataset.customerForm==='save-address'){
     const payload=Object.fromEntries(new FormData(form).entries());
+    payload.recipient_phone=normalizeIranMobile(payload.recipient_phone);
+    payload.postal_code=normalizeIranPostalCode(payload.postal_code);
+    if(!payload.recipient_phone)throw new Error('شماره موبایل گیرنده را به شکل معتبر وارد کن؛ نمونه: ۰۹۱۲۱۲۳۴۵۶۷.');
+    if(payload.postal_code===null)throw new Error('کد پستی باید دقیقاً ۱۰ رقم باشد.');
     const address=await customerRequest('/api/customer/addresses',{method:'POST',body:JSON.stringify(payload)});
     showToast('نشانی ثبت شد.');
     if(form.dataset.forCheckout==='true')placeCustomerOrder(address.item.id,form.elements.payment_method?.value||'card_transfer');
@@ -291,6 +298,11 @@ function ensureCustomerModal(){
    }else if(form.dataset.customerForm==='place-order'){
     placeCustomerOrder(form.elements.address_id.value,form.elements.payment_method.value);
    }else if(form.dataset.customerForm==='guest-checkout'){
+    const phone=normalizeIranMobile(form.elements.phone.value);
+    const postal=normalizeIranPostalCode(form.elements.postal_code.value);
+    if(!phone)throw new Error('شماره موبایل را به شکل معتبر وارد کن؛ نمونه: ۰۹۱۲۱۲۳۴۵۶۷.');
+    if(postal===null)throw new Error('کد پستی باید دقیقاً ۱۰ رقم باشد.');
+    form.elements.phone.value=phone;form.elements.postal_code.value=postal;
     await placeGuestOrder(form);
    }else if(form.dataset.customerForm==='support-ticket'){
     await customerRequest('/api/customer/support/tickets',{method:'POST',body:JSON.stringify({subject:form.elements.subject.value,message:form.elements.message.value})});
@@ -343,7 +355,7 @@ function showCustomerLogin(){
  customerModal.querySelector('#customerModalTitle').textContent='ورود / ثبت‌نام مشتری';
  customerModal.querySelector('.customer-modal-note').textContent='شماره موبایل ایران را وارد کن تا کد یک‌بارمصرف برایت ارسال شود.';
  customerModal.querySelector('.customer-modal-error').textContent='';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" maxlength="16" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
 }
 async function showCustomerProfile(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='پروفایل من';
@@ -372,7 +384,7 @@ async function showCustomerAddresses(){
 }
 function showCustomerAddressForm(forCheckout=false,paymentMethod='card_transfer'){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نشانی تحویل';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" required></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی<input name="postal_code"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label>'+(forCheckout?'<label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label>':'')+'<button type="submit">ذخیره نشانی</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" inputmode="tel" maxlength="16" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی (اختیاری)<input name="postal_code" inputmode="numeric" maxlength="10" pattern="[0-9۰-۹]{10}" placeholder="۱۰ رقم"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label>'+(forCheckout?'<label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label>':'')+'<button type="submit">ذخیره نشانی</button></form>';
 }
 
 async function showCustomerOrders(){
@@ -469,7 +481,7 @@ async function startCustomerCheckout(){
 }
 function showGuestCheckoutForm(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='خرید بدون ثبت‌نام';customerModal.querySelector('.customer-modal-note').textContent='برای ارسال سفارش، اطلاعات تماس و نشانی را وارد کن؛ ساخت حساب و کد پیامکی لازم نیست.';customerModal.querySelector('.customer-modal-error').textContent='';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="guest-checkout"><label>نام و نام خانوادگی<input name="full_name" required maxlength="160" autocomplete="name"></label><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required maxlength="100"></label><label>شهر<input name="city" required maxlength="100"></label><label>کد پستی<input name="postal_code" maxlength="20" inputmode="numeric" autocomplete="postal-code"></label><label>نشانی کامل<textarea name="address" rows="3" required maxlength="2000" autocomplete="street-address"></textarea></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-close>انصراف</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="guest-checkout"><label>نام و نام خانوادگی<input name="full_name" required maxlength="160" autocomplete="name"></label><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required maxlength="100"></label><label>شهر<input name="city" required maxlength="100"></label><label>کد پستی (اختیاری)<input name="postal_code" maxlength="10" inputmode="numeric" pattern="[0-9۰-۹]{10}" placeholder="۱۰ رقم" autocomplete="postal-code"></label><label>نشانی کامل<textarea name="address" rows="3" required maxlength="2000" autocomplete="street-address"></textarea></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-close>انصراف</button></form>';
 }
 async function placeGuestOrder(form){
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId))throw new Error('برای ثبت سفارش، ویترین باید به کاتالوگ زنده متصل باشد.');
