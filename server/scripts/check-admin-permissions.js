@@ -6,6 +6,8 @@ const variants = fs.readFileSync('server/src/variants.js', 'utf8');
 const adminUi = fs.readFileSync('prototype/admin-live.html', 'utf8');
 const operations = fs.readFileSync('server/src/operations-extra.js', 'utf8');
 const customerCommerce = fs.readFileSync('server/src/customer-commerce.js', 'utf8');
+const storefrontScript = fs.readFileSync('prototype/app.js', 'utf8');
+const analyticsAdmin = fs.readFileSync('server/src/analytics-admin.js', 'utf8');
 const customerTicketRoute = customerCommerce.slice(
   customerCommerce.indexOf("router.post('/api/customer/support/tickets'"),
   customerCommerce.indexOf("router.get('/api/customer/orders'")
@@ -19,6 +21,23 @@ const customerOrdersRoute = customerCommerce.slice(
 );
 assert.ok(customerOrdersRoute.includes("'actor_type',h.actor_type,'created_at',h.created_at"));
 assert.ok(!customerOrdersRoute.includes("'note',h.note"));
+
+assert.doesNotMatch(customerOrdersRoute, /cost_price_toman|cost_unit_price_snapshot_toman|known_cost_toman|profit_toman/,
+  'Customer order API must never expose purchase cost or profit fields');
+const customerInvoice = storefrontScript.slice(
+  storefrontScript.indexOf('function printCustomerInvoice('),
+  storefrontScript.indexOf('async function respondToShippingQuote(', storefrontScript.indexOf('function printCustomerInvoice('))
+);
+assert.ok(customerInvoice.length > 0, 'Customer invoice renderer must exist');
+assert.doesNotMatch(customerInvoice, /cost_price_toman|cost_unit_price_snapshot_toman|known_cost_toman|profit_toman/,
+  'Customer invoice must never render purchase cost or profit');
+assert.match(customerInvoice, /shipping_quote_status/,
+  'Customer invoice must distinguish shipping quote states');
+assert.match(analyticsAdmin, /router\.get\('\/api\/admin\/reports\/profit', requireAdmin, managers/,
+  'Profit report must be restricted to owner and manager roles');
+assert.match(analyticsAdmin, /router\.patch\('\/api\/admin\/orders\/:id\/financial-costs', requireAdmin, managers/,
+  'Internal order costs must be restricted to owner and manager roles');
+
 
 
 
