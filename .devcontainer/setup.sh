@@ -20,7 +20,8 @@ run_step() {
 echo "Node: $(node --version 2>/dev/null || echo unavailable)"
 echo "npm: $(npm --version 2>/dev/null || echo unavailable)"
 
-run_step "Install store API dependencies and local quality/test tools" npm --prefix server install
+run_step "Install store API and local test dependencies" npm --prefix server install --no-package-lock --legacy-peer-deps
+run_step "Fallback install ESLint, Prettier, Vitest and axe-core globally" npm install --global eslint prettier vitest axe-core
 
 run_step "Install OpenAI Codex CLI" npm install --global @openai/codex
 run_step "Install Playwright CLI" npm install --global @playwright/cli@latest
@@ -33,7 +34,7 @@ run_step "Install Lighthouse CLI globally" npm install --global lighthouse
 
 echo
 echo "===== Tool versions ====="
-for tool in codex playwright-cli lighthouse semgrep; do
+for tool in codex playwright-cli lighthouse semgrep eslint prettier vitest; do
   if command -v "$tool" >/dev/null 2>&1; then
     "$tool" --version 2>&1 | head -n 2 || true
   else
@@ -44,5 +45,5 @@ echo
 echo "===== Installation report ====="
 cat "$REPORT"
 echo
-echo "If Taste Skill browser checks fail, confirm Node 22+ and CHROME_PATH=/usr/bin/chromium."
+echo "Taste Skill and Web Design Guidelines are agent skills; they are not website runtime packages."
 echo "Preview the storefront prototype with: npx --yes http-server prototype -p 4173 -c-1"
