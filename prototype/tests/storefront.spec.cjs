@@ -74,7 +74,8 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
       contentType: 'application/json',
       body: JSON.stringify({ items: [
         { id: 7, price_toman: 130000, stock_quantity: 3, option_values: { 'رنگ': 'مشکی' } },
-        { id: 8, price_toman: 140000, stock_quantity: 0, option_values: { 'رنگ': 'سفید' } }
+        { id: 8, price_toman: 140000, stock_quantity: 0, option_values: { 'رنگ': 'سفید' } },
+        { id: 9, price_toman: '999999999999999999999', stock_quantity: 1.5, option_values: { 'رنگ': 'نامعتبر' } }
       ] })
     }));
     await page.route('https://images.example.test/**', route => route.fulfill({
@@ -87,6 +88,7 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     await expect(page.locator('#ratingStars')).toHaveText('★★★★★');
     await expect(page.locator('#similarProducts img')).toHaveCount(0);
     await expect(page.locator('#variantControl')).toBeVisible();
+    await expect(page.locator('#productVariant option')).toHaveCount(2);
     await expect(page.locator('#currentPrice')).toContainText('۱۳۰٬۰۰۰');
 
     await page.locator('#productVariant').selectOption('8');
