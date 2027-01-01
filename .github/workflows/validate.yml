@@ -176,3 +176,26 @@ jobs:
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_relations' AND column_name='is_active';"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_images' AND column_name IN ('is_active','source_url','rights_status','rights_note') ORDER BY column_name;"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF to_regclass('public.notification_templates') IS NULL OR to_regclass('public.notification_outbox') IS NULL OR to_regclass('public.notification_preferences') IS NULL THEN RAISE EXCEPTION 'Notification schema is incomplete'; END IF; IF NOT EXISTS (SELECT 1 FROM notification_templates WHERE event_key='order.created' AND channel='sms' AND is_active=FALSE) THEN RAISE EXCEPTION 'Safe inactive order-created SMS template was not seeded'; END IF; END \$\$;"
+
+
+  storefront-browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out experimental branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install browser test dependencies
+        working-directory: server
+        run: npm install --no-package-lock --legacy-peer-deps
+      - name: Install Chromium
+        working-directory: server
+        run: npx playwright install --with-deps chromium
+      - name: Run storefront smoke and accessibility tests
+        working-directory: server
+        env:
+          CI: true
+        run: npx playwright test --config=playwright.config.cjs
