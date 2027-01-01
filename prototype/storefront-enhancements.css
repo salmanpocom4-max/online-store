@@ -157,3 +157,11 @@ body.customer-modal-open{overflow:hidden}
 .customer-wishlist-item p{margin:5px 0;color:#64748b;font-size:.88rem}
 .customer-wishlist-item a{color:#17613f;text-decoration:none;font-size:.88rem;font-weight:700}
 .customer-wishlist-item button{flex-shrink:0}
+
+
+/* Catalog filter controls */
+.reset-filters{align-self:end;min-height:35px;border:1px solid var(--line);border-radius:7px;background:#f7f8fa;color:var(--ink);padding:0 12px;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.reset-filters:hover{border-color:var(--accent);color:var(--accent)}
+.reset-filters:focus-visible,.advanced-filters input:focus-visible,.advanced-filters select:focus-visible{outline:3px solid #d9365044;outline-offset:2px}
+.filter-feedback{min-height:1.4em;margin:-5px 0 10px;color:#b43b46;font-size:10px;line-height:1.7}
+@media(max-width:760px){.reset-filters{width:100%;min-height:38px;grid-column:1/-1}.filter-feedback{margin-top:-2px}}
