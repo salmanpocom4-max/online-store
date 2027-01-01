@@ -62,6 +62,10 @@ assert.match(storefrontScript, /\/api\/products\/.*\/variants/, 'Checkout refres
 assert.match(storefrontScript, /قیمت یا موجودی کالا تغییر کرده/, 'Customer must be asked to review cart when live values change');
 assert.match(storefrontScript, /هنوز تعیین نشده/, 'Customer order history must not display an unquoted shipping fee as zero');
 assert.match(storefrontScript, /جمع فعلی کالاها \(موقت\)/, 'Order history must mark subtotal as provisional before shipping quote');
+assert.match(storefrontScript, /paid:'پرداخت‌شده',preparing:'در حال آماده‌سازی'/, 'Customer order status labels must match backend payment and preparation states');
+assert.match(storefrontScript, /مبلغ سفارش؛ هزینه ارسال رد شده/, 'Order history must not label a rejected shipping quote as a final payable amount');
+assert.match(storefrontScript, /هزینه ارسال رد شده است؛ این مبلغ نهایی قابل پرداخت نیست/, 'Order history must explain that rejected shipping quotes are not final');
+
 assert.match(storefrontScript, /هزینه ارسال هنوز اعلام نشده است؛ مبلغ زیر نهایی نیست/, 'Invoice must warn when shipping has not been quoted');
 assert.match(storefrontScript, /هزینه ارسال اعلام شده اما هنوز توسط مشتری تأیید نشده است/, 'Invoice must distinguish an unapproved shipping quote');
 assert.match(storefrontScript, /هزینه ارسال رد شده است؛ این برگه مبلغ قابل پرداخت نهایی نیست/, 'Invoice must not imply a payable total after a rejected shipping quote');
