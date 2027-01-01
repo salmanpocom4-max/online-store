@@ -41,6 +41,9 @@ function render(data){
   quantityHint.textContent=hasStock?'حداکثر '+new Intl.NumberFormat('fa-IR').format(stock)+' عدد قابل سفارش.':'';
   const addButton=document.getElementById('addToCart');addButton.disabled=!hasStock;addButton.textContent=hasStock?'افزودن به سبد خرید':'ناموجود';
   setText('currentPrice',money(availablePrice));
+  const stickyPrice=document.getElementById('mobileBuyPrice'),stickyButton=document.getElementById('mobileAddToCart');
+  if(stickyPrice)stickyPrice.textContent=money(availablePrice);
+  if(stickyButton){stickyButton.disabled=!hasStock;stickyButton.textContent=hasStock?'افزودن به سبد':'ناموجود';}
   const variantImage=selectedVariant?.image_url?safeImageUrl(selectedVariant.image_url):'';
   renderGallery(variantImage?[{url:variantImage,alt:(p.name||'محصول')+' - تصویر تنوع'}]:baseImages);
  };
@@ -61,6 +64,7 @@ function render(data){
 
  page.hidden=false;statusBox.hidden=true;
 }
+document.getElementById('mobileAddToCart')?.addEventListener('click',()=>document.getElementById('addToCart')?.click());
 document.getElementById('thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-image-index]');if(b)showImage(Number(b.dataset.imageIndex))});
 document.getElementById('mainImage').addEventListener('error',e=>{e.currentTarget.hidden=true});
 document.getElementById('mainImage').addEventListener('load',e=>{e.currentTarget.hidden=false});
