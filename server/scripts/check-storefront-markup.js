@@ -37,6 +37,9 @@ assert.ok(categories.every((card) => card.includes('<svg')), 'Every category car
 assert.match(product, /<title>جزئیات محصول \| یاران سلام<\/title>/, 'Product page must use Yaran Salam branding');
 assert.match(product, /class="pd-skip-link"/, 'Product page must provide a skip link');
 assert.match(product, /id="main-content"/, 'Product page must expose a main-content landmark');
+assert.match(product, /role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر محصول"/, 'Product image lightbox must expose accessible dialog semantics');
+assert.match(productScript, /lightboxReturnFocus/, 'Product image lightbox must restore focus after closing');
+assert.match(productScript, /if\(e\.key==='Tab'\)/, 'Product image lightbox must contain keyboard focus');
 assert.match(productScript, /\| یاران سلام/, 'Dynamic product title must use Yaran Salam branding');
 assert.match(homeCss, /:focus-visible/, 'Storefront must provide visible keyboard focus');
 assert.match(productCss, /:focus-visible/, 'Product page must provide visible keyboard focus');
