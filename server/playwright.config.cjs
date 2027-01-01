@@ -1,3 +1,11 @@
+const path = require('path');
+const Module = require('module');
+
+// Make dependencies installed under server/node_modules visible to tests in prototype/.
+process.env.NODE_PATH = [process.env.NODE_PATH, path.join(__dirname, 'node_modules')]
+  .filter(Boolean).join(path.delimiter);
+Module._initPaths();
+
 const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
