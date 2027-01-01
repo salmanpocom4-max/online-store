@@ -65,6 +65,23 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     expect(postedOrder.postal_code).toBe('1234567890');
   });
 
+  test('تصاویر و نشانه‌های بصری صفحه اصلی استاندارد و قابل دسترس هستند', async ({ page }) => {
+    await page.goto('/');
+    const imageAudit = await page.locator('main img').evaluateAll(images => images.map(image => ({
+      alt: image.getAttribute('alt'),
+      width: image.getAttribute('width'),
+      height: image.getAttribute('height')
+    })));
+    expect(imageAudit.length).toBeGreaterThan(0);
+    for (const image of imageAudit) {
+      expect(image.alt).toBeTruthy();
+      expect(Number(image.width)).toBeGreaterThan(0);
+      expect(Number(image.height)).toBeGreaterThan(0);
+    }
+    await expect(page.locator('.benefit svg')).toHaveCount(3);
+    await expect(page.locator('.category-card svg')).toHaveCount(6);
+  });
+
   test('صفحه اصلی در موبایل اسکرول افقی ناخواسته ندارد', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
