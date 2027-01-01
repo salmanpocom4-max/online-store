@@ -40,6 +40,12 @@ assert.match(product, /id="main-content"/, 'Product page must expose a main-cont
 assert.match(product, /role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر محصول"/, 'Product image lightbox must expose accessible dialog semantics');
 assert.match(productScript, /lightboxReturnFocus/, 'Product image lightbox must restore focus after closing');
 assert.match(productScript, /if\(e\.key==='Tab'\)/, 'Product image lightbox must contain keyboard focus');
+assert.match(productScript, /url\.startsWith\('https:\/\/'\)\|\|local/, 'Remote product images must use HTTPS');
+assert.doesNotMatch(productScript, /url\.startsWith\('http:\/\/'\)/, 'Insecure HTTP product images must be rejected');
+assert.match(productScript, /function renderGallery\(images\)/, 'Product gallery must rebuild thumbnails when images change');
+assert.match(productScript, /baseImages=\[\]/, 'Base product images must be preserved across variant changes');
+assert.match(productScript, /renderGallery\(variantImage\?\[\{url:variantImage,alt:/, 'Variant image selection must fall back to the base gallery');
+assert.match(productScript, /const imageUrl=safeImageUrl\(p\.image_url\)/, 'Related product images must use the same safe URL validation');
 assert.match(productScript, /\| یاران سلام/, 'Dynamic product title must use Yaran Salam branding');
 assert.match(homeCss, /:focus-visible/, 'Storefront must provide visible keyboard focus');
 assert.match(productCss, /:focus-visible/, 'Product page must provide visible keyboard focus');
