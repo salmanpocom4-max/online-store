@@ -314,7 +314,7 @@ $('exportProductsButton').addEventListener('click',()=>{
  if(!products.length){$('importNotice').textContent='هنوز محصولی برای دریافت خروجی وجود ندارد.';return}
  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
  const rows=[['نام محصول','دسته‌بندی','قیمت','موجودی'],...products.map(p=>[p.name,p.category,p.price,p.stock])];
- const safe=value=>{const s=String(value??'');return /^[=+@\\-\\t\\r]/.test(s)?"'"+s:s};
+ const safe=value=>{const s=String(value??'');return s&&'=+@-\t\r'.includes(s[0])?"'"+s:s};
   const csv='\uFEFF'+rows.map(row=>row.map(value=>quote(safe(value))).join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');
