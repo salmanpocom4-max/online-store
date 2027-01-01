@@ -56,6 +56,31 @@
  .stat b{margin:0}
 }
 
+
+/* Professional product image picker */
+.product-photo-card{margin:16px 0 14px;padding:18px;border:1px solid #dce8de;border-radius:15px;background:linear-gradient(180deg,#fbfefb 0%,#f5faf6 100%);box-shadow:0 3px 12px rgba(31,75,47,.045)}
+.photo-card-heading{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.photo-heading-icon{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:#e5f1e7;color:#246447;font-size:23px}
+.photo-card-heading h3{margin:0 0 3px;font-size:14px;color:#233c2c}
+.photo-card-heading p{margin:0;color:#7a887d;font-size:10px;line-height:1.8}
+.photo-optional{margin-right:auto;align-self:flex-start;border-radius:20px;padding:4px 9px;background:#edf2ed;color:#657267;font-size:9px;white-space:nowrap}
+.photo-drop{position:relative;display:flex;min-height:145px;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:17px 12px;border:1.5px dashed #9fbea5;border-radius:12px;background:#fff;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.photo-drop:focus-within,.photo-drop:hover{border-color:#246447;background:#f9fcf9}
+.photo-camera{display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#e8f3e9;color:#246447;font-size:25px;line-height:1}
+.photo-drop strong{font-size:12px;color:#28563a}
+.photo-drop-subtitle{font-size:10px;color:#7b887e}
+.photo-formats{margin-top:2px;padding:3px 9px;border-radius:20px;background:#f0f4f0;color:#718075;font-size:9px;letter-spacing:.3px;direction:ltr}
+.photo-drop input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.photo-preview{display:flex;align-items:center;gap:14px;margin-top:12px;padding:11px;border:1px solid #dce8de;border-radius:12px;background:#fff}
+.photo-preview[hidden]{display:none}
+.photo-preview img{display:block;flex:0 0 100px;width:100px;height:100px;object-fit:contain;border:1px solid #edf0ed;border-radius:9px;background:#fafcfa}
+.photo-preview-info{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:6px}
+.photo-preview-info strong{font-size:11px;color:#294a34}
+.photo-preview-info span{font-size:9px;line-height:1.8;color:#7b887e}
+.photo-preview-info button{margin-top:3px;padding:7px 11px;font-size:10px}
+.photo-note{display:flex;align-items:flex-start;gap:6px;margin:10px 1px 0;color:#7c887e;font-size:9px;line-height:1.9}
+.photo-note span{color:#648b6d;font-size:12px}
+@media(max-width:520px){.product-photo-card{padding:13px;margin:13px 0}.photo-card-heading{gap:9px}.photo-heading-icon{width:36px;height:36px;flex-basis:36px}.photo-drop{min-height:135px}.photo-preview{align-items:flex-start}.photo-preview img{width:86px;height:86px;flex-basis:86px}}
 </style></head>
 <body>
 <header class="top"><strong>فروشگاه من | پنل مدیریت</strong><a href="index.html">← بازگشت به ویترین فروشگاه</a></header>
@@ -79,7 +104,21 @@
 <label class="field"><span>نام محصول</span><input id="name" required maxlength="80" placeholder="مثلاً هدفون بی‌سیم"></label>
 <label class="field"><span>دسته‌بندی</span><select id="category"></select></label><div class="two"><label class="field"><span>ساخت دسته‌بندی جدید</span><input id="newCategory" maxlength="40" placeholder="مثلاً لوازم خودرو"></label><div class="field"><span> </span><button class="secondary" type="button" id="addCategoryButton">افزودن دسته‌بندی</button></div></div><div class="notice" id="categoryNotice" role="status"></div>
 <div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" required value="1"></label></div>
-<section class="panel" style="margin:12px 0;padding:14px;border:2px solid #b9d8c2;background:#f4faf5"><h3 style="margin:0 0 8px;color:#24583e;font-size:15px">تصویر محصول</h3><p class="hint">از گالری گوشی یک عکس انتخاب کن. تصویر قبل از ثبت محصول کوچک‌سازی می‌شود و همراه محصول در همین پیش‌نمایش ذخیره می‌شود.</p><label class="field"><span>انتخاب عکس از گوشی</span><input id="productPhoto" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;width:100%;margin-top:7px;border:1px solid #b9d8c2;border-radius:9px;padding:11px;background:white"></label><div id="productPhotoPreviewWrap" hidden style="margin-top:10px"><img id="productPhotoPreview" alt="پیش‌نمایش تصویر محصول" style="display:block;max-width:180px;max-height:180px;object-fit:contain;border-radius:10px;border:1px solid #dce8dd;background:white"><button class="secondary" type="button" id="removeProductPhoto" style="margin-top:8px">حذف تصویر انتخاب‌شده</button></div><p class="hint" style="margin-bottom:0">فرمت JPG، PNG یا WebP؛ حداکثر حجم فایل ورودی ۸ مگابایت. افزودن تصویر اختیاری است.</p></section><div class="actions"><button class="primary" type="submit" id="saveButton">ثبت محصول</button><button class="secondary" type="button" id="cancelButton" hidden>لغو ویرایش</button></div><div class="notice" id="notice" role="status"></div>
+<section class="product-photo-card" aria-labelledby="productPhotoTitle">
+ <div class="photo-card-heading"><div class="photo-heading-icon" aria-hidden="true">▧</div><div><h3 id="productPhotoTitle">تصویر محصول</h3><p>عکس واضح و باکیفیت، انتخاب محصول را برای مشتری آسان‌تر می‌کند.</p></div><span class="photo-optional">اختیاری</span></div>
+ <label class="photo-drop" for="productPhoto">
+  <span class="photo-camera" aria-hidden="true">＋</span>
+  <strong>انتخاب تصویر از گوشی</strong>
+  <span class="photo-drop-subtitle">برای انتخاب عکس از گالری ضربه بزن</span>
+  <span class="photo-formats">JPG · PNG · WEBP</span>
+  <input id="productPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+ </label>
+ <div id="productPhotoPreviewWrap" class="photo-preview" hidden>
+  <img id="productPhotoPreview" alt="پیش‌نمایش تصویر محصول">
+  <div class="photo-preview-info"><strong>تصویر انتخاب‌شده</strong><span>این عکس همراه محصول ذخیره می‌شود.</span><button class="secondary" type="button" id="removeProductPhoto">حذف تصویر</button></div>
+ </div>
+ <p class="photo-note"><span aria-hidden="true">ⓘ</span> حداکثر حجم عکس ۸ مگابایت است. تصویر برای نمایش بهتر به‌صورت خودکار بهینه می‌شود.</p>
+</section><div class="actions"><button class="primary" type="submit" id="saveButton">ثبت محصول</button><button class="secondary" type="button" id="cancelButton" hidden>لغو ویرایش</button></div><div class="notice" id="notice" role="status"></div>
 </form>
 <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
 <h2>ورود گروهی از Excel</h2>
