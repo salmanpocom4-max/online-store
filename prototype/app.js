@@ -721,3 +721,7 @@ window.addEventListener('storage',event=>{if([VARIANTS_KEY,PRODUCTS_KEY].include
 document.getElementById('mobileSearchButton')?.addEventListener('click',()=>{document.getElementById('searchInput')?.focus();document.getElementById('searchInput')?.scrollIntoView({behavior:'smooth',block:'center'});});
 document.getElementById('mobileCartButton')?.addEventListener('click',()=>document.getElementById('cartButton')?.click());
 activateLiveCatalog();
+
+
+// Open product details when the customer taps the card body (not its action buttons).
+document.addEventListener('click',event=>{const card=event.target.closest('.product-card');if(!card||event.target.closest('button,a,input,select,label'))return;const id=Number(card.dataset.productId||0);if(id>0){location.href='product.html?id='+id;return}const demos={'هدفون بی‌سیم':'headphone','چراغ رومیزی':'desk-lamp','کوله‌پشتی روزمره':'backpack','جعبه ابزار':'toolbox','ست مراقبت شخصی':'care-set','پایه نگهدارنده موبایل':'phone-holder'};const slug=demos[card.dataset.name||card.querySelector('h3')?.textContent?.trim()||''];if(slug)location.href='product.html?demo='+slug});
