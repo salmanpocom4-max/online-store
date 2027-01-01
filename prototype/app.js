@@ -432,7 +432,7 @@ function blockCheckoutForKnownStockIssues(){
 async function refreshCartPricesAndStock(){
  const base=customerApiBase();
  if(!liveCatalogMode||!base||Object.values(cart).some(item=>!item.productId))throw new Error('برای بررسی قیمت و موجودی، اتصال کاتالوگ زنده لازم است.');
- const api=base.replace(/\\/+$/,'');
+ const api=base.replace(/\/+$/,'');
  let changed=false;
  const entries=Object.entries(cart);
  const results=await Promise.all(entries.map(async ([key,item])=>{
