@@ -7,6 +7,7 @@ const read = (file) => fs.readFileSync(file, 'utf8');
 const home = read('prototype/index.html');
 const product = read('prototype/product.html');
 const productScript = read('prototype/product-detail.js');
+const storefrontScript = read('prototype/app.js');
 const homeCss = read('prototype/style.css') + '\n' + read('prototype/storefront-enhancements.css');
 const productCss = read('prototype/product-detail.css');
 
@@ -51,6 +52,10 @@ assert.match(productScript, /baseImages=\[\]/, 'Base product images must be pres
 assert.match(productScript, /renderGallery\(variantImage\?\[\{url:variantImage,alt:/, 'Variant image selection must fall back to the base gallery');
 assert.match(productScript, /const imageUrl=safeImageUrl\(p\.image_url\)/, 'Related product images must use the same safe URL validation');
 assert.match(productScript, /\| یاران سلام/, 'Dynamic product title must use Yaran Salam branding');
+assert.match(storefrontScript, /function getCartStockIssues\(\)/, 'Cart must detect quantities above known stock');
+assert.match(storefrontScript, /function blockCheckoutForKnownStockIssues\(\)/, 'Checkout must stop when saved cart quantity exceeds known stock');
+assert.match(storefrontScript, /موجودی تغییر کرده؛ تعداد را اصلاح کن/, 'Cart must explain stale stock to the customer');
+assert.match(storefrontScript, /checkoutIdempotencyKey\(payload\)/, 'Checkout retries must reuse a stable idempotency key');
 assert.match(homeCss, /:focus-visible/, 'Storefront must provide visible keyboard focus');
 assert.match(productCss, /:focus-visible/, 'Product page must provide visible keyboard focus');
 
