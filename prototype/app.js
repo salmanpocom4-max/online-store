@@ -718,4 +718,6 @@ async function activateLiveCatalog(){
 window.addEventListener('storage',event=>{if([VARIANTS_KEY,PRODUCTS_KEY].includes(event.key)){cards.forEach(card=>{const picker=card.querySelector('.variant-picker');if(picker)picker.remove();delete card.dataset.selectedVariantId;attachVariantPicker(card)});filterProducts()}});
 
 ['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('change',filterProducts));
+document.getElementById('mobileSearchButton')?.addEventListener('click',()=>{document.getElementById('searchInput')?.focus();document.getElementById('searchInput')?.scrollIntoView({behavior:'smooth',block:'center'});});
+document.getElementById('mobileCartButton')?.addEventListener('click',()=>document.getElementById('cartButton')?.click());
 activateLiveCatalog();
