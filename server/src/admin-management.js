@@ -129,7 +129,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       }
       if (body.password !== undefined) {
         values.push(await bcrypt.hash(body.password, 12));
-        assignments.push('password_hash=
+        assignments.push('password_hash=$' + values.length);
         assignments.push('token_version=token_version+1');
       }
       if (!assignments.length) {
