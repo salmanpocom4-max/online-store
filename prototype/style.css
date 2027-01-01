@@ -545,3 +545,5 @@ body{background:var(--page);color:var(--ink);font-feature-settings:"ss01" on}
  .search-box,.promo-slide a,.main-nav>a,.nav-dropdown>summary{transition:none!important}
  .promo-slide a:hover{transform:none}
 }
+
+.product-detail-link{display:inline-flex;align-items:center;margin:5px 0 10px;color:#176247;text-decoration:none;font-size:12px;font-weight:700}.product-detail-link:hover{text-decoration:underline}.product-detail-link:focus-visible{outline:2px solid #c6a45c;outline-offset:3px;border-radius:4px}
