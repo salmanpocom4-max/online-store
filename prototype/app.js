@@ -197,12 +197,14 @@ function updateCart() {
   const totalPrice = entries.reduce((sum, [, item]) => sum + item.quantity * item.price, 0);
   cartCount.textContent = money(totalQuantity);
   cartTotal.textContent = money(totalPrice) + ' تومان';
+  const checkoutButton=document.getElementById('checkoutButton');
+  if(checkoutButton){checkoutButton.disabled=entries.length===0;checkoutButton.setAttribute('aria-disabled',String(entries.length===0));}
   if (!entries.length) {
     cartItems.innerHTML = '<div class="cart-empty"><span>▱</span><strong>سبد خرید خالی است</strong><small>از بین محصولات، کالایی انتخاب کن.</small></div>';
     return;
   }
   cartItems.innerHTML = entries.map(([name, item]) =>
-    '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد">−</button></div></div>'
+    '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان برای هر عدد</small><small>جمع این کالا: ' + money(item.price * item.quantity) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد ' + escapeText(item.displayName) + '">+</button><span aria-live="polite">' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد ' + escapeText(item.displayName) + '">−</button></div></div>'
   ).join('');
 }
 cartItems.addEventListener('click', event => {
@@ -215,15 +217,20 @@ cartItems.addEventListener('click', event => {
   if (cart[name].quantity <= 0) delete cart[name];
   updateCart();
 });
+let cartReturnFocus=null;
 function openCart() {
+  cartReturnFocus=document.activeElement;
   cartDrawer.classList.add('open');
   overlay.classList.add('open');
   cartDrawer.setAttribute('aria-hidden', 'false');
+  document.getElementById('closeCart').focus();
 }
 function closeCart() {
+  const wasOpen=cartDrawer.classList.contains('open');
   cartDrawer.classList.remove('open');
   overlay.classList.remove('open');
   cartDrawer.setAttribute('aria-hidden', 'true');
+  if(wasOpen&&cartReturnFocus&&typeof cartReturnFocus.focus==='function')cartReturnFocus.focus();
 }
 document.getElementById('cartButton').addEventListener('click', openCart);
 document.getElementById('closeCart').addEventListener('click', closeCart);
@@ -444,6 +451,11 @@ async function showWholesaleApplication(){
 }
 
 async function startCustomerCheckout(){
+ const checkoutItems=Object.values(cart);
+ if(!checkoutItems.length){showToast('سبد خرید خالی است؛ ابتدا یک کالا انتخاب کن.');return}
+ if(!liveCatalogMode||!customerApiBase()||checkoutItems.some(item=>!item.productId)){
+  showToast('این کالاها نمونه پیش‌نمایش هستند و هنوز امکان ثبت سفارش واقعی ندارند.');return;
+ }
  if(!customerToken){openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='روش ثبت سفارش';customerModal.querySelector('.customer-modal-note').textContent='می‌توانی بدون ساخت حساب خرید کنی یا با حساب مشتری ادامه بدهی.';customerModal.querySelector('.customer-modal-body').innerHTML='<button type="button" data-guest-checkout>خرید بدون ثبت‌نام</button><button type="button" class="customer-secondary" data-account-checkout>ورود / ثبت‌نام با موبایل</button>';return}
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId)){
   showToast('برای خرید واقعی باید ویترین به کاتالوگ زنده متصل باشد؛ محصولات نمونه قابل سفارش نیستند.');return;
