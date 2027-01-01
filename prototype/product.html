@@ -8,8 +8,9 @@
 <link rel="stylesheet" href="product-detail.css">
 </head>
 <body>
+<a class="pd-skip-link" href="#main-content">رفتن به محتوای اصلی</a>
 <header class="pd-header"><a href="./index.html" class="pd-back">→ بازگشت به فروشگاه</a><strong>یاران سلام</strong><a href="./index.html#cartButton">سبد خرید</a></header>
-<main class="pd-wrap">
+<main id="main-content" class="pd-wrap" tabindex="-1">
 <nav class="pd-crumb"><a href="./index.html">خانه</a> / <span id="crumbName">جزئیات محصول</span></nav>
 <div id="pdStatus" class="pd-status">در حال دریافت اطلاعات محصول…</div>
 <section id="productPage" hidden>
@@ -32,7 +33,8 @@
     <div id="variantControl" class="pd-variant" hidden><label for="productVariant">انتخاب رنگ، سایز یا ویژگی</label><select id="productVariant"></select><small id="variantHint"></small></div>
     <div id="quantityControl" class="pd-quantity" hidden><label for="productQuantity">تعداد</label><div class="pd-quantity-stepper"><button id="decreaseQuantity" type="button" aria-label="کم کردن تعداد">−</button><input id="productQuantity" type="number" inputmode="numeric" min="1" step="1" value="1"><button id="increaseQuantity" type="button" aria-label="زیاد کردن تعداد">+</button></div><small id="quantityHint"></small></div>
     <button id="addToCart" class="pd-add" type="button">افزودن به سبد خرید</button>
-    <small class="pd-cart-note">افزودن به سبد خرید در این پیش‌نمایش آزمایشی است.</small>
+    <small class="pd-cart-note">موجودی و قیمت پیش از ثبت سفارش نهایی باید دوباره بررسی شوند.</small>
+    <p id="purchaseStatus" class="pd-purchase-status" role="status" aria-live="polite" aria-atomic="true"></p>
   </div>
 </div>
 <section class="pd-section"><h2>توضیحات کامل محصول</h2><div id="fullDescription" class="pd-description"></div></section>
@@ -42,6 +44,6 @@
 <section class="pd-section"><h2>قطعات مکمل</h2><div id="complementaryProducts" class="pd-related"></div></section>
 </section>
 </main>
-<div id="imageLightbox" class="pd-lightbox" hidden><button id="closeLightbox" type="button" aria-label="بستن">×</button><img id="lightboxImage" alt=""></div>
+<div id="imageLightbox" class="pd-lightbox" role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر محصول" hidden><button id="closeLightbox" type="button" aria-label="بستن تصویر">×</button><img id="lightboxImage" alt=""></div>
 <script src="product-detail.js"></script>
 </body></html>
