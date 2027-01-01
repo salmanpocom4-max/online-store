@@ -1,7 +1,11 @@
 name: Publish store preview to GitHub Pages
 
 on:
-  # Publishing is intentionally manual until the owner enables GitHub Pages.
+  push:
+    branches: [main]
+    paths:
+      - 'prototype/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
