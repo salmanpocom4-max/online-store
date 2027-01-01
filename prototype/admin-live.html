@@ -61,6 +61,10 @@
  #workspace #dataNav button{min-height:42px;line-height:1.6}
  #workspace #dataNav button:focus-visible{outline:3px solid #8bb99a;outline-offset:2px}
 }
+
+/* Product editor usability upgrade */
+.product-editor-help{font-size:12px;color:#66756a;line-height:1.9;margin:6px 0 10px}.product-editor-box{border:1px solid var(--line);border-radius:11px;padding:12px;background:#fbfdfb;min-width:0}.product-spec-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:7px;align-items:center}.product-spec-row input{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}.product-image-preview{display:flex;align-items:center;gap:12px;margin-top:8px;padding:9px;border:1px dashed #cbd9ce;border-radius:10px;background:#fbfdfb}.product-image-preview img{width:76px;height:76px;object-fit:contain;border-radius:8px;background:white}.product-image-preview[hidden]{display:none!important}.product-editor-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.product-editor-actions button{font-size:12px;padding:8px 11px}.product-required{color:#a53e36;font-weight:700}.product-section-title{font-size:13px;font-weight:700;margin:16px 0 6px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+@media(max-width:620px){.product-spec-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.product-spec-row button{grid-column:1/-1}.product-image-preview img{width:64px;height:64px}}
 </style>
 </head>
 <body>
@@ -348,16 +352,16 @@
 </section>
 <h2>ثبت و ویرایش محصول</h2><p class="muted">فقط نام محصول و قیمت الزامی هستند؛ سایر اطلاعات اختیاری‌اند و می‌توانی هرکدام را خالی بگذاری. بخش‌های خالی در صفحه محصول نمایش داده نمی‌شوند. موجودی خالی به‌صورت صفر در نظر گرفته می‌شود.</p>
 <div class="grid">
-<label class="field">نام محصول<input id="productName" maxlength="240"></label>
-<label class="field">شناسه نشانی (Slug)<input id="productSlug" maxlength="260"></label>
+<label class="field">نام محصول <span class="product-required">*</span><input id="productName" maxlength="240" autocomplete="off" placeholder="مثلاً چراغ جلو موتورسیکلت هوندا ۱۲۵"></label>
+<label class="field">شناسه نشانی محصول <span class="product-required">*</span><input id="productSlug" maxlength="260" autocomplete="off" placeholder="به‌صورت خودکار از نام ساخته می‌شود"><span class="product-editor-help">برای آدرس صفحه محصول استفاده می‌شود؛ می‌توانی آن را دستی ویرایش کنی.</span><div class="product-editor-actions"><button type="button" class="secondary" id="regenerateProductSlugButton">ساخت دوباره از نام محصول</button></div></label>
 <label class="field">کد کالا / SKU (اختیاری)<input id="productSku" maxlength="80"></label>
 <label class="field">دسته‌بندی (اختیاری)<select id="productCategory"></select></label>
 <label class="field">برند (اختیاری)<select id="productBrand"></select></label>
 <label class="field">کشور سازنده (اختیاری)<input id="productCountry" maxlength="100"></label>
 <label class="field">قیمت (تومان)<input id="productPrice" type="number" min="0" step="1"></label>
 <label class="field">موجودی (اختیاری)<input id="productStock" type="number" min="0" step="1"></label>
-<label class="field">تصویر محصول (اختیاری، HTTPS)<input id="productImage" type="url" maxlength="2000"></label>
-<label class="field">توضیحات کوتاه (اختیاری)<input id="productDescription" maxlength="1000"></label><label class="field">مشخصات و مدل (اختیاری، JSON)<textarea id="productAttributes" rows="3" maxlength="5000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></label>
+<label class="field">تصویر اصلی محصول (اختیاری، HTTPS)<input id="productImage" type="url" maxlength="2000" placeholder="https://..."><div class="product-image-preview" id="productImagePreview" hidden><img id="productImagePreviewImg" alt="پیش‌نمایش تصویر محصول"><span class="muted" id="productImagePreviewText">پیش‌نمایش تصویر اصلی</span></div></label>
+<label class="field">توضیحات کوتاه (اختیاری)<input id="productDescription" maxlength="1000"></label><div class="field" style="grid-column:1/-1"><span>مشخصات محصول (اختیاری)</span><p class="product-editor-help">مشخصات را بدون کدنویسی اضافه کن؛ مثل مدل، رنگ، جنس، سازگاری یا ابعاد. این موارد برای نمایش در صفحه محصول ذخیره می‌شوند.</p><div class="product-editor-box"><div id="productSpecRows" style="display:grid;gap:8px"><div class="product-spec-row"><input class="product-spec-key" maxlength="60" placeholder="نام مشخصه؛ مثلاً مدل"><input class="product-spec-value" maxlength="200" placeholder="مقدار؛ مثلاً هوندا ۱۲۵"><button type="button" class="secondary product-spec-remove">حذف</button></div></div><div class="product-editor-actions"><button type="button" class="secondary" id="addProductSpecButton">افزودن مشخصه</button><button type="button" class="secondary" id="clearProductSpecsButton">پاک‌کردن مشخصه‌ها</button></div><details style="margin-top:10px"><summary class="muted" style="cursor:pointer">نمایش متن فنی مشخصات (پیشرفته)</summary><textarea id="productAttributes" rows="4" maxlength="5000" style="display:block;width:100%;margin-top:8px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder='{"مدل":"X200","ظرفیت":"۱۲۸ گیگابایت"}'>{}</textarea></details></div></div>
 <label class="field">قیمت اصلی قبل از تخفیف (تومان، اختیاری)<input id="productOriginalPrice" type="number" min="0" step="1"></label>
 <label class="field">کد فنی محصول (اختیاری)<input id="productTechnicalCode" maxlength="100"></label>
 <label class="field">تصاویر بیشتر محصول (هر نشانی HTTPS در یک خط)<textarea id="productExtraImages" rows="3" maxlength="12000" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit"></textarea></label><label class="field">صفحه منبع تصاویر (اختیاری، HTTPS)<input id="productImageSource" type="url" maxlength="2000" placeholder="نشانی صفحه رسمی محصول یا تأمین‌کننده"></label><label class="field">وضعیت اجازه استفاده از تصاویر<select id="productImageRights"><option value="unverified">بررسی‌نشده</option><option value="permission_granted">اجازه کتبی</option><option value="own_photo">عکس خودمان</option><option value="licensed">دارای مجوز</option></select></label><label class="field">یادداشت مجوز تصاویر (اختیاری)<input id="productImageRightsNote" maxlength="500"></label>
@@ -988,10 +992,20 @@ async function loadProductMeta(){
  $('productCategory').innerHTML='<option value="">بدون دسته‌بندی</option>'+categories.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join('');
  $('productBrand').innerHTML='<option value="">بدون برند</option>'+brands.map(b=>'<option value="'+b.id+'">'+escapeHtml(b.name)+'</option>').join('');
 }
+
+function makeProductSlug(value){return String(value||'').trim().toLocaleLowerCase('fa').replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,260)}
+function syncProductSpecsToJson(){const rows=[...$('productSpecRows').querySelectorAll('.product-spec-row')],obj={};for(const row of rows){const key=row.querySelector('.product-spec-key').value.trim(),value=row.querySelector('.product-spec-value').value.trim();if(key&&value)obj[key]=value;else if(key||value)throw new Error('برای هر مشخصه، هم نام و هم مقدار را وارد کن.')}if(Object.keys(obj).length>100)throw new Error('حداکثر ۱۰۰ مشخصه قابل ثبت است.');$('productAttributes').value=JSON.stringify(obj,null,2);return obj}
+function addProductSpecRow(key='',value=''){const row=document.createElement('div');row.className='product-spec-row';const k=document.createElement('input');k.className='product-spec-key';k.maxLength=60;k.placeholder='نام مشخصه؛ مثلاً مدل';k.value=key;const v=document.createElement('input');v.className='product-spec-value';v.maxLength=200;v.placeholder='مقدار؛ مثلاً هوندا ۱۲۵';v.value=value;const b=document.createElement('button');b.type='button';b.className='secondary product-spec-remove';b.textContent='حذف';b.addEventListener('click',()=>{row.remove();if(!$('productSpecRows').children.length)addProductSpecRow();syncProductSpecsToJson()});row.append(k,v,b);$('productSpecRows').appendChild(row);[k,v].forEach(input=>input.addEventListener('input',()=>{try{syncProductSpecsToJson()}catch(error){showStatus('dataStatus',error.message)}}));}
+function loadProductSpecsFromJson(){let data={};try{data=JSON.parse($('productAttributes').value||'{}')}catch{data={}}$('productSpecRows').innerHTML='';const entries=Object.entries(data&&typeof data==='object'&&!Array.isArray(data)?data:{});(entries.length?entries:[['','']]).forEach(([k,v])=>addProductSpecRow(String(k),String(v)));}
+$('addProductSpecButton').addEventListener('click',()=>addProductSpecRow());
+$('clearProductSpecsButton').addEventListener('click',()=>{if(!confirm('همه مشخصات این محصول پاک شود؟'))return;$('productSpecRows').innerHTML='';addProductSpecRow();syncProductSpecsToJson()});
+$('productAttributes').addEventListener('change',loadProductSpecsFromJson);
+$('regenerateProductSlugButton').addEventListener('click',()=>{$('productSlug').value=makeProductSlug($('productName').value)});
+$('productImage').addEventListener('input',()=>{const url=$('productImage').value.trim(),box=$('productImagePreview'),img=$('productImagePreviewImg');if(!url){box.hidden=true;img.removeAttribute('src');return}if(!/^https:\/\//i.test(url)){box.hidden=true;return}img.onload=()=>{box.hidden=false;$('productImagePreviewText').textContent='پیش‌نمایش تصویر اصلی محصول'};img.onerror=()=>{box.hidden=false;$('productImagePreviewText').textContent='تصویر با این نشانی قابل نمایش نیست؛ نشانی را بررسی کن.'};img.src=url;});
 function resetProductForm(){
  editingProductId=null;
  ['productName','productSlug','productSku','productCountry','productPrice','productStock','productImage','productDescription','productAttributes','productOriginalPrice','productTechnicalCode','productExtraImages','productImageSource','productImageRightsNote','productSimilarIds','productComplementaryIds'].forEach(id=>$(id).value='');
- $('productCategory').value='';$('productBrand').value='';$('productDetailExisting').textContent='برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.';
+ $('productCategory').value='';$('productBrand').value='';$('productDetailExisting').textContent='برای مشاهده اطلاعات قبلی، یک محصول را ویرایش کن.';$('productSpecRows').innerHTML='';addProductSpecRow();$('productImage').dispatchEvent(new Event('input'));
  $('saveProductButton').textContent='ثبت محصول';$('cancelProductButton').classList.add('hidden');
 }
 $('productName').addEventListener('input',()=>{if(!$('productSlug').value.trim())$('productSlug').value=$('productName').value.trim().replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')});
@@ -1022,7 +1036,7 @@ $('applyProductAiButton').addEventListener('click',()=>{
  if(hasExisting&&!confirm('اطلاعات متنی فعلی فرم با پیشنهادهای هوش مصنوعی جایگزین شود؟ قیمت و موجودی تغییر نمی‌کنند.'))return;
  if(s.name)$('productName').value=s.name;if(s.description)$('productDescription').value=s.description.slice(0,1000);
  if(s.country_of_origin)$('productCountry').value=s.country_of_origin;if(s.technical_code)$('productTechnicalCode').value=s.technical_code;if(s.slug)$('productSlug').value=s.slug;
- if(s.attributes&&typeof s.attributes==='object')$('productAttributes').value=JSON.stringify(s.attributes,null,2);
+ if(s.attributes&&typeof s.attributes==='object'){$('productAttributes').value=JSON.stringify(s.attributes,null,2);loadProductSpecsFromJson();}
  if(s.category_name){const option=[...$('productCategory').options].find(o=>o.textContent.trim().toLocaleLowerCase('fa')===s.category_name.trim().toLocaleLowerCase('fa'));if(option)$('productCategory').value=option.value}
  if(s.brand_name){const option=[...$('productBrand').options].find(o=>o.textContent.trim().toLocaleLowerCase('fa')===s.brand_name.trim().toLocaleLowerCase('fa'));if(option)$('productBrand').value=option.value}
  if(!$('productSlug').value.trim()&&$('productName').value.trim())$('productSlug').value=$('productName').value.trim().replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
@@ -1043,7 +1057,7 @@ $('saveProductButton').addEventListener('click',async()=>{
    body.stock_change_note=reason.trim();
   }
  }
- let attributes={};try{attributes=JSON.parse($('productAttributes').value||'{}')}catch{showStatus('dataStatus','مشخصات باید به شکل JSON معتبر وارد شوند.');return}
+ let attributes={};try{attributes=syncProductSpecsToJson()}catch(error){showStatus('dataStatus',error.message);return}
  if(!attributes||typeof attributes!=='object'||Array.isArray(attributes)||Object.entries(attributes).some(([k,v])=>!k.trim()||typeof v!=='string'||!v.trim())){showStatus('dataStatus','مشخصات باید یک شیء از نام ویژگی و مقدار متنی باشد.');return}
  const originalRaw=$('productOriginalPrice').value.trim(),technical=$('productTechnicalCode').value.trim();
  if(originalRaw&&(!Number.isSafeInteger(Number(originalRaw))||Number(originalRaw)<0||Number(originalRaw)<price)){showStatus('dataStatus','قیمت اصلی باید عدد صحیح و حداقل برابر قیمت فروش باشد.');return}
@@ -1242,7 +1256,7 @@ $('tableBody').addEventListener('click',async e=>{
    try{
     await loadProductMeta();const item=productItems.find(p=>String(p.id)===productEdit.dataset.productEdit);if(!item)return;
     editingProductId=item.id;$('productName').value=item.name||'';$('productSlug').value=item.slug||'';$('productSku').value=item.sku||'';$('productCategory').value=item.category_id||'';$('productBrand').value=item.brand_id||'';$('productCountry').value=item.country_of_origin||'';$('productPrice').value=item.price_toman;$('productStock').value=item.stock_quantity;$('productImage').value=item.image_url||'';$('productDescription').value=item.description||'';
-    try{const specs=await request('/api/products/'+item.id+'/attributes');$('productAttributes').value=JSON.stringify(Object.fromEntries((specs.items||[]).map(x=>[x.name,x.value])),null,2)}catch{$('productAttributes').value='{}'}
+    try{const specs=await request('/api/products/'+item.id+'/attributes');$('productAttributes').value=JSON.stringify(Object.fromEntries((specs.items||[]).map(x=>[x.name,x.value])),null,2)}catch{$('productAttributes').value='{}'}loadProductSpecsFromJson();$('productImage').dispatchEvent(new Event('input'));
     const detail=await request('/api/admin/products/'+item.id+'/detail');
     $('productOriginalPrice').value=detail.item.original_price_toman??'';$('productTechnicalCode').value=detail.item.technical_code||'';
     $('productSimilarIds').value=(detail.relations||[]).filter(x=>x.type==='similar').map(x=>x.product_id).join(', ');
