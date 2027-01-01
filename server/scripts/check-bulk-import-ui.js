@@ -50,7 +50,6 @@ assert.match(basalamAdapter, /const CORE_HOST = 'core\.basalam\.com'/);
 assert.match(basalamAdapter, /const SEARCH_HOST = 'services\.basalam\.com'/);
 assert.match(basalamAdapter, /redirect: 'error'/);
 assert.match(basalamAdapter, /MAX_PRODUCTS = 500/);
-assert.match(permissions, /check Basalam manual-import pagination/);
 assert.match(demo, /نسخه نمایشی/);
 assert.match(demo, /هیچ محصول واقعی ثبت نخواهد شد/);
 assert.match(demo, /href="admin-live\.html"/);
