@@ -43,7 +43,25 @@
  .panel h2{overflow-wrap:anywhere}
 }
 
-.catalog-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:12px 0;padding:12px;background:#f7faf7;border:1px solid var(--line);border-radius:10px}.catalog-toolbar label{font-size:12px;display:flex;flex-direction:column;gap:5px}.catalog-toolbar input,.catalog-toolbar select{max-width:180px;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}</style>
+.catalog-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:12px 0;padding:12px;background:#f7faf7;border:1px solid var(--line);border-radius:10px}.catalog-toolbar label{font-size:12px;display:flex;flex-direction:column;gap:5px}.catalog-toolbar input,.catalog-toolbar select{max-width:180px;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}
+/* Mobile admin navigation stays reachable while browsing management sections */
+@media(max-width:620px){
+ #workspace #dataNav{
+  position:sticky;
+  top:0;
+  z-index:25;
+  padding:8px;
+  margin:0 0 12px;
+  background:rgba(255,255,255,.97);
+  border:1px solid var(--line);
+  border-radius:11px;
+  box-shadow:0 5px 16px rgba(24,63,45,.08);
+  backdrop-filter:blur(10px);
+ }
+ #workspace #dataNav button{min-height:42px;line-height:1.6}
+ #workspace #dataNav button:focus-visible{outline:3px solid #8bb99a;outline-offset:2px}
+}
+</style>
 </head>
 <body>
 <header class="top">پنل مدیریت فروشگاه · اتصال به سرور</header>
