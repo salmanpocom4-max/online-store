@@ -549,3 +549,6 @@ body{background:var(--page);color:var(--ink);font-feature-settings:"ss01" on}
 .product-detail-link{display:inline-flex;align-items:center;margin:5px 0 10px;color:#176247;text-decoration:none;font-size:12px;font-weight:700}.product-detail-link:hover{text-decoration:underline}.product-detail-link:focus-visible{outline:2px solid #c6a45c;outline-offset:3px;border-radius:4px}
 
 .product-card{cursor:pointer}.product-card button,.product-card a{cursor:pointer}
+
+/* Ensure the whole product tile feels like a clear product-detail entry point. */
+.product-card{position:relative;cursor:pointer}.product-card .product-detail-link{display:inline-flex;position:relative;z-index:2}.product-card .favorite,.product-card .add-button,.product-card .variant-picker,.product-card [data-compare-product]{position:relative;z-index:3}
