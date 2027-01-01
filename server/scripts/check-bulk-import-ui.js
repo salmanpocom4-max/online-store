@@ -51,7 +51,7 @@ assert.match(basalamAdapter, /redirect: 'error'/);
 assert.match(basalamAdapter, /MAX_PRODUCTS = 500/);
 assert.match(demo, /نسخه نمایشی/);
 assert.match(demo, /هیچ محصول واقعی ثبت نخواهد شد/);
-assert.match(demo, /href="admin-live\.html"/);
+assert.match(demo, /href="\\.\\/admin-live\\.html/);
 
 const addMarkup = (price, percent) => Math.round(Number(price || 0) * (100 + percent) / 100);
 assert.equal(addMarkup(1000, 15), 1150);
