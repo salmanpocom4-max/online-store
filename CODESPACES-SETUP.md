@@ -9,6 +9,7 @@
 - Taste Skill برای طراحی رابط
 - Web Design Guidelines برای بازبینی رابط
 - Playwright CLI و مهارت مرورگر برای Codex
+- Google Lighthouse برای سنجش سرعت و کیفیت صفحات
 - Semgrep Community Edition برای بررسی ایستای امنیت کد
 - Vitest برای آزمون‌های واحد
 - ESLint و Prettier برای کیفیت و قالب‌بندی کد
