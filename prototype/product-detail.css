@@ -86,3 +86,84 @@ body{background:#f5f7f5;color:#202a33}
 .pd-add:focus-visible,.pd-main-image button:focus-visible,.pd-thumbs button:focus-visible,.pd-lightbox button:focus-visible{outline:3px solid var(--pd-gold);outline-offset:3px}
 .pd-lightbox[role=dialog]{overscroll-behavior:contain}
 @media(prefers-reduced-motion:reduce){.pd-skip-link{transition:none}}
+
+
+/* Premium product detail refinement — aligned with the main Yaran Salam storefront */
+.pd-wrap{max-width:1280px;padding-inline:18px}
+.pd-crumb{font-size:11px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pd-top{grid-template-columns:minmax(0,1.08fr) minmax(340px,.92fr);gap:clamp(22px,3vw,42px);padding:clamp(18px,2.4vw,32px);border-radius:20px;box-shadow:0 12px 34px #173b260b}
+.pd-gallery{min-width:0}
+.pd-main-image{height:clamp(330px,40vw,510px);border-radius:17px;background:radial-gradient(circle at 50% 40%,#fff 0,#f6f8f5 65%,#edf2ed 100%)}
+.pd-main-image img{padding:18px;object-fit:contain;transition:transform .25s ease}
+.pd-main-image img:hover{transform:scale(1.025)}
+.pd-main-image button{bottom:15px;left:15px;padding:10px 14px;border-radius:10px;background:#ffffffed;border-color:#e2e9e3;box-shadow:0 5px 18px #183e3012}
+.pd-thumbs{gap:10px;margin-top:14px;padding:2px 1px 6px}
+.pd-thumbs button{width:78px;height:78px;flex-basis:78px;border-radius:12px;background:#f8faf8;transition:border-color .18s,box-shadow .18s,transform .18s}
+.pd-thumbs button:hover{transform:translateY(-2px);border-color:#9bbca7}
+.pd-info{min-width:0;padding:5px 0}
+.pd-category{display:inline-flex;padding:5px 10px;border-radius:20px;background:#f3f5ef;color:#826a37;font-weight:600}
+.pd-info h1{font-size:clamp(22px,2.3vw,30px);line-height:1.8;margin:13px 0 10px}
+.pd-rating{align-items:center;gap:12px;margin-bottom:17px}
+.pd-prices{padding:15px 0;border-top:1px solid #edf1ed;border-bottom:1px solid #edf1ed}
+.pd-prices strong{font-size:clamp(23px,2.4vw,29px);letter-spacing:-.3px}
+.pd-info>p{font-size:13px;line-height:2.2}
+.pd-quick{gap:9px;margin:20px 0}
+.pd-quick div{padding:13px 14px;border-radius:12px}
+.pd-quick dt{font-size:10px}
+.pd-quick dd{font-size:12px;line-height:1.8}
+.pd-quantity{padding:12px 0}
+.pd-quantity-stepper button{width:44px;height:42px}
+.pd-quantity-stepper input{height:42px}
+.pd-variant select{min-height:46px}
+.pd-add{min-height:52px;font-size:14px;letter-spacing:-.1px}
+.pd-cart-note{color:#7b887f;line-height:1.8}
+.pd-section{padding:24px 26px;margin-top:18px;border-radius:17px}
+.pd-section h2{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:17px}
+.pd-section h2:before{content:"";width:4px;height:22px;border-radius:4px;background:var(--pd-gold)}
+.pd-description{font-size:13px;line-height:2.25}
+.pd-specs{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;border-radius:12px}
+.pd-spec{padding:14px 16px;align-items:center;line-height:1.8}
+.pd-spec span:last-child{font-weight:700;color:#2d4437;text-align:left}
+.pd-chips{gap:9px}
+.pd-chip{border:1px solid #e0ebe2;padding:9px 13px}
+.pd-review{padding:16px 2px}
+.pd-related{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pd-related a{padding:12px;border-radius:14px;background:#fff}
+.pd-related img{height:145px;border-radius:10px}
+.pd-related b{font-size:12px;line-height:1.8}
+.pd-lightbox{backdrop-filter:blur(8px)}
+.pd-lightbox img{border-radius:10px}
+@media(max-width:900px){
+ .pd-top{grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:18px;padding:16px}
+ .pd-main-image{height:340px}
+ .pd-info h1{font-size:22px}
+ .pd-related{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ .pd-wrap{padding-inline:11px}
+ .pd-top{grid-template-columns:1fr;padding:12px;gap:15px;border-radius:14px}
+ .pd-main-image{height:clamp(245px,72vw,340px);border-radius:12px}
+ .pd-main-image img{padding:10px}
+ .pd-thumbs button{width:65px;height:65px;flex-basis:65px}
+ .pd-info{padding:0 3px 4px}
+ .pd-info h1{font-size:20px;margin:10px 0}
+ .pd-prices{margin:12px 0;padding:12px 0}
+ .pd-quick{gap:7px;margin:14px 0}
+ .pd-quick div{padding:10px}
+ .pd-section{padding:17px 14px;margin-top:12px}
+ .pd-section h2{font-size:15px}
+ .pd-specs{grid-template-columns:1fr}
+ .pd-related{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .pd-related img{height:clamp(95px,28vw,130px)}
+ .pd-add{min-height:50px}
+}
+@media(max-width:380px){
+ .pd-main-image{height:230px}
+ .pd-quick{grid-template-columns:1fr 1fr}
+ .pd-quick dd{font-size:11px}
+ .pd-section{padding:14px 11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .pd-main-image img,.pd-thumbs button,.pd-related a,.pd-add{transition:none!important}
+ .pd-main-image img:hover{transform:none}
+}
