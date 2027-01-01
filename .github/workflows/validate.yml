@@ -2,7 +2,7 @@ name: Validate project code
 
 on:
   push:
-    branches: [main, feature/product-variants-smart-search]
+    branches: [main, feature/product-variants-smart-search, codespaces-taste-setup-2027-01-01]
   pull_request:
     branches: [main]
 
