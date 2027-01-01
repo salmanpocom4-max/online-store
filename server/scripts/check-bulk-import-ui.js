@@ -7,7 +7,6 @@ const admin = fs.readFileSync('prototype/admin-live.html', 'utf8');
 const demo = fs.readFileSync('prototype/admin-model-2.html', 'utf8');
 const importer = fs.readFileSync('server/src/product-imports.js', 'utf8');
 const basalamAdapter = fs.readFileSync('server/src/basalam-public-import.js', 'utf8');
-const permissions = fs.readFileSync('server/scripts/check-admin-permissions.js', 'utf8');
 
 for (const id of [
   'bulkImportSource', 'basalamBoothUrl', 'fetchBasalamBoothButton',
