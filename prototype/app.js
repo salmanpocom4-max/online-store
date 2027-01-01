@@ -14,7 +14,7 @@ const overlay = document.getElementById('overlay');
 const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
 const normalizeDigits=value=>String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-function normalizeIranMobile(value){let phone=normalizeDigits(value).replace(/[\\s()-]/g,'');if(phone.startsWith('0098'))phone='+98'+phone.slice(4);if(phone.startsWith('98')&&!phone.startsWith('+'))phone='+'+phone;if(phone.startsWith('+98'))phone='0'+phone.slice(3);return /^09\\d{9}$/.test(phone)?phone:''}
+function normalizeIranMobile(value){let phone=normalizeDigits(value).replace(/[\\s()-]/g,'');if(phone.startsWith('0098'))phone='+98'+phone.slice(4);if(phone.startsWith('98')&&!phone.startsWith('+'))phone='+'+phone;if(phone.startsWith('+98'))phone='0'+phone.slice(3);return /^09\d{9}$/.test(phone)?phone:''}
 function normalizeIranPostalCode(value){const code=normalizeDigits(value).replace(/\\s/g,'');return code===''?'':/^\\d{10}$/.test(code)?code:null}
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0, liveCatalogOffset = 0, liveCatalogTotal = 0, liveCatalogLoadingMore = false;
