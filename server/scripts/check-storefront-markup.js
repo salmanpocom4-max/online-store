@@ -60,6 +60,12 @@ assert.match(storefrontScript, /async function refreshCartPricesAndStock\(\)/, '
 assert.match(storefrontScript, /\/api\/products\/.*\/detail/, 'Checkout refresh must read current product details');
 assert.match(storefrontScript, /\/api\/products\/.*\/variants/, 'Checkout refresh must read current variant prices and stock');
 assert.match(storefrontScript, /قیمت یا موجودی کالا تغییر کرده/, 'Customer must be asked to review cart when live values change');
+assert.match(storefrontScript, /هنوز تعیین نشده/, 'Customer order history must not display an unquoted shipping fee as zero');
+assert.match(storefrontScript, /جمع فعلی کالاها \(موقت\)/, 'Order history must mark subtotal as provisional before shipping quote');
+assert.match(storefrontScript, /هزینه ارسال هنوز اعلام نشده است؛ مبلغ زیر نهایی نیست/, 'Invoice must warn when shipping has not been quoted');
+assert.match(storefrontScript, /هزینه ارسال اعلام شده اما هنوز توسط مشتری تأیید نشده است/, 'Invoice must distinguish an unapproved shipping quote');
+assert.match(storefrontScript, /هزینه ارسال رد شده است؛ این برگه مبلغ قابل پرداخت نهایی نیست/, 'Invoice must not imply a payable total after a rejected shipping quote');
+
 assert.match(home, /جمع کالاها/, 'Cart must label the item subtotal clearly');
 assert.match(home, /id="cartShipping">پس از بررسی فروشگاه/, 'Cart must not imply shipping is free before the store quotes it');
 assert.match(home, /id="cartGrandTotal">پس از تعیین هزینه ارسال/, 'Cart must keep the final total pending until shipping is known');
