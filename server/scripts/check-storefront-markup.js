@@ -56,6 +56,11 @@ assert.match(storefrontScript, /function getCartStockIssues\(\)/, 'Cart must det
 assert.match(storefrontScript, /function blockCheckoutForKnownStockIssues\(\)/, 'Checkout must stop when saved cart quantity exceeds known stock');
 assert.match(storefrontScript, /موجودی تغییر کرده؛ تعداد را اصلاح کن/, 'Cart must explain stale stock to the customer');
 assert.match(storefrontScript, /checkoutIdempotencyKey\(payload\)/, 'Checkout retries must reuse a stable idempotency key');
+assert.match(storefrontScript, /async function refreshCartPricesAndStock\(\)/, 'Checkout must refresh live prices and stock');
+assert.match(storefrontScript, /\/api\/products\/.*\/detail/, 'Checkout refresh must read current product details');
+assert.match(storefrontScript, /\/api\/products\/.*\/variants/, 'Checkout refresh must read current variant prices and stock');
+assert.match(storefrontScript, /قیمت یا موجودی کالا تغییر کرده/, 'Customer must be asked to review cart when live values change');
+
 assert.match(homeCss, /:focus-visible/, 'Storefront must provide visible keyboard focus');
 assert.match(productCss, /:focus-visible/, 'Product page must provide visible keyboard focus');
 
