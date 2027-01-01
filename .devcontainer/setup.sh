@@ -13,6 +13,9 @@ npm install --global @openai/codex
 echo "Installing Playwright CLI..."
 npm install --global @playwright/cli@latest
 
+echo "Installing Google Lighthouse CLI..."
+npm install --global lighthouse
+
 echo "Installing Semgrep Community Edition..."
 pipx install semgrep
 
@@ -37,6 +40,6 @@ playwright-cli install --skills=agents
 
 echo
 echo "Development environment setup completed."
-echo "Check tools: codex --version, playwright-cli --help, semgrep --version"
+echo "Check tools: codex --version, playwright-cli --help, lighthouse --version, semgrep --version"
 echo "Next: run 'codex login --device-auth' and finish sign-in in your browser."
 echo "To preview the prototype: npx --yes http-server prototype -p 4173 -c-1"
