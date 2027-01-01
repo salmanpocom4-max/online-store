@@ -11,7 +11,7 @@ const permissions = fs.readFileSync('server/scripts/check-admin-permissions.js',
 
 for (const id of [
   'bulkImportSource', 'basalamBoothUrl', 'fetchBasalamBoothButton',
-  'fetchNextBasalamPageButton', 'bulkImportPreviewButton',
+  'fetchNextBasalamPageButton', 'previewBulkImportButton',
   'commitBulkImportButton', 'saveBulkImportDraftButton',
   'bulkImportDraftSelect', 'refreshBasalamHistoryButton',
   'checkBasalamChangesButton', 'bulkImportMarkupPercent',
