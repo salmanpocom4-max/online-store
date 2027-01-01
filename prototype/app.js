@@ -553,8 +553,8 @@ async function fetchLiveCatalog(){
  const requestId=++liveRequestId,params=new URLSearchParams(),term=searchInput.value.trim();
  if(term)params.set('q',term);if(selectedCategoryId)params.set('category',selectedCategoryId);
  const brandId=document.getElementById('filterBrand')?.value;if(brandId)params.set('brand_id',brandId);
- const min=document.getElementById('minPrice')?.value,max=document.getElementById('maxPrice')?.value;
- if(min!=='')params.set('min_price',min);if(max!=='')params.set('max_price',max);
+ const min=parseLocalizedNumber(document.getElementById('minPrice')?.value),max=parseLocalizedNumber(document.getElementById('maxPrice')?.value);
+ if(min!==null&&!Number.isNaN(min))params.set('min_price',String(min));if(max!==null&&!Number.isNaN(max))params.set('max_price',String(max));
  const country=document.getElementById('filterCountry')?.value.trim(),model=document.getElementById('filterModel')?.value.trim();
  if(country)params.set('country',country);if(model)params.set('model',model);
  const stock=document.getElementById('stockFilter')?.value;if(stock==='available')params.set('in_stock','true');if(stock==='unavailable')params.set('in_stock','false');
