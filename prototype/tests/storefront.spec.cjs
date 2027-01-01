@@ -30,6 +30,41 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     await expect(page.locator('#cartDrawer')).toHaveAttribute('aria-hidden', 'true');
   });
 
+  test('ثبت سفارش مهمان ارقام فارسی موبایل و کد پستی را ایمن اعتبارسنجی می‌کند', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('store_api_base_url', location.origin));
+    await page.route('**/api/categories', route => route.fulfill({ json: { items: [] } }));
+    await page.route('**/api/brands', route => route.fulfill({ json: { items: [] } }));
+    await page.route('**/api/products?**', route => route.fulfill({ json: { items: [{ id: 501, name: 'کالای آزمایشی زنده', category_name: 'آزمایشی', price_toman: 125000, stock_quantity: 8 }], total: 1, offset: 0 } }));
+    await page.route('**/api/products/501/variants', route => route.fulfill({ json: { items: [] } }));
+    let postedOrder = null;
+    await page.route('**/api/guest/orders', async route => { postedOrder = route.request().postDataJSON(); await route.fulfill({ json: { order: { order_number: 'YS-TEST-1' } } }); });
+    await page.goto('/');
+    await expect(page.locator('#productGrid .product-card')).toHaveCount(1);
+    await page.locator('#productGrid .add-button').click();
+    await page.locator('#cartButton').click();
+    await page.locator('#checkoutButton').click();
+    await page.locator('[data-guest-checkout]').click();
+    const form = page.locator('form[data-customer-form="guest-checkout"]');
+    await form.locator('[name="full_name"]').fill('خریدار آزمایشی');
+    await form.locator('[name="phone"]').fill('۱۲۳۴۵');
+    await form.locator('[name="province"]').fill('تهران');
+    await form.locator('[name="city"]').fill('تهران');
+    await form.locator('[name="address"]').fill('نشانی آزمایشی');
+    await form.locator('button[type="submit"]').click();
+    await expect(page.locator('.customer-modal-error')).toContainText('شماره موبایل');
+    expect(postedOrder).toBeNull();
+    await form.locator('[name="phone"]').fill('۰۹۱۲۱۲۳۴۵۶۷');
+    await form.locator('[name="postal_code"]').fill('۱۲۳');
+    await form.locator('button[type="submit"]').click();
+    await expect(page.locator('.customer-modal-error')).toContainText('۱۰ رقم');
+    expect(postedOrder).toBeNull();
+    await form.locator('[name="postal_code"]').fill('۱۲۳۴۵۶۷۸۹۰');
+    await form.locator('button[type="submit"]').click();
+    await expect(page.locator('#toast')).toContainText('YS-TEST-1');
+    expect(postedOrder.phone).toBe('09121234567');
+    expect(postedOrder.postal_code).toBe('1234567890');
+  });
+
   test('صفحه اصلی در موبایل اسکرول افقی ناخواسته ندارد', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
