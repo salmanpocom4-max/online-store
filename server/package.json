@@ -29,5 +29,14 @@
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.1",
     "multer": "^2.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "axe-core": "^4.10.3",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "lighthouse": "^13.0.1",
+    "prettier": "^3.7.4",
+    "vitest": "^4.0.15"
   }
 }

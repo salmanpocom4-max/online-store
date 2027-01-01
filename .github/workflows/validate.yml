@@ -2,9 +2,10 @@ name: Validate project code
 
 on:
   push:
-    branches: [main, feature/product-variants-smart-search]
+    branches: [main, feature/product-variants-smart-search, codespaces-taste-setup-2027-01-01]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   syntax:
@@ -77,6 +78,35 @@ jobs:
           console.log('Inline admin JavaScript syntax is valid.');
           NODE
 
+
+  install-free-toolchain:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out experimental branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Chromium and system dependencies
+        run: npx --yes playwright install --with-deps chromium
+      - name: Install all free design and QA tools (continue on individual failures)
+        run: bash .devcontainer/setup.sh
+      - name: Upload installation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yaran-tool-install-report
+          path: /tmp/yaran-tool-install-report.txt
+          if-no-files-found: warn
+          retention-days: 7
+
   database-migrations:
     runs-on: ubuntu-latest
     services:
@@ -148,3 +178,27 @@ jobs:
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_relations' AND column_name='is_active';"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_name='product_images' AND column_name IN ('is_active','source_url','rights_status','rights_note') ORDER BY column_name;"
           psql "postgresql://postgres:postgres@localhost:5432/online_store_test" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF to_regclass('public.notification_templates') IS NULL OR to_regclass('public.notification_outbox') IS NULL OR to_regclass('public.notification_preferences') IS NULL THEN RAISE EXCEPTION 'Notification schema is incomplete'; END IF; IF NOT EXISTS (SELECT 1 FROM notification_templates WHERE event_key='order.created' AND channel='sms' AND is_active=FALSE) THEN RAISE EXCEPTION 'Safe inactive order-created SMS template was not seeded'; END IF; END \$\$;"
+
+
+  storefront-browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out experimental branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install browser test dependencies
+        working-directory: server
+        run: npm install --no-package-lock --legacy-peer-deps
+      - name: Install Chromium
+        working-directory: server
+        run: npx playwright install --with-deps chromium
+      - name: Run storefront smoke and accessibility tests
+        working-directory: server
+        env:
+          CI: true
+          NODE_PATH: ${{ github.workspace }}/server/node_modules
+        run: npx playwright test --config=playwright.config.cjs

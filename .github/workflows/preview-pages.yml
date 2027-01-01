@@ -1,0 +1,45 @@
+name: Publish experimental storefront preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codespaces-taste-setup-2027-01-01
+    paths:
+      - 'prototype/**'
+      - '.github/workflows/preview-pages.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: experimental-storefront-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out experimental branch
+        uses: actions/checkout@v4
+      - name: Prepare static storefront
+        run: |
+          test -f prototype/index.html
+          touch prototype/.nojekyll
+      - name: Upload preview files
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: prototype
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish preview
+        id: deployment
+        uses: actions/deploy-pages@v4

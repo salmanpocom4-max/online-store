@@ -1,0 +1,26 @@
+{
+  "name": "Yaran Salam Store - Node 22 + Taste Skill",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "forwardPorts": [3000, 4173],
+  "portsAttributes": {
+    "4173": {
+      "label": "Store preview",
+      "onAutoForward": "openBrowser"
+    },
+    "3000": {
+      "label": "Store API"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "editor.formatOnSave": true
+      }
+    }
+  },
+  "remoteUser": "vscode"
+}

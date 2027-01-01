@@ -1,0 +1,9 @@
+# Dependencies and local credentials
+node_modules/
+**/node_modules/
+.env
+.env.*
+!.env.example
+
+# Installed agent skills are restored by the Codespaces setup script
+.agents/skills/

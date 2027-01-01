@@ -1,5 +1,6 @@
 const searchInput = document.getElementById('searchInput');
 let cards = [...document.querySelectorAll('.product-card')];
+const originalCardOrder = new WeakMap();cards.forEach((card,index)=>originalCardOrder.set(card,index));
 let categoryButtons = [...document.querySelectorAll('.category-card')];
 const sortSelect = document.getElementById('sortSelect');
 const resultCount = document.getElementById('resultCount');
@@ -12,6 +13,9 @@ const cartTotal = document.getElementById('cartTotal');
 const overlay = document.getElementById('overlay');
 const toast = document.getElementById('toast');
 const money = value => new Intl.NumberFormat('fa-IR').format(value);
+const normalizeDigits=value=>String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+function normalizeIranMobile(value){let phone=normalizeDigits(value).replace(/[\\s()-]/g,'');if(phone.startsWith('0098'))phone='+98'+phone.slice(4);if(phone.startsWith('98')&&!phone.startsWith('+'))phone='+'+phone;if(phone.startsWith('+98'))phone='0'+phone.slice(3);return /^09\d{9}$/.test(phone)?phone:''}
+function normalizeIranPostalCode(value){const code=normalizeDigits(value).replace(/\\s/g,'');return code===''?'':/^\\d{10}$/.test(code)?code:null}
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory = 'همه', selectedCategoryId = '', liveCatalogMode = false, liveCatalogLoaded = false, liveFetchTimer = null, liveRequestId = 0, liveCatalogOffset = 0, liveCatalogTotal = 0, liveCatalogLoadingMore = false;
 const variantCache = Object.create(null);
@@ -118,17 +122,30 @@ function updateSearchSuggestions(term) {
       paint(merged);
     }).catch(()=>{});
 }
+function parseLocalizedNumber(value){
+ const normalized=String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,\s]/g,'').trim();
+ if(!normalized)return null;
+ if(!/^\d+$/.test(normalized))return NaN;
+ const number=Number(normalized);return Number.isSafeInteger(number)?number:NaN;
+}
 function filterProducts() {
+  const feedback=document.getElementById('filterFeedback');
+  const minValue=parseLocalizedNumber(document.getElementById('minPrice')?.value),maxValue=parseLocalizedNumber(document.getElementById('maxPrice')?.value);
+  if(Number.isNaN(minValue)||Number.isNaN(maxValue)||(minValue!==null&&minValue<0)||(maxValue!==null&&maxValue<0)||(minValue!==null&&maxValue!==null&&minValue>maxValue)){
+   if(feedback)feedback.textContent='بازه قیمت معتبر نیست؛ حداقل باید کمتر یا مساوی حداکثر باشد.';
+   return;
+  }
+  if(feedback)feedback.textContent='';
   if(liveCatalogMode){clearTimeout(liveFetchTimer);liveCatalogOffset=0;liveCatalogLoadingMore=false;liveFetchTimer=setTimeout(fetchLiveCatalog,260);return}
   const term=normalizeSearch(searchInput.value),brand=normalizeSearch(document.getElementById('filterBrand')?.value),model=normalizeSearch(document.getElementById('filterModel')?.value),country=normalizeSearch(document.getElementById('filterCountry')?.value);
-  const min=Number(document.getElementById('minPrice')?.value)||0,max=Number(document.getElementById('maxPrice')?.value)||Infinity,stockMode=document.getElementById('stockFilter')?.value||'all';
+  const min=minValue??0,max=maxValue??Infinity,stockMode=document.getElementById('stockFilter')?.value||'all';
   updateSearchSuggestions(searchInput.value.trim());let visible=0;
   cards.forEach(card=>{
     const categoryMatch=selectedCategory==='همه'||card.dataset.category===selectedCategory;
-    const metadata=normalizeSearch([card.dataset.brand,card.dataset.model,card.dataset.country,card.dataset.sku].join(' '));
     const brandMatch=!brand||normalizeSearch(card.dataset.brand).includes(brand),modelMatch=!model||normalizeSearch(card.dataset.model).includes(model),countryMatch=!country||normalizeSearch(card.dataset.country).includes(country);
     const price=effectivePrice(card),priceMatch=price>=min&&price<=max;
-    const stock=Number(card.dataset.stock),stockMatch=stockMode==='all'||(stockMode==='available'?(Number.isFinite(stock)&&stock>0):stockMode==='unavailable'?(Number.isFinite(stock)&&stock<=0):true);
+    const stock=card.dataset.stock==null||card.dataset.stock===''?null:Number(card.dataset.stock);
+    const stockMatch=stockMode==='all'||(stockMode==='available'&&Number.isFinite(stock)&&stock>0)||(stockMode==='unavailable'&&Number.isFinite(stock)&&stock<=0);
     card.hidden=!(categoryMatch&&matchesSearch(card,term)&&brandMatch&&modelMatch&&countryMatch&&priceMatch&&stockMatch);
     if(!card.hidden)visible++;
   });
@@ -151,17 +168,30 @@ if(loadMoreButton)loadMoreButton.addEventListener('click',()=>{
 });
 sortSelect.addEventListener('change', () => {
   if(liveCatalogMode){filterProducts();return}
-  const grid = document.getElementById('productGrid');
-  const sorted = [...cards].sort((a, b) => {
-    if (sortSelect.value === 'low') return Number(a.dataset.price) - Number(b.dataset.price);
-    if (sortSelect.value === 'high') return Number(b.dataset.price) - Number(a.dataset.price);
-    if (sortSelect.value === 'name') return a.dataset.name.localeCompare(b.dataset.name, 'fa');
-    return cards.indexOf(a) - cards.indexOf(b);
+  const grid=document.getElementById('productGrid');
+  const rating=card=>{const value=card.querySelector('.rating span')?.textContent?.match(/[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?/)?.[0];return Number(value?.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫,]/g,'.'))||0};
+  const sorted=[...cards].sort((a,b)=>{
+    if(sortSelect.value==='low')return effectivePrice(a)-effectivePrice(b);
+    if(sortSelect.value==='high')return effectivePrice(b)-effectivePrice(a);
+    if(sortSelect.value==='name')return a.dataset.name.localeCompare(b.dataset.name,'fa');
+    if(sortSelect.value==='popular')return rating(b)-rating(a);
+    if(sortSelect.value==='newest')return (Number(b.dataset.createdAt)||originalCardOrder.get(b)||0)-(Number(a.dataset.createdAt)||originalCardOrder.get(a)||0);
+    return (originalCardOrder.get(a)??0)-(originalCardOrder.get(b)??0);
   });
-  sorted.forEach(card => grid.appendChild(card));
+  sorted.forEach(card=>grid.appendChild(card));
 });
 cards.forEach(card=>{attachVariantPicker(card);const button=card.querySelector('.add-button');if(button)button.addEventListener('click',()=>addCardToCart(card,button))});
-['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('input',filterProducts));
+['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>{const el=document.getElementById(id);el?.addEventListener('input',filterProducts);el?.addEventListener('change',filterProducts)});
+document.getElementById('resetFilters')?.addEventListener('click',()=>{
+ searchInput.value='';
+ ['filterBrand','filterModel','filterCountry','minPrice','maxPrice'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+ const stock=document.getElementById('stockFilter');if(stock)stock.value='all';
+ sortSelect.value='default';selectedCategory='همه';selectedCategoryId='';
+ categoryButtons.forEach(item=>{item.classList.toggle('active',item.dataset.category==='همه')});
+ const grid=document.getElementById('productGrid');
+ if(!liveCatalogMode){[...cards].sort((a,b)=>(originalCardOrder.get(a)??0)-(originalCardOrder.get(b)??0)).forEach(card=>grid.appendChild(card))}
+ filterProducts();
+});
 function updateCart() {
   for(const [key,item] of Object.entries(cart))if(!item||!Number.isSafeInteger(item.quantity)||item.quantity<=0)delete cart[key];
   try{localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(cart));}catch(_error){showToast('ذخیره سبد خرید در این مرورگر ممکن نشد.');}
@@ -170,12 +200,14 @@ function updateCart() {
   const totalPrice = entries.reduce((sum, [, item]) => sum + item.quantity * item.price, 0);
   cartCount.textContent = money(totalQuantity);
   cartTotal.textContent = money(totalPrice) + ' تومان';
+  const checkoutButton=document.getElementById('checkoutButton');
+  if(checkoutButton){checkoutButton.disabled=entries.length===0;checkoutButton.setAttribute('aria-disabled',String(entries.length===0));}
   if (!entries.length) {
     cartItems.innerHTML = '<div class="cart-empty"><span>▱</span><strong>سبد خرید خالی است</strong><small>از بین محصولات، کالایی انتخاب کن.</small></div>';
     return;
   }
   cartItems.innerHTML = entries.map(([name, item]) =>
-    '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد">−</button></div></div>'
+    '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان برای هر عدد</small><small>جمع این کالا: ' + money(item.price * item.quantity) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد ' + escapeText(item.displayName) + '">+</button><span aria-live="polite">' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد ' + escapeText(item.displayName) + '">−</button></div></div>'
   ).join('');
 }
 cartItems.addEventListener('click', event => {
@@ -188,15 +220,20 @@ cartItems.addEventListener('click', event => {
   if (cart[name].quantity <= 0) delete cart[name];
   updateCart();
 });
+let cartReturnFocus=null;
 function openCart() {
+  cartReturnFocus=document.activeElement;
   cartDrawer.classList.add('open');
   overlay.classList.add('open');
   cartDrawer.setAttribute('aria-hidden', 'false');
+  document.getElementById('closeCart').focus();
 }
 function closeCart() {
+  const wasOpen=cartDrawer.classList.contains('open');
   cartDrawer.classList.remove('open');
   overlay.classList.remove('open');
   cartDrawer.setAttribute('aria-hidden', 'true');
+  if(wasOpen&&cartReturnFocus&&typeof cartReturnFocus.focus==='function')cartReturnFocus.focus();
 }
 document.getElementById('cartButton').addEventListener('click', openCart);
 document.getElementById('closeCart').addEventListener('click', closeCart);
@@ -250,6 +287,10 @@ function ensureCustomerModal(){
     showToast(data.message||'پروفایل ذخیره شد.');showCustomerProfile();
    }else if(form.dataset.customerForm==='save-address'){
     const payload=Object.fromEntries(new FormData(form).entries());
+    payload.recipient_phone=normalizeIranMobile(payload.recipient_phone);
+    payload.postal_code=normalizeIranPostalCode(payload.postal_code);
+    if(!payload.recipient_phone)throw new Error('شماره موبایل گیرنده را به شکل معتبر وارد کن؛ نمونه: ۰۹۱۲۱۲۳۴۵۶۷.');
+    if(payload.postal_code===null)throw new Error('کد پستی باید دقیقاً ۱۰ رقم باشد.');
     const address=await customerRequest('/api/customer/addresses',{method:'POST',body:JSON.stringify(payload)});
     showToast('نشانی ثبت شد.');
     if(form.dataset.forCheckout==='true')placeCustomerOrder(address.item.id,form.elements.payment_method?.value||'card_transfer');
@@ -257,6 +298,11 @@ function ensureCustomerModal(){
    }else if(form.dataset.customerForm==='place-order'){
     placeCustomerOrder(form.elements.address_id.value,form.elements.payment_method.value);
    }else if(form.dataset.customerForm==='guest-checkout'){
+    const phone=normalizeIranMobile(form.elements.phone.value);
+    const postal=normalizeIranPostalCode(form.elements.postal_code.value);
+    if(!phone)throw new Error('شماره موبایل را به شکل معتبر وارد کن؛ نمونه: ۰۹۱۲۱۲۳۴۵۶۷.');
+    if(postal===null)throw new Error('کد پستی باید دقیقاً ۱۰ رقم باشد.');
+    form.elements.phone.value=phone;form.elements.postal_code.value=postal;
     await placeGuestOrder(form);
    }else if(form.dataset.customerForm==='support-ticket'){
     await customerRequest('/api/customer/support/tickets',{method:'POST',body:JSON.stringify({subject:form.elements.subject.value,message:form.elements.message.value})});
@@ -309,7 +355,7 @@ function showCustomerLogin(){
  customerModal.querySelector('#customerModalTitle').textContent='ورود / ثبت‌نام مشتری';
  customerModal.querySelector('.customer-modal-note').textContent='شماره موبایل ایران را وارد کن تا کد یک‌بارمصرف برایت ارسال شود.';
  customerModal.querySelector('.customer-modal-error').textContent='';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="request-otp"><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" maxlength="16" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><button type="submit">ارسال کد تأیید</button></form>';
 }
 async function showCustomerProfile(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='پروفایل من';
@@ -338,7 +384,7 @@ async function showCustomerAddresses(){
 }
 function showCustomerAddressForm(forCheckout=false,paymentMethod='card_transfer'){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='ثبت نشانی تحویل';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" required></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی<input name="postal_code"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label>'+(forCheckout?'<label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label>':'')+'<button type="submit">ذخیره نشانی</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="save-address" data-for-checkout="'+(forCheckout?'true':'false')+'"><label>عنوان نشانی<input name="title" placeholder="خانه / محل کار"></label><label>نام گیرنده<input name="recipient_name" required></label><label>موبایل گیرنده<input name="recipient_phone" type="tel" inputmode="tel" maxlength="16" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required></label><label>شهر<input name="city" required></label><label>کد پستی (اختیاری)<input name="postal_code" inputmode="numeric" maxlength="10" placeholder="۱۰ رقم"></label><label>نشانی کامل<textarea name="address" required rows="3"></textarea></label>'+(forCheckout?'<label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label>':'')+'<button type="submit">ذخیره نشانی</button></form>';
 }
 
 async function showCustomerOrders(){
@@ -417,6 +463,11 @@ async function showWholesaleApplication(){
 }
 
 async function startCustomerCheckout(){
+ const checkoutItems=Object.values(cart);
+ if(!checkoutItems.length){showToast('سبد خرید خالی است؛ ابتدا یک کالا انتخاب کن.');return}
+ if(!liveCatalogMode||!customerApiBase()||checkoutItems.some(item=>!item.productId)){
+  showToast('این کالاها نمونه پیش‌نمایش هستند و هنوز امکان ثبت سفارش واقعی ندارند.');return;
+ }
  if(!customerToken){openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='روش ثبت سفارش';customerModal.querySelector('.customer-modal-note').textContent='می‌توانی بدون ساخت حساب خرید کنی یا با حساب مشتری ادامه بدهی.';customerModal.querySelector('.customer-modal-body').innerHTML='<button type="button" data-guest-checkout>خرید بدون ثبت‌نام</button><button type="button" class="customer-secondary" data-account-checkout>ورود / ثبت‌نام با موبایل</button>';return}
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId)){
   showToast('برای خرید واقعی باید ویترین به کاتالوگ زنده متصل باشد؛ محصولات نمونه قابل سفارش نیستند.');return;
@@ -430,7 +481,7 @@ async function startCustomerCheckout(){
 }
 function showGuestCheckoutForm(){
  openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='خرید بدون ثبت‌نام';customerModal.querySelector('.customer-modal-note').textContent='برای ارسال سفارش، اطلاعات تماس و نشانی را وارد کن؛ ساخت حساب و کد پیامکی لازم نیست.';customerModal.querySelector('.customer-modal-error').textContent='';
- customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="guest-checkout"><label>نام و نام خانوادگی<input name="full_name" required maxlength="160" autocomplete="name"></label><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required maxlength="100"></label><label>شهر<input name="city" required maxlength="100"></label><label>کد پستی<input name="postal_code" maxlength="20" inputmode="numeric" autocomplete="postal-code"></label><label>نشانی کامل<textarea name="address" rows="3" required maxlength="2000" autocomplete="street-address"></textarea></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-close>انصراف</button></form>';
+ customerModal.querySelector('.customer-modal-body').innerHTML='<form data-customer-form="guest-checkout"><label>نام و نام خانوادگی<input name="full_name" required maxlength="160" autocomplete="name"></label><label>شماره موبایل<input name="phone" type="tel" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required autocomplete="tel"></label><label>استان<input name="province" required maxlength="100"></label><label>شهر<input name="city" required maxlength="100"></label><label>کد پستی (اختیاری)<input name="postal_code" maxlength="10" inputmode="numeric" placeholder="۱۰ رقم" autocomplete="postal-code"></label><label>نشانی کامل<textarea name="address" rows="3" required maxlength="2000" autocomplete="street-address"></textarea></label><label>روش پرداخت<select name="payment_method"><option value="card_transfer">کارت‌به‌کارت (پس از اعلام فروشگاه)</option><option value="cash_on_delivery">پرداخت هنگام تحویل</option></select></label><button type="submit">ثبت سفارش</button><button type="button" class="customer-secondary" data-customer-close>انصراف</button></form>';
 }
 async function placeGuestOrder(form){
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId))throw new Error('برای ثبت سفارش، ویترین باید به کاتالوگ زنده متصل باشد.');
@@ -526,8 +577,8 @@ async function fetchLiveCatalog(){
  const requestId=++liveRequestId,params=new URLSearchParams(),term=searchInput.value.trim();
  if(term)params.set('q',term);if(selectedCategoryId)params.set('category',selectedCategoryId);
  const brandId=document.getElementById('filterBrand')?.value;if(brandId)params.set('brand_id',brandId);
- const min=document.getElementById('minPrice')?.value,max=document.getElementById('maxPrice')?.value;
- if(min!=='')params.set('min_price',min);if(max!=='')params.set('max_price',max);
+ const min=parseLocalizedNumber(document.getElementById('minPrice')?.value),max=parseLocalizedNumber(document.getElementById('maxPrice')?.value);
+ if(min!==null&&!Number.isNaN(min))params.set('min_price',String(min));if(max!==null&&!Number.isNaN(max))params.set('max_price',String(max));
  const country=document.getElementById('filterCountry')?.value.trim(),model=document.getElementById('filterModel')?.value.trim();
  if(country)params.set('country',country);if(model)params.set('model',model);
  const stock=document.getElementById('stockFilter')?.value;if(stock==='available')params.set('in_stock','true');if(stock==='unavailable')params.set('in_stock','false');
@@ -540,7 +591,7 @@ async function fetchLiveCatalog(){
   const html=items.map(renderLiveProduct).join('');
   if(liveCatalogOffset===0)grid.innerHTML=html;else grid.insertAdjacentHTML('beforeend',html);
   const previousCount=liveCatalogOffset===0?0:grid.querySelectorAll('.product-card').length-items.length;
-  cards=[...grid.querySelectorAll('.product-card')];liveCatalogLoaded=true;
+  cards=[...grid.querySelectorAll('.product-card')];cards.forEach((card,index)=>{if(!originalCardOrder.has(card))originalCardOrder.set(card,index)});liveCatalogLoaded=true;
   liveCatalogTotal=Number(data.total||0);liveCatalogOffset=Number(data.offset||0)+items.length;
   const moreButton=document.getElementById('loadMoreProducts'),paginationStatus=document.getElementById('paginationStatus');
   if(moreButton){moreButton.hidden=liveCatalogOffset>=liveCatalogTotal||items.length===0;moreButton.disabled=false}
@@ -629,5 +680,4 @@ async function activateLiveCatalog(){
 
 window.addEventListener('storage',event=>{if([VARIANTS_KEY,PRODUCTS_KEY].includes(event.key)){cards.forEach(card=>{const picker=card.querySelector('.variant-picker');if(picker)picker.remove();delete card.dataset.selectedVariantId;attachVariantPicker(card)});filterProducts()}});
 
-['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('change',filterProducts));
 activateLiveCatalog();
