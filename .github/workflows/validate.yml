@@ -5,6 +5,7 @@ on:
     branches: [main, feature/product-variants-smart-search, codespaces-taste-setup-2027-01-01]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   syntax:
@@ -79,6 +80,7 @@ jobs:
 
 
   install-free-toolchain:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
