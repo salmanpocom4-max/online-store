@@ -22,6 +22,14 @@ function render(data){
  setOptional('brandName',p.brand_name);setOptional('technicalCode',p.technical_code||p.sku);setOptional('countryName',p.country_of_origin);setOptional('stockCount',p.stock_quantity!==null&&p.stock_quantity!==undefined?'موجودی: '+new Intl.NumberFormat('fa-IR').format(p.stock_quantity):'');document.querySelector('.pd-quick').hidden=![...document.querySelectorAll('.pd-quick>div')].some(row=>!row.hidden);
  const rating=Number(data.rating?.average)||0,reviewCount=Number(data.rating?.count)||0;setText('ratingStars','★'.repeat(Math.round(rating))+'☆'.repeat(5-Math.round(rating)));setText('ratingText',rating+' از ۵ · '+reviewCount+' نظر');document.querySelector('.pd-rating').hidden=reviewCount===0;
  document.getElementById('specifications').innerHTML=(data.specifications||[]).map(x=>'<div class="pd-spec"><span>'+esc(x.name)+(x.unit?' ('+esc(x.unit)+')':'')+'</span><b>'+esc(x.value)+'</b></div>').join('');document.getElementById('specifications').closest('.pd-section').hidden=!(data.specifications||[]).length;
+ const compatibility=(data.compatibility||[]).filter(x=>x&&x.motorcycle_make&&x.motorcycle_model);
+ document.getElementById('compatibilityList').innerHTML=compatibility.map(x=>{
+  const from=x.model_year_from==null?'':new Intl.NumberFormat('fa-IR').format(x.model_year_from);
+  const to=x.model_year_to==null?'':new Intl.NumberFormat('fa-IR').format(x.model_year_to);
+  const years=from||to?(from&&to?from+' تا '+to:from||('تا '+to))+' ':'';
+  return '<span class="pd-chip">'+esc(x.motorcycle_make)+' '+esc(x.motorcycle_model)+' · '+esc(years)+(x.notes?' · '+esc(x.notes):'')+'</span>';
+ }).join('');
+ document.getElementById('compatibilitySection').hidden=!compatibility.length;
  document.getElementById('reviews').innerHTML=(data.reviews||[]).map(x=>'<article class="pd-review"><strong>'+esc(x.full_name||'خریدار')+' · '+'★'.repeat(x.rating)+'</strong><p>'+esc(x.title||'')+' '+esc(x.body)+'</p></article>').join('');document.getElementById('reviews').closest('.pd-section').hidden=!(data.reviews||[]).length;
  renderRelated('similarProducts',data.similar_products||[]);renderRelated('complementaryProducts',data.complementary_products||[]);document.getElementById('similarProducts').closest('.pd-section').hidden=!(data.similar_products||[]).length;document.getElementById('complementaryProducts').closest('.pd-section').hidden=!(data.complementary_products||[]).length;
  const quantityControl=document.getElementById('quantityControl'),quantityInput=document.getElementById('productQuantity'),quantityHint=document.getElementById('quantityHint'),variantControl=document.getElementById('variantControl'),variantSelect=document.getElementById('productVariant'),variantHint=document.getElementById('variantHint');
