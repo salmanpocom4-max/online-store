@@ -147,7 +147,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       const action = body.password !== undefined && keys.length === 1 ? 'admin.password_change' : 'admin.update';
       await writeAudit(client, req, action, targetId, before, after);
       await client.query('COMMIT');
-      res.json({ item: after, message: 'اطلاعات حساب ذخیره شد. تغییر نقش یا غیرفعال‌سازی در درخواست بعدی اعمال می‌شود.' });
+      res.json({ item: after, message: body.password !== undefined ? 'رمز عبور تغییر کرد و نشست‌های قبلی این حساب باطل شدند؛ برای ادامه باید دوباره وارد شوید.' : 'اطلاعات حساب ذخیره شد. تغییر نقش یا غیرفعال‌سازی در درخواست بعدی اعمال می‌شود.' });
     } catch (error) {
       await client.query('ROLLBACK');
       if (error.code === '23505') return res.status(409).json({ error: 'این شماره موبایل قبلاً ثبت شده است.' });
