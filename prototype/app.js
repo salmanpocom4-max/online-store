@@ -429,8 +429,47 @@ function blockCheckoutForKnownStockIssues(){
  openCart();
  return true;
 }
+async function refreshCartPricesAndStock(){
+ const base=customerApiBase();
+ if(!liveCatalogMode||!base||Object.values(cart).some(item=>!item.productId))throw new Error('برای بررسی قیمت و موجودی، اتصال کاتالوگ زنده لازم است.');
+ const api=base.replace(/\\/+$/,'');
+ let changed=false;
+ const entries=Object.entries(cart);
+ const results=await Promise.all(entries.map(async ([key,item])=>{
+  const [detailResponse,variantsResponse]=await Promise.all([
+   fetch(api+'/api/products/'+encodeURIComponent(item.productId)+'/detail',{headers:{Accept:'application/json'}}),
+   fetch(api+'/api/products/'+encodeURIComponent(item.productId)+'/variants',{headers:{Accept:'application/json'}})
+  ]);
+  if(!detailResponse.ok||!variantsResponse.ok)throw new Error('بررسی تازه قیمت و موجودی «'+item.displayName+'» ممکن نشد؛ اتصال را بررسی کن.');
+  const detail=await detailResponse.json(),variantData=await variantsResponse.json();
+  const product=detail.item,variants=variantData.items||[];
+  if(!product||product.id===undefined)throw new Error('اطلاعات تازه یکی از کالاها دریافت نشد.');
+  let price=Number(product.price_toman),stock=Number(product.stock_quantity);
+  if(item.variantId){
+   const variant=variants.find(v=>Number(v.id)===Number(item.variantId));
+   if(!variant){stock=0}
+   else{price=Number(variant.price_toman);stock=Number(variant.stock_quantity)}
+  }else if(variants.length){
+   stock=0;
+  }
+  if(!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0)throw new Error('قیمت یا موجودی دریافتی معتبر نیست.');
+  if(price!==item.price||stock!==item.stock)changed=true;
+  return {key,price,stock};
+ }));
+ for(const result of results){
+  if(!cart[result.key])continue;
+  cart[result.key].price=result.price;
+  cart[result.key].stock=result.stock;
+ }
+ if(changed)updateCart();
+ return changed;
+}
 async function startCustomerCheckout(){
  if(blockCheckoutForKnownStockIssues())return;
+ try{
+  const changed=await refreshCartPricesAndStock();
+  if(changed){showToast('قیمت یا موجودی کالا تغییر کرده؛ سبد خرید را دوباره بررسی کن.');openCart();return}
+ }catch(error){showToast(error.message||'بررسی قیمت و موجودی انجام نشد.');return}
  if(!customerToken){openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='روش ثبت سفارش';customerModal.querySelector('.customer-modal-note').textContent='می‌توانی بدون ساخت حساب خرید کنی یا با حساب مشتری ادامه بدهی.';customerModal.querySelector('.customer-modal-body').innerHTML='<button type="button" data-guest-checkout>خرید بدون ثبت‌نام</button><button type="button" class="customer-secondary" data-account-checkout>ورود / ثبت‌نام با موبایل</button>';return}
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId)){
   showToast('برای خرید واقعی باید ویترین به کاتالوگ زنده متصل باشد؛ محصولات نمونه قابل سفارش نیستند.');return;
