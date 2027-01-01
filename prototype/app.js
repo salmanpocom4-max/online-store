@@ -174,9 +174,12 @@ function updateCart() {
     cartItems.innerHTML = '<div class="cart-empty"><span>▱</span><strong>سبد خرید خالی است</strong><small>از بین محصولات، کالایی انتخاب کن.</small></div>';
     return;
   }
-  cartItems.innerHTML = entries.map(([name, item]) =>
-    '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان</small></div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد">+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد">−</button></div></div>'
-  ).join('');
+  cartItems.innerHTML = entries.map(([name, item]) => {
+    const stockKnown=Number.isSafeInteger(item.stock)&&item.stock>=0;
+    const overStock=stockKnown&&item.quantity>item.stock;
+    const stockNote=stockKnown?'<small class="cart-stock-note">'+(overStock?'موجودی تغییر کرده؛ تعداد را اصلاح کن.':'موجودی: '+money(item.stock))+'</small>':'';
+    return '<div class="cart-row"><div><strong>' + escapeText(item.displayName) + '</strong><small>' + money(item.price) + ' تومان</small>'+stockNote+'</div><div class="quantity"><button type="button" data-action="plus" data-name="' + escapeText(name) + '" aria-label="افزایش تعداد"'+(stockKnown&&item.quantity>=item.stock?' disabled':'')+'>+</button><span>' + money(item.quantity) + '</span><button type="button" data-action="minus" data-name="' + escapeText(name) + '" aria-label="کاهش تعداد">−</button></div></div>';
+  }).join('');
 }
 cartItems.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
@@ -416,7 +419,18 @@ async function showWholesaleApplication(){
  }catch(err){customerModal.querySelector('.customer-modal-error').textContent=err.message}
 }
 
+function getCartStockIssues(){
+ return Object.values(cart).filter(item=>Number.isSafeInteger(item.stock)&&item.stock>=0&&item.quantity>item.stock);
+}
+function blockCheckoutForKnownStockIssues(){
+ const issues=getCartStockIssues();
+ if(!issues.length)return false;
+ showToast('موجودی «'+issues[0].displayName+'» تغییر کرده؛ تعداد سبد را اصلاح کن.');
+ openCart();
+ return true;
+}
 async function startCustomerCheckout(){
+ if(blockCheckoutForKnownStockIssues())return;
  if(!customerToken){openCustomerModal();customerModal.querySelector('#customerModalTitle').textContent='روش ثبت سفارش';customerModal.querySelector('.customer-modal-note').textContent='می‌توانی بدون ساخت حساب خرید کنی یا با حساب مشتری ادامه بدهی.';customerModal.querySelector('.customer-modal-body').innerHTML='<button type="button" data-guest-checkout>خرید بدون ثبت‌نام</button><button type="button" class="customer-secondary" data-account-checkout>ورود / ثبت‌نام با موبایل</button>';return}
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId)){
   showToast('برای خرید واقعی باید ویترین به کاتالوگ زنده متصل باشد؛ محصولات نمونه قابل سفارش نیستند.');return;
@@ -449,6 +463,7 @@ function clearCheckoutIdempotencyKey(storageKey){
  try{sessionStorage.removeItem(storageKey)}catch(_error){}
 }
 async function placeGuestOrder(form){
+ if(blockCheckoutForKnownStockIssues())throw new Error('تعداد بعضی کالاها از موجودی ثبت‌شده بیشتر است.');
  if(!liveCatalogMode||!customerApiBase()||Object.values(cart).some(item=>!item.productId))throw new Error('برای ثبت سفارش، ویترین باید به کاتالوگ زنده متصل باشد.');
  const formData=Object.fromEntries(new FormData(form).entries());
  const items=Object.values(cart).map(item=>({product_id:item.productId,quantity:item.quantity,...(item.variantId?{variant_id:item.variantId}:{})}));
@@ -461,6 +476,7 @@ async function placeGuestOrder(form){
  cart={};updateCart();closeCustomerModal();closeCart();showToast('سفارش '+data.order.order_number+' ثبت شد و برای بررسی فروشگاه ارسال گردید.');
 }
 async function placeCustomerOrder(addressId,paymentMethod){
+ if(blockCheckoutForKnownStockIssues())return;
  const items=Object.values(cart).map(item=>({product_id:item.productId,quantity:item.quantity,...(item.variantId?{variant_id:item.variantId}:{})}));
  const payload={address_id:addressId,payment_method:paymentMethod,items};
  const requestKey=checkoutIdempotencyKey(payload);
