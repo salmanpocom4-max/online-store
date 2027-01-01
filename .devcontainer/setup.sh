@@ -35,6 +35,9 @@ npx --yes skills add vercel-labs/agent-skills \
   --gitignore \
   --yes
 
+echo "Initializing Playwright CLI workspace and browser..."
+playwright-cli install
+
 echo "Installing Playwright browser skill for Codex..."
 playwright-cli install --skills=agents
 
