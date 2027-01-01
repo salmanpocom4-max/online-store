@@ -5,6 +5,7 @@ const fs = require('node:fs');
 
 const admin = fs.readFileSync('prototype/admin-live.html', 'utf8');
 const demo = fs.readFileSync('prototype/admin-model-2.html', 'utf8');
+const basalamDemo = fs.readFileSync('prototype/basalam-import-demo.html', 'utf8');
 const importer = fs.readFileSync('server/src/product-imports.js', 'utf8');
 const basalamAdapter = fs.readFileSync('server/src/basalam-public-import.js', 'utf8');
 
@@ -49,9 +50,10 @@ assert.match(basalamAdapter, /const CORE_HOST = 'core\.basalam\.com'/);
 assert.match(basalamAdapter, /const SEARCH_HOST = 'services\.basalam\.com'/);
 assert.match(basalamAdapter, /redirect: 'error'/);
 assert.match(basalamAdapter, /MAX_PRODUCTS = 500/);
-assert.match(demo, /نسخه نمایشی/);
-assert.match(demo, /هیچ محصول واقعی ثبت نخواهد شد/);
-assert.match(demo, /href="\\.\\/admin-live\\.html/);
+assert.match(demo, /href="basalam-import-demo\\.html"/);
+assert.match(basalamDemo, /نسخه نمایشی/);
+assert.match(basalamDemo, /هیچ محصول واقعی ثبت نخواهد شد/);
+assert.match(basalamDemo, /href="\\.\\/admin-live\\.html/);
 
 const addMarkup = (price, percent) => Math.round(Number(price || 0) * (100 + percent) / 100);
 assert.equal(addMarkup(1000, 15), 1150);
