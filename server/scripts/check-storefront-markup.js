@@ -60,6 +60,11 @@ assert.match(storefrontScript, /async function refreshCartPricesAndStock\(\)/, '
 assert.match(storefrontScript, /\/api\/products\/.*\/detail/, 'Checkout refresh must read current product details');
 assert.match(storefrontScript, /\/api\/products\/.*\/variants/, 'Checkout refresh must read current variant prices and stock');
 assert.match(storefrontScript, /قیمت یا موجودی کالا تغییر کرده/, 'Customer must be asked to review cart when live values change');
+assert.match(home, /جمع کالاها/, 'Cart must label the item subtotal clearly');
+assert.match(home, /id="cartShipping">پس از بررسی فروشگاه/, 'Cart must not imply shipping is free before the store quotes it');
+assert.match(home, /id="cartGrandTotal">پس از تعیین هزینه ارسال/, 'Cart must keep the final total pending until shipping is known');
+assert.match(homeCss, /cart-grand-total/, 'Cart final-total row must have a distinct visual treatment');
+
 
 assert.match(homeCss, /:focus-visible/, 'Storefront must provide visible keyboard focus');
 assert.match(productCss, /:focus-visible/, 'Product page must provide visible keyboard focus');
