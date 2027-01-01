@@ -314,7 +314,8 @@ $('exportProductsButton').addEventListener('click',()=>{
  if(!products.length){$('importNotice').textContent='هنوز محصولی برای دریافت خروجی وجود ندارد.';return}
  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
  const rows=[['نام محصول','دسته‌بندی','قیمت','موجودی'],...products.map(p=>[p.name,p.category,p.price,p.stock])];
- const csv='\\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\\r\\n');
+ const safe=value=>{const s=String(value??'');return /^[=+@\\-\\t\\r]/.test(s)?"'"+s:s};
+  const csv='\uFEFF'+rows.map(row=>row.map(value=>quote(safe(value))).join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='محصولات-یاران-سلام.csv';document.body.appendChild(a);a.click();a.remove();
@@ -324,7 +325,7 @@ $('exportProductsButton').addEventListener('click',()=>{
 $('templateButton').addEventListener('click',()=>{
  const csv='نام محصول,دسته‌بندی,قیمت,موجودی\nنمونه کالا,سایر,250000,5\n';
  const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='نمونه-ورود-محصولات.csv';a.click();URL.revokeObjectURL(url);
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='نمونه-ورود-محصولات.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 $('importButton').addEventListener('click',async()=>{
  const file=$('excelFile').files[0];
