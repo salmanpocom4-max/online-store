@@ -281,6 +281,15 @@
 <label class="field">اطلاعات محصولات (CSV یا متن جدولی)
 <textarea id="bulkImportText" rows="7" style="display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:11px;background:white;font:inherit" placeholder="نام محصول,کد کالا,قیمت فروش,موجودی,توضیحات,تصویر HTTPS"></textarea></label>
 <p class="muted">ستون‌های قابل‌شناسایی: نام محصول، کد کالا، قیمت فروش به تومان، موجودی، توضیحات، تصویر HTTPS و شناسه نشانی. اگر شناسه نشانی خالی باشد، به‌صورت خودکار ساخته می‌شود.</p>
+<section id="basalamMarkupTools" class="sub-card" style="margin-top:10px">
+ <h4 style="margin:0 0 7px;font-size:13px">تنظیم قیمت محصولات باسلام</h4>
+ <p class="muted">درصد افزایش روی قیمت اصلی باسلام محاسبه می‌شود، نه روی قیمت ویرایش‌شده قبلی؛ بنابراین با هر بار محاسبه، افزایش تکراری اتفاق نمی‌افتد. قیمت نهایی را قبل از ثبت بررسی کن.</p>
+ <div class="grid">
+  <label class="field">درصد افزایش قیمت<input id="bulkImportMarkupPercent" type="number" min="0" max="200" step="0.5" value="15"></label>
+  <div class="field" style="align-self:end"><button type="button" id="applyBasalamMarkupButton" class="secondary">محاسبه قیمت نهایی</button></div>
+ </div>
+ <div id="bulkImportMarkupStatus" class="status" role="status">افزایش قیمت هنوز اعمال نشده است.</div>
+</section>
 <div class="actions"><button type="button" id="previewBulkImportButton">بررسی و پیش‌نمایش</button><button type="button" id="commitBulkImportButton" class="secondary" disabled>ثبت محصولات تأییدشده</button></div>
 <div id="bulkImportSelectionControls" class="actions" style="display:none;margin-top:10px"><button type="button" id="selectAllBulkImportButton" class="secondary">انتخاب همه محصولات آماده</button><button type="button" id="clearBulkImportSelectionButton" class="secondary">لغو انتخاب همه</button><span id="bulkImportSelectionCount" class="muted" aria-live="polite"></span></div>
 <div class="actions" style="margin-top:10px">
@@ -2049,7 +2058,7 @@ $('saveBulkImportDraftButton').addEventListener('click',async()=>{
   const result=await request('/api/admin/product-imports/drafts',{method:'POST',body:JSON.stringify({
    source:$('bulkImportSource').value,items:bulkImportRows,selected_rows:Array.from(bulkImportSelectedRows).sort((a,b)=>a-b),
    edited_items:editedItems,import_token:bulkImportImportToken,
-   source_metadata:$('bulkImportSource').value==='basalam'?{booth_url:bulkImportBasalamBoothUrl,offset:bulkImportBasalamOffset,next_offset:bulkImportBasalamNextOffset,booth_product_count:bulkImportBasalamTotal,run_id:bulkImportBasalamRunId}:undefined
+   source_metadata:$('bulkImportSource').value==='basalam'?{booth_url:bulkImportBasalamBoothUrl,offset:bulkImportBasalamOffset,next_offset:bulkImportBasalamNextOffset,booth_product_count:bulkImportBasalamTotal,run_id:bulkImportBasalamRunId,markup_percent:Number(importDigits($('bulkImportMarkupPercent').value))}:undefined
   })});
   showStatus('bulkImportStatus',result.message);
   await loadBulkImportDraftList(result.draft.id);
@@ -2062,9 +2071,11 @@ $('loadBulkImportDraftButton').addEventListener('click',async()=>{
   const result=await request('/api/admin/product-imports/drafts/'+encodeURIComponent(id));
   $('bulkImportSource').value=result.source;
   bulkImportBasalamBoothUrl='';bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;$('basalamImportProgress').classList.add('hidden');$('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;
-  $('basalamBoothImportFields').classList.toggle('hidden',result.source!=='basalam');
+  $('basalamBoothImportFields').classList.toggle('hidden',result.source!=='basalam');$('basalamMarkupTools').classList.toggle('hidden',result.source!=='basalam');
   const sourceMeta=result.source_metadata&&typeof result.source_metadata==='object'?result.source_metadata:{};
   if(result.source==='basalam'&&sourceMeta.booth_url){
+   if(Number.isFinite(Number(sourceMeta.markup_percent))&&Number(sourceMeta.markup_percent)>=0&&Number(sourceMeta.markup_percent)<=200)$('bulkImportMarkupPercent').value=String(sourceMeta.markup_percent);
+   $('bulkImportMarkupStatus').textContent='درصد ذخیره‌شده در پیش‌نویس: '+$('bulkImportMarkupPercent').value+'٪؛ قیمت‌ها در پیش‌نویس حفظ شده‌اند.';
    bulkImportBasalamBoothUrl=String(sourceMeta.booth_url);$('basalamBoothUrl').value=bulkImportBasalamBoothUrl;
    bulkImportBasalamOffset=Number.isSafeInteger(sourceMeta.offset)?sourceMeta.offset:0;
    bulkImportBasalamTotal=Number.isSafeInteger(sourceMeta.booth_product_count)?sourceMeta.booth_product_count:0;
@@ -2112,7 +2123,7 @@ async function loadBasalamChanges(offset){
 $('checkBasalamChangesButton').addEventListener('click',()=>{basalamChangesUrl=$('basalamBoothUrl').value.trim();if(!basalamChangesUrl){$('basalamChangesResults').textContent='ابتدا لینک غرفه را در بخش دریافت محصولات وارد کن.';return;}basalamChangesOffset=0;loadBasalamChanges(0);});
 $('nextBasalamChangesButton').addEventListener('click',()=>{if(basalamChangesOffset!==null)loadBasalamChanges(basalamChangesOffset);});
 
-$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();bulkImportBasalamBoothUrl='';bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;$('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; updateBulkImportSelectionUI(); });
+$('bulkImportSource').addEventListener('change',()=>{ $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');$('basalamMarkupTools').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); $('basalamMarkupTools').classList.toggle('hidden',$('bulkImportSource').value!=='basalam'); $('bulkImportMarkupStatus').textContent='افزایش قیمت هنوز اعمال نشده است.'; bulkImportImportToken=null; bulkImportPreview=null;bulkImportSelectedRows.clear();bulkImportBasalamBoothUrl='';bulkImportBasalamOffset=0;bulkImportBasalamNextOffset=null;bulkImportBasalamTotal=0;$('fetchNextBasalamPageButton').classList.add('hidden');$('fetchNextBasalamPageButton').disabled=true;$('bulkImportSelectionControls').style.display='none';$('bulkImportPreview').innerHTML=''; $('commitBulkImportButton').disabled=true; updateBulkImportSelectionUI(); });
 $('basalamBoothImportFields').classList.toggle('hidden',$('bulkImportSource').value!=='basalam');
 async function fetchBasalamImportPage(offset,isNext){
  const button=isNext?$('fetchNextBasalamPageButton'):$('fetchBasalamBoothButton');
@@ -2152,6 +2163,22 @@ async function fetchBasalamImportPage(offset,isNext){
  }catch(error){showStatus('bulkImportStatus','دریافت محصولات انجام نشد: '+error.message);}
  finally{button.disabled=false;}
 }
+$('applyBasalamMarkupButton').addEventListener('click',()=>{
+ if(!bulkImportPreview||$('bulkImportSource').value!=='basalam'){showStatus('bulkImportMarkupStatus','ابتدا محصولات باسلام را دریافت و پیش‌نمایش کن.');return;}
+ const percent=Number(importDigits($('bulkImportMarkupPercent').value));
+ if(!Number.isFinite(percent)||percent<0||percent>200){showStatus('bulkImportMarkupStatus','درصد افزایش باید عددی بین صفر تا ۲۰۰ باشد.');return;}
+ const priceWithMarkup=value=>Math.round(Number(value||0)*(100+percent)/100);
+ bulkImportDraftItems=bulkImportDraftItems.map((item,index)=>{
+  const base=bulkImportOriginalItems[index]||item;
+  return {...item,price_toman:priceWithMarkup(base.price_toman),
+   variants:(item.variants||[]).map((variant,variantIndex)=>({...variant,price_toman:priceWithMarkup(base.variants?.[variantIndex]?.price_toman??variant.price_toman)}))};
+ });
+ $('bulkImportPreview').querySelectorAll('[data-bulk-edit="price_toman"]').forEach(field=>{const row=Number(field.dataset.row);if(row>0&&bulkImportDraftItems[row-1])field.value=String(bulkImportDraftItems[row-1].price_toman);});
+ $('bulkImportPreview').querySelectorAll('[data-bulk-variant-edit="price_toman"]').forEach(field=>{const row=Number(field.dataset.row),index=Number(field.dataset.variantIndex);if(row>0&&bulkImportDraftItems[row-1]?.variants?.[index])field.value=String(bulkImportDraftItems[row-1].variants[index].price_toman);});
+ const count=bulkImportDraftItems.length,example=bulkImportDraftItems.find((item,index)=>Number(item.price_toman)!==Number(bulkImportOriginalItems[index]?.price_toman));
+ $('bulkImportMarkupStatus').textContent='افزایش '+percent.toLocaleString('fa-IR')+'٪ روی قیمت پایه اعمال شد؛ '+count.toLocaleString('fa-IR')+' محصول و قیمت تنوع‌های آن محاسبه شد.'+(example?' نمونه قیمت نهایی: '+Number(example.price_toman).toLocaleString('fa-IR')+' تومان.':'');
+ updateBulkImportSelectionUI();
+});
 $('fetchBasalamBoothButton').addEventListener('click',()=>fetchBasalamImportPage(0,false));
 $('fetchNextBasalamPageButton').addEventListener('click',()=>{
  if(bulkImportBasalamNextOffset!==null)fetchBasalamImportPage(bulkImportBasalamNextOffset,true);
