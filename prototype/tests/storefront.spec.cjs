@@ -56,4 +56,70 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     await expect(page.locator('#toast')).toHaveAttribute('role', 'status');
   });
 
+
+  test('صفحه محصول: تنوع، قیمت، موجودی و سبد خرید به‌درستی کار می‌کنند', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('store_api_base_url', location.origin));
+    await page.route('**/api/products/123/detail', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        item: { id: 123, name: 'کالای آزمایشی', category_name: 'نمونه', price_toman: 125000, original_price_toman: 150000, description: 'توضیحات آزمایشی', stock_quantity: 5 },
+        images: [{ image_url: 'https://images.example.test/main.svg', alt_text: 'تصویر اصلی' }],
+        rating: { average: 8, count: 2 },
+        reviews: [{ full_name: 'خریدار نمونه', rating: 99, body: 'نظر آزمایشی' }],
+        similar_products: [{ id: 124, name: 'محصول مشابه', price_toman: 50000, image_url: 'javascript:alert(1)' }],
+        complementary_products: []
+      })
+    }));
+    await page.route('**/api/products/123/variants', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [
+        { id: 7, price_toman: 130000, stock_quantity: 3, option_values: { 'رنگ': 'مشکی' } },
+        { id: 8, price_toman: 140000, stock_quantity: 0, option_values: { 'رنگ': 'سفید' } }
+      ] })
+    }));
+    await page.route('https://images.example.test/**', route => route.fulfill({
+      status: 200, contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"></svg>'
+    }));
+
+    await page.goto('/product.html?id=123');
+    await expect(page.locator('#productName')).toHaveText('کالای آزمایشی');
+    await expect(page.locator('#ratingStars')).toHaveText('★★★★★');
+    await expect(page.locator('#similarProducts img')).toHaveCount(0);
+    await expect(page.locator('#variantControl')).toBeVisible();
+    await expect(page.locator('#currentPrice')).toContainText('۱۳۰٬۰۰۰');
+
+    await page.locator('#productVariant').selectOption('8');
+    await expect(page.locator('#addToCart')).toBeDisabled();
+    await page.locator('#productVariant').selectOption('7');
+    await expect(page.locator('#addToCart')).toBeEnabled();
+    await page.locator('#addToCart').click();
+    await expect(page.locator('#purchaseStatus')).toContainText('به سبد خرید آزمایشی اضافه شد');
+    const cart = await page.evaluate(() => JSON.parse(localStorage.getItem('online_store_cart_v1') || '{}'));
+    expect(cart['variant-7'].quantity).toBe(1);
+    expect(cart['variant-7'].price).toBe(130000);
+  });
+
+  test('بزرگ‌نمایی تصویر با صفحه‌کلید باز و بسته می‌شود و تمرکز برمی‌گردد', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('store_api_base_url', location.origin));
+    await page.route('**/api/products/321/detail', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ item: { id: 321, name: 'محصول تصویر', price_toman: 1000, stock_quantity: 1 },
+        images: [{ image_url: 'https://images.example.test/photo.svg', alt_text: 'عکس کالا' }] })
+    }));
+    await page.route('https://images.example.test/**', route => route.fulfill({
+      status: 200, contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"></svg>'
+    }));
+    await page.goto('/product.html?id=321');
+    const zoom = page.locator('#zoomImage');
+    await zoom.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#imageLightbox')).toBeVisible();
+    await expect(page.locator('#imageLightbox')).toHaveAttribute('aria-modal', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#imageLightbox')).toBeHidden();
+    await expect(zoom).toBeFocused();
+  });
+
 });
