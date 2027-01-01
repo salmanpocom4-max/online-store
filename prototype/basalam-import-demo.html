@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f8f5"><title>ورود گروهی باسلام | یاران سلام</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Vazirmatn,Tahoma,sans-serif;color:#243329;background:#f5f7f4;--green:#246447;--line:#e1e8e1;--muted:#718076}*{box-sizing:border-box}body{margin:0}.top{background:#183f2d;color:white;padding:17px max(16px,calc((100% - 980px)/2));font-weight:800;font-size:19px}.wrap{max-width:980px;margin:22px auto;padding:0 14px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:14px}.notice{background:#fff5df;border-color:#f0dfb8;color:#795817;line-height:2}.muted{color:var(--muted);font-size:13px;line-height:1.9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:block;font-size:13px;color:#526158}.field input{display:block;width:100%;margin-top:7px;padding:13px;border:1px solid var(--line);border-radius:10px;font:inherit;direction:ltr;text-align:left}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}button,.link{border:0;border-radius:10px;padding:11px 16px;background:var(--green);color:white;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}.secondary{background:#eaf1ec;color:#24583e}.danger{background:#fff0ed;color:#9a3931}.status{background:#eef3ef;border-radius:10px;padding:11px;margin-top:12px;font-size:13px;line-height:1.9}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:610px;font-size:13px}th,td{text-align:right;padding:11px;border-bottom:1px solid var(--line)}th{color:var(--muted);background:#f8faf8}.pill{display:inline-block;background:#eaf1ec;color:#24583e;border-radius:20px;padding:3px 9px;font-size:11px}.price{white-space:nowrap}.product{display:flex;align-items:center;gap:9px}.thumb{width:42px;height:42px;border-radius:9px;background:#edf2ed;display:grid;place-items:center;font-size:20px}.back{color:white;text-decoration:none;font-size:13px;float:left}@media(max-width:620px){.grid{grid-template-columns:1fr}.card{padding:13px}.top{font-size:16px}.actions>*{flex:1 1 100%}}
+</style></head>
+<body>
+<header class="top">یاران سلام · ورود گروهی محصولات باسلام <a class="back" href="./admin-live.html">بازگشت به پنل</a></header>
+<main class="wrap">
+<section class="card notice"><strong>نسخه نمایشی و آزمایشی</strong><br>این صفحه برای نمایش مراحل ورود گروهی ساخته شده است. اطلاعات نمونه است؛ به باسلام یا سرور فروشگاه وصل نمی‌شود و هیچ محصول واقعی ثبت نخواهد شد.</section>
+<section class="card">
+<h2>۱. دریافت محصولات غرفه</h2>
+<p class="muted">نشانی غرفه عمومی باسلام را وارد کن. در این پیش‌نمایش، با زدن دکمه، چند محصول نمونه برای دیدن مراحل نمایش داده می‌شود.</p>
+<label class="field">لینک غرفه عمومی باسلام<input id="booth" type="url" value="https://basalam.com/motortaybad" placeholder="https://basalam.com/نام-غرفه"></label>
+<div class="actions"><button id="load">نمایش محصولات نمونه غرفه</button><button class="secondary" id="clear">پاک‌کردن فهرست</button></div>
+<div class="status" id="status" role="status">هنوز فهرستی دریافت نشده است.</div>
+</section>
+<section class="card">
+<div class="grid"><div><h2>۲. بررسی و انتخاب محصولات</h2><p class="muted">محصولات دلخواه را انتخاب کن. قیمت‌ها فقط نمونه‌اند و موجودی واردشده صفر در نظر گرفته می‌شود.</p></div><div class="actions" style="align-content:center"><button class="secondary" id="all">انتخاب همه</button><button class="secondary" id="none">لغو انتخاب</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>انتخاب</th><th>محصول</th><th>قیمت نمونه</th><th>وضعیت</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="muted">ابتدا فهرست نمونه را نمایش بده.</td></tr></tbody></table></div>
+<div class="actions"><button id="prepare" disabled>ساخت پیش‌نویس آزمایشی</button></div>
+<div class="status" id="result">هنوز پیش‌نویسی ساخته نشده است.</div>
+</section>
+<section class="card">
+<h2>۳. مراحل نسخه واقعی</h2>
+<ol class="muted"><li>اتصال امن به فهرست عمومی غرفه باسلام</li><li>دریافت صفحه‌به‌صفحه محصولات و تصاویر</li><li>تشخیص موارد تکراری و نمایش پیش‌نمایش</li><li>انتخاب محصولات و ذخیره پیش‌نویس</li><li>ثبت نهایی پس از اتصال سرور و بررسی مدیر</li></ol>
+<p class="muted">برای ثبت واقعی، سرور و پایگاه داده باید بعداً راه‌اندازی شوند. این صفحه فعلاً فقط ظاهر و روند کار را نشان می‌دهد.</p>
+</section>
+</main>
+<script>
+const samples=[
+ {id:1,name:'چراغ جلو موتورسیکلت (نمونه)',price:1250000,icon:'💡'},
+ {id:2,name:'دستگیره ترمز موتورسیکلت (نمونه)',price:285000,icon:'🛠️'},
+ {id:3,name:'آینه موتورسیکلت (نمونه)',price:410000,icon:'🪞'},
+ {id:4,name:'زنجیر موتورسیکلت (نمونه)',price:890000,icon:'⚙️'}
+];
+let items=[],selected=new Set();
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('fa-IR').format(n)+' تومان';
+function render(){ $('rows').innerHTML=items.length?items.map(p=>'<tr><td><input type="checkbox" data-id="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' aria-label="انتخاب '+p.name+'"></td><td><div class="product"><span class="thumb">'+p.icon+'</span><span>'+p.name+'</span></div></td><td class="price">'+money(p.price)+'</td><td><span class="pill">نمونه · موجودی صفر</span></td></tr>').join(''):'<tr><td colspan="4" class="muted">فهرستی برای نمایش وجود ندارد.</td></tr>'; $('prepare').disabled=!selected.size; $('rows').querySelectorAll('input').forEach(el=>el.addEventListener('change',()=>{const id=Number(el.dataset.id);el.checked?selected.add(id):selected.delete(id);$('prepare').disabled=!selected.size;}));}
+$('load').addEventListener('click',()=>{let u;try{u=new URL($('booth').value)}catch{$('status').textContent='لطفاً لینک معتبر غرفه باسلام را وارد کن.';return}if(u.protocol!=='https:'||!['basalam.com','www.basalam.com'].includes(u.hostname)){ $('status').textContent='فقط لینک عمومی با دامنه basalam.com پذیرفته می‌شود.';return}items=samples;selected.clear();render();$('status').textContent='۴ محصول نمونه برای نمایش مراحل آماده شد؛ هیچ درخواستی به باسلام ارسال نشده است.';$('result').textContent='هنوز پیش‌نویسی ساخته نشده است.';});
+$('clear').addEventListener('click',()=>{items=[];selected.clear();render();$('status').textContent='فهرست پاک شد.';$('result').textContent='هنوز پیش‌نویسی ساخته نشده است.';});
+$('all').addEventListener('click',()=>{items.forEach(p=>selected.add(p.id));render()});
+$('none').addEventListener('click',()=>{selected.clear();render()});
+$('prepare').addEventListener('click',()=>{const chosen=items.filter(p=>selected.has(p.id));$('result').textContent='پیش‌نویس نمایشی ساخته شد: '+new Intl.NumberFormat('fa-IR').format(chosen.length)+' محصول انتخاب شده است. این پیش‌نویس فقط در همین صفحه و تا زمان بستن آن باقی می‌ماند؛ چیزی در فروشگاه ثبت نشده است.';});
+render();
+</script></body></html>
