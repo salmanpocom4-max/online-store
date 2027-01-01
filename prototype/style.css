@@ -235,3 +235,10 @@ body{background:#f4f6f3;color:#17231e}
  .promo-art{width:72px;height:94px;flex-basis:72px}
  .promo-slide>div:first-child{max-width:calc(100% - 82px)}
 }
+
+/* Clear separation between item subtotal and pending shipping quote. */
+.cart-summary .cart-summary-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:11px;margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+.cart-summary .cart-summary-row strong{text-align:left;max-width:62%;font-size:11px}
+.cart-summary .cart-grand-total{border:0;padding:11px 0 14px;font-weight:700}
+.cart-summary .cart-grand-total strong{color:#176247}
+@media(max-width:760px){.cart-summary .cart-summary-row{font-size:10px}.cart-summary .cart-summary-row strong{font-size:10px}}
