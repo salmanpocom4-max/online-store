@@ -10,7 +10,7 @@ function safeImageUrl(value){const url=String(value||'').trim();const local=url.
 let currentImages=[],currentImageIndex=0;
 function showImage(index){if(!currentImages.length)return;currentImageIndex=(index+currentImages.length)%currentImages.length;const item=currentImages[currentImageIndex],main=document.getElementById('mainImage');main.src=item.url;main.alt=item.alt;document.querySelectorAll('.pd-thumbs button').forEach((button,i)=>{button.classList.toggle('active',i===currentImageIndex);button.setAttribute('aria-pressed',String(i===currentImageIndex))});}
 function render(data){
- const p=data.item||{};document.title=esc(p.name)+' | فروشگاه اختصاصی';setText('crumbName',p.name);setOptional('categoryName',p.category_name);setText('productName',p.name);
+ const p=data.item||{};document.title=esc(p.name)+' | یاران سلام';setText('crumbName',p.name);setOptional('categoryName',p.category_name);setText('productName',p.name);
  currentImages=(data.images?.length?data.images.map((x,i)=>({url:safeImageUrl(x.image_url),alt:x.alt_text||('تصویر '+(i+1))})):p.image_url?[{url:safeImageUrl(p.image_url),alt:p.name||'تصویر محصول'}]:[]).filter(x=>x.url);
  const gallery=document.querySelector('.pd-gallery'),main=document.getElementById('mainImage');
  gallery.hidden=!currentImages.length;
