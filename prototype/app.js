@@ -1,5 +1,6 @@
 const searchInput = document.getElementById('searchInput');
 let cards = [...document.querySelectorAll('.product-card')];
+const originalCardOrder = new WeakMap();cards.forEach((card,index)=>originalCardOrder.set(card,index));
 let categoryButtons = [...document.querySelectorAll('.category-card')];
 const sortSelect = document.getElementById('sortSelect');
 const resultCount = document.getElementById('resultCount');
@@ -118,17 +119,30 @@ function updateSearchSuggestions(term) {
       paint(merged);
     }).catch(()=>{});
 }
+function parseLocalizedNumber(value){
+ const normalized=String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,\s]/g,'').trim();
+ if(!normalized)return null;
+ if(!/^\d+$/.test(normalized))return NaN;
+ const number=Number(normalized);return Number.isSafeInteger(number)?number:NaN;
+}
 function filterProducts() {
+  const feedback=document.getElementById('filterFeedback');
+  const minValue=parseLocalizedNumber(document.getElementById('minPrice')?.value),maxValue=parseLocalizedNumber(document.getElementById('maxPrice')?.value);
+  if(Number.isNaN(minValue)||Number.isNaN(maxValue)||(minValue!==null&&minValue<0)||(maxValue!==null&&maxValue<0)||(minValue!==null&&maxValue!==null&&minValue>maxValue)){
+   if(feedback)feedback.textContent='بازه قیمت معتبر نیست؛ حداقل باید کمتر یا مساوی حداکثر باشد.';
+   return;
+  }
+  if(feedback)feedback.textContent='';
   if(liveCatalogMode){clearTimeout(liveFetchTimer);liveCatalogOffset=0;liveCatalogLoadingMore=false;liveFetchTimer=setTimeout(fetchLiveCatalog,260);return}
   const term=normalizeSearch(searchInput.value),brand=normalizeSearch(document.getElementById('filterBrand')?.value),model=normalizeSearch(document.getElementById('filterModel')?.value),country=normalizeSearch(document.getElementById('filterCountry')?.value);
-  const min=Number(document.getElementById('minPrice')?.value)||0,max=Number(document.getElementById('maxPrice')?.value)||Infinity,stockMode=document.getElementById('stockFilter')?.value||'all';
+  const min=minValue??0,max=maxValue??Infinity,stockMode=document.getElementById('stockFilter')?.value||'all';
   updateSearchSuggestions(searchInput.value.trim());let visible=0;
   cards.forEach(card=>{
     const categoryMatch=selectedCategory==='همه'||card.dataset.category===selectedCategory;
-    const metadata=normalizeSearch([card.dataset.brand,card.dataset.model,card.dataset.country,card.dataset.sku].join(' '));
     const brandMatch=!brand||normalizeSearch(card.dataset.brand).includes(brand),modelMatch=!model||normalizeSearch(card.dataset.model).includes(model),countryMatch=!country||normalizeSearch(card.dataset.country).includes(country);
     const price=effectivePrice(card),priceMatch=price>=min&&price<=max;
-    const stock=Number(card.dataset.stock),stockMatch=stockMode==='all'||(stockMode==='available'?(Number.isFinite(stock)&&stock>0):stockMode==='unavailable'?(Number.isFinite(stock)&&stock<=0):true);
+    const stock=card.dataset.stock==null||card.dataset.stock===''?null:Number(card.dataset.stock);
+    const stockMatch=stockMode==='all'||(stockMode==='available'&&Number.isFinite(stock)&&stock>0)||(stockMode==='unavailable'&&Number.isFinite(stock)&&stock<=0);
     card.hidden=!(categoryMatch&&matchesSearch(card,term)&&brandMatch&&modelMatch&&countryMatch&&priceMatch&&stockMatch);
     if(!card.hidden)visible++;
   });
@@ -151,17 +165,30 @@ if(loadMoreButton)loadMoreButton.addEventListener('click',()=>{
 });
 sortSelect.addEventListener('change', () => {
   if(liveCatalogMode){filterProducts();return}
-  const grid = document.getElementById('productGrid');
-  const sorted = [...cards].sort((a, b) => {
-    if (sortSelect.value === 'low') return Number(a.dataset.price) - Number(b.dataset.price);
-    if (sortSelect.value === 'high') return Number(b.dataset.price) - Number(a.dataset.price);
-    if (sortSelect.value === 'name') return a.dataset.name.localeCompare(b.dataset.name, 'fa');
-    return cards.indexOf(a) - cards.indexOf(b);
+  const grid=document.getElementById('productGrid');
+  const rating=card=>{const value=card.querySelector('.rating span')?.textContent?.match(/[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?/)?.[0];return Number(value?.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫,]/g,'.'))||0};
+  const sorted=[...cards].sort((a,b)=>{
+    if(sortSelect.value==='low')return effectivePrice(a)-effectivePrice(b);
+    if(sortSelect.value==='high')return effectivePrice(b)-effectivePrice(a);
+    if(sortSelect.value==='name')return a.dataset.name.localeCompare(b.dataset.name,'fa');
+    if(sortSelect.value==='popular')return rating(b)-rating(a);
+    if(sortSelect.value==='newest')return (Number(b.dataset.createdAt)||originalCardOrder.get(b)||0)-(Number(a.dataset.createdAt)||originalCardOrder.get(a)||0);
+    return (originalCardOrder.get(a)??0)-(originalCardOrder.get(b)??0);
   });
-  sorted.forEach(card => grid.appendChild(card));
+  sorted.forEach(card=>grid.appendChild(card));
 });
 cards.forEach(card=>{attachVariantPicker(card);const button=card.querySelector('.add-button');if(button)button.addEventListener('click',()=>addCardToCart(card,button))});
-['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('input',filterProducts));
+['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>{const el=document.getElementById(id);el?.addEventListener('input',filterProducts);el?.addEventListener('change',filterProducts)});
+document.getElementById('resetFilters')?.addEventListener('click',()=>{
+ searchInput.value='';
+ ['filterBrand','filterModel','filterCountry','minPrice','maxPrice'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+ const stock=document.getElementById('stockFilter');if(stock)stock.value='all';
+ sortSelect.value='default';selectedCategory='همه';selectedCategoryId='';
+ categoryButtons.forEach(item=>{item.classList.toggle('active',item.dataset.category==='همه')});
+ const grid=document.getElementById('productGrid');
+ if(!liveCatalogMode){[...cards].sort((a,b)=>(originalCardOrder.get(a)??0)-(originalCardOrder.get(b)??0)).forEach(card=>grid.appendChild(card))}
+ filterProducts();
+});
 function updateCart() {
   for(const [key,item] of Object.entries(cart))if(!item||!Number.isSafeInteger(item.quantity)||item.quantity<=0)delete cart[key];
   try{localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(cart));}catch(_error){showToast('ذخیره سبد خرید در این مرورگر ممکن نشد.');}
@@ -540,7 +567,7 @@ async function fetchLiveCatalog(){
   const html=items.map(renderLiveProduct).join('');
   if(liveCatalogOffset===0)grid.innerHTML=html;else grid.insertAdjacentHTML('beforeend',html);
   const previousCount=liveCatalogOffset===0?0:grid.querySelectorAll('.product-card').length-items.length;
-  cards=[...grid.querySelectorAll('.product-card')];liveCatalogLoaded=true;
+  cards=[...grid.querySelectorAll('.product-card')];cards.forEach((card,index)=>{if(!originalCardOrder.has(card))originalCardOrder.set(card,index)});liveCatalogLoaded=true;
   liveCatalogTotal=Number(data.total||0);liveCatalogOffset=Number(data.offset||0)+items.length;
   const moreButton=document.getElementById('loadMoreProducts'),paginationStatus=document.getElementById('paginationStatus');
   if(moreButton){moreButton.hidden=liveCatalogOffset>=liveCatalogTotal||items.length===0;moreButton.disabled=false}
