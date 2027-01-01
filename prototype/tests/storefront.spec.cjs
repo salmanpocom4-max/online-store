@@ -45,4 +45,15 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     const critical = results.violations.filter(item => item.impact === 'critical');
     expect(critical, critical.map(item => item.id + ': ' + item.help).join('\n')).toHaveLength(0);
   });
+
+  test('پیمایش صفحه با صفحه‌کلید و اعلام تغییر نتایج دسترس‌پذیر است', async ({ page }) => {
+    await page.goto('/');
+    const skipLink = page.locator('.skip-link');
+    await expect(skipLink).toHaveAttribute('href', '#main-content');
+    await expect(page.locator('#main-content')).toHaveAttribute('tabindex', '-1');
+    await expect(page.locator('h1')).toContainText('یاران سلام');
+    await expect(page.locator('#resultCount')).toHaveAttribute('aria-live', 'polite');
+    await expect(page.locator('#toast')).toHaveAttribute('role', 'status');
+  });
+
 });
