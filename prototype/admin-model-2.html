@@ -102,8 +102,8 @@
 <section class="panel"><h2>فهرست محصولات</h2><div class="two" style="margin-bottom:12px"><label class="field"><span>جست‌وجوی محصول</span><input id="productSearch" type="search" placeholder="نام محصول را بنویس..."></label><label class="field"><span>فیلتر دسته‌بندی</span><select id="categoryFilter"><option value="">همه دسته‌بندی‌ها</option></select></label></div><div class="table-wrap"><table><thead><tr><th>نام محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>عملیات</th></tr></thead><tbody id="productRows"></tbody></table><div class="empty" id="empty">هنوز محصولی ثبت نکرده‌ای.</div></div><p class="hint">برای ویرایش هر کالا، دکمه «ویرایش» را بزن. حذف کالا فقط از همین فهرست آزمایشی انجام می‌شود.</p></section>
 <section class="panel"><h2 id="formTitle">افزودن محصول جدید</h2><form id="productForm">
 <label class="field"><span>نام محصول</span><input id="name" required maxlength="80" placeholder="مثلاً هدفون بی‌سیم"></label>
-<label class="field"><span>دسته‌بندی</span><select id="category"></select></label><div class="two"><label class="field"><span>ساخت دسته‌بندی جدید</span><input id="newCategory" maxlength="40" placeholder="مثلاً لوازم خودرو"></label><div class="field"><span> </span><button class="secondary" type="button" id="addCategoryButton">افزودن دسته‌بندی</button></div></div><div class="notice" id="categoryNotice" role="status"></div>
-<div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" required value="1"></label></div>
+<label class="field"><span>دسته‌بندی</span><select id="category" required></select></label><div class="two"><label class="field"><span>ساخت دسته‌بندی جدید</span><input id="newCategory" maxlength="40" placeholder="مثلاً لوازم خودرو"></label><div class="field"><span> </span><button class="secondary" type="button" id="addCategoryButton">افزودن دسته‌بندی</button></div></div><div class="notice" id="categoryNotice" role="status"></div>
+<div class="two"><label class="field"><span>قیمت (تومان)</span><input id="price" type="number" min="0" step="1" inputmode="numeric" required placeholder="1250000"></label><label class="field"><span>تعداد موجودی</span><input id="stock" type="number" min="0" step="1" inputmode="numeric" required value="1"></label></div>
 <section class="product-photo-card" aria-labelledby="productPhotoTitle">
  <div class="photo-card-heading"><div class="photo-heading-icon" aria-hidden="true">▧</div><div><h3 id="productPhotoTitle">تصویر محصول</h3><p>عکس واضح و باکیفیت، انتخاب محصول را برای مشتری آسان‌تر می‌کند.</p></div><span class="photo-optional">اختیاری</span></div>
  <label class="photo-drop" for="productPhoto">
@@ -187,7 +187,10 @@
 <script>
 const KEY='store_demo_products_v1', CATEGORY_KEY='store_demo_categories_v1', ORDER_KEY='store_demo_orders_v1';
 const defaultCategories=['دیجیتال','خانه و آشپزخانه','پوشاک و اکسسوری','ابزار','زیبایی و سلامت','سایر'];
-let products=JSON.parse(localStorage.getItem(KEY)||'[]'), categories=JSON.parse(localStorage.getItem(CATEGORY_KEY)||'null')||defaultCategories, orders=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]'), editing=null;
+function readStored(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)||'null');return value===null?fallback:value}catch{return fallback}}
+let products=readStored(KEY,[]), categories=readStored(CATEGORY_KEY,defaultCategories), orders=readStored(ORDER_KEY,[]), editing=null;
+if(!Array.isArray(products))products=[];if(!Array.isArray(categories)||!categories.length)categories=[...defaultCategories];if(!Array.isArray(orders))orders=[];
+products=products.filter(p=>p&&typeof p==='object'&&p.id!==undefined&&typeof p.name==='string');
 categories=[...new Set([...categories,...products.map(p=>p.category).filter(Boolean)])];
 const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('fa-IR').format(n);
 function persist(){localStorage.setItem(KEY,JSON.stringify(products));render()}
@@ -270,11 +273,23 @@ function compressProductPhoto(file){return new Promise((resolve,reject)=>{if(!fi
 $('productPhoto').addEventListener('change',async()=>{const file=$('productPhoto').files&&$('productPhoto').files[0];if(!file)return;$('notice').textContent='در حال آماده‌سازی تصویر…';try{showProductPhoto(await compressProductPhoto(file));$('notice').textContent='تصویر آماده است؛ با زدن «ثبت محصول» همراه محصول ذخیره می‌شود.'}catch(err){clearProductPhoto();$('notice').textContent=err.message||'آماده‌سازی تصویر انجام نشد.'}});
 $('removeProductPhoto').addEventListener('click',clearProductPhoto);
 $('productForm').addEventListener('submit',e=>{
- e.preventDefault();const previous=editing?products.find(p=>p.id===editing):null;
- const item={id:editing||Date.now(),name:$('name').value.trim(),category:$('category').value,price:Number($('price').value),stock:Number($('stock').value),image:selectedProductPhoto||(previous&&previous.image)||''};
- if(!item.name||item.price<0||item.stock<0)return;const priorProducts=products;
- if(editing){products=products.map(p=>p.id===editing?item:p);$('notice').textContent='محصول ویرایش شد.'}else{products.push(item);$('notice').textContent='محصول همراه تصویر به فهرست آزمایشی اضافه شد.'}
- try{persist();editing=null;$('productForm').reset();clearProductPhoto();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true}catch(err){products=priorProducts;$('notice').textContent='ذخیره انجام نشد؛ فضای ذخیره‌سازی مرورگر کافی نیست. عکس کوچک‌تری انتخاب کن.'}
+ e.preventDefault();
+ const name=$('name').value.trim(),category=$('category').value,priceText=$('price').value,stockText=$('stock').value;
+ const price=Number(priceText),stock=Number(stockText);
+ if(!name){$('notice').textContent='نام محصول را وارد کن.';$('name').focus();return}
+ if(!category){$('notice').textContent='ابتدا یک دسته‌بندی انتخاب کن.';$('category').focus();return}
+ if(priceText===''||!Number.isSafeInteger(price)||price<0){$('notice').textContent='قیمت را به تومان و به‌صورت عدد صحیحِ صفر یا بیشتر وارد کن.';$('price').focus();return}
+ if(stockText===''||!Number.isSafeInteger(stock)||stock<0){$('notice').textContent='موجودی باید یک عدد صحیحِ صفر یا بیشتر باشد.';$('stock').focus();return}
+ const previous=editing?products.find(p=>String(p.id)===String(editing)):null;
+ if(editing&&!previous){$('notice').textContent='محصول برای ویرایش پیدا نشد؛ فهرست را تازه‌سازی کن.';resetForm();return}
+ const item={id:editing||(Date.now()+Math.floor(Math.random()*1000)),name,category,price,stock,image:selectedProductPhoto||(previous&&previous.image)||''};
+ const priorProducts=products.slice();
+ if(editing)products=products.map(p=>String(p.id)===String(editing)?item:p);else products.push(item);
+ try{
+  localStorage.setItem(KEY,JSON.stringify(products));render();
+  $('notice').textContent=editing?'تغییرات محصول با موفقیت ذخیره شد.':'محصول با موفقیت به فهرست آزمایشی اضافه شد.';
+  editing=null;$('productForm').reset();clearProductPhoto();$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ثبت محصول';$('cancelButton').hidden=true;
+ }catch(err){products=priorProducts;$('notice').textContent='ذخیره انجام نشد؛ فضای ذخیره‌سازی مرورگر کافی نیست. عکس کوچک‌تری انتخاب کن یا حجم عکس را کاهش بده.'}
 });
 $('productRows').addEventListener('click',e=>{
  const edit=e.target.dataset.edit,del=e.target.dataset.delete;
