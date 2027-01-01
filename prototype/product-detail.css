@@ -167,3 +167,15 @@ body{background:#f5f7f5;color:#202a33}
  .pd-main-image img,.pd-thumbs button,.pd-related a,.pd-add{transition:none!important}
  .pd-main-image img:hover{transform:none}
 }
+
+
+/* Mobile quick purchase bar */
+.pd-mobile-buy{display:none}
+@media(max-width:720px){
+ body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+ .pd-mobile-buy{position:fixed;z-index:40;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e1e9e3;box-shadow:0 -8px 26px #173f3214}
+ .pd-mobile-buy[hidden]{display:none}
+ .pd-mobile-buy strong{font-size:13px;color:#176247;white-space:nowrap}
+ .pd-mobile-buy button{flex:1;min-height:44px;border:0;border-radius:10px;background:#176247;color:#fff;font:inherit;font-size:12px;font-weight:700}
+ .pd-mobile-buy button:disabled{opacity:.55}
+}
