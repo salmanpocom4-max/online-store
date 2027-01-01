@@ -57,6 +57,44 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
   });
 
 
+
+  test('فیلتر قیمت با ارقام فارسی، مرتب‌سازی محبوبیت و پاک‌کردن فیلترها', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#minPrice').fill('۹۰۰۰۰۰');
+    await page.locator('#maxPrice').fill('۱۳۰۰۰۰۰');
+    await expect(page.locator('#resultCount')).toContainText('۱ محصول');
+    await expect(page.locator('#productGrid .product-card:visible h3')).toHaveText('هدفون بی‌سیم');
+
+    await page.locator('#resetFilters').click();
+    await expect(page.locator('#resultCount')).toContainText('۶ محصول');
+    await expect(page.locator('#minPrice')).toHaveValue('');
+
+    await page.locator('#sortSelect').selectOption('popular');
+    await expect(page.locator('#productGrid .product-card').first().locator('h3')).toHaveText('کوله‌پشتی روزمره');
+  });
+
+  test('بازه قیمت نامعتبر پیام روشن می‌دهد و نتایج قبلی را خراب نمی‌کند', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#minPrice').fill('۹۰۰۰۰۰');
+    await page.locator('#maxPrice').fill('۵۰۰۰۰۰');
+    await expect(page.locator('#filterFeedback')).toContainText('بازه قیمت معتبر نیست');
+    await expect(page.locator('#resultCount')).toContainText('۶ محصول');
+    await page.locator('#resetFilters').click();
+    await expect(page.locator('#filterFeedback')).toBeEmpty();
+  });
+
+  test('فیلترهای کاتالوگ در موبایل قابل استفاده‌اند و اسکرول افقی نمی‌سازند', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('#resetFilters')).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth
+    }));
+    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+  });
+
+
   test('صفحه محصول: تنوع، قیمت، موجودی و سبد خرید به‌درستی کار می‌کنند', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('store_api_base_url', location.origin));
     await page.route('**/api/products/123/detail', route => route.fulfill({
