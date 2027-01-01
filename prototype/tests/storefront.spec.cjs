@@ -10,6 +10,26 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     await expect(page.locator('#searchInput')).toBeVisible();
   });
 
+  test('سبد خرید تعداد و جمع هر کالا را نشان می‌دهد و سفارش نمونه را نمی‌پذیرد', async ({ page }) => {
+    await page.goto('/');
+    const checkout = page.locator('#checkoutButton');
+    await expect(checkout).toBeDisabled();
+    await page.locator('.add-button').first().click();
+    await page.locator('#cartButton').click();
+    await expect(page.locator('#cartDrawer')).toHaveAttribute('aria-hidden', 'false');
+    await expect(page.locator('#cartDrawer')).toHaveAttribute('role', 'dialog');
+    await expect(checkout).toBeEnabled();
+    await expect(page.locator('#cartItems')).toContainText('۱٬۲۵۰٬۰۰۰ تومان برای هر عدد');
+    await expect(page.locator('#cartItems')).toContainText('جمع این کالا: ۱٬۲۵۰٬۰۰۰ تومان');
+    await page.locator('#cartItems [data-action="plus"]').click();
+    await expect(page.locator('#cartItems')).toContainText('جمع این کالا: ۲٬۵۰۰٬۰۰۰ تومان');
+    await checkout.click();
+    await expect(page.locator('#toast')).toContainText('نمونه پیش‌نمایش');
+    await expect(page.locator('#customerModal')).toBeHidden();
+    await page.locator('#closeCart').click();
+    await expect(page.locator('#cartDrawer')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   test('صفحه اصلی در موبایل اسکرول افقی ناخواسته ندارد', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
