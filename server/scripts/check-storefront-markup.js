@@ -1,0 +1,44 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const read = (file) => fs.readFileSync(file, 'utf8');
+const home = read('prototype/index.html');
+const product = read('prototype/product.html');
+const productScript = read('prototype/product-detail.js');
+const homeCss = read('prototype/style.css') + '\n' + read('prototype/storefront-enhancements.css');
+const productCss = read('prototype/product-detail.css');
+
+assert.match(home, /<html lang="fa" dir="rtl">/, 'Storefront must be Persian and RTL');
+assert.match(home, /<title>یاران سلام \| فروشگاه اینترنتی<\/title>/, 'Storefront title must use Yaran Salam branding');
+assert.match(home, /id="main-content"/, 'Storefront must expose a main-content landmark');
+assert.match(home, /class="skip-link"/, 'Storefront must provide a skip link');
+
+const productImages = [...home.matchAll(/<img class="product-art"[^>]*>/g)].map(([tag]) => tag);
+assert.equal(productImages.length, 6, 'Expected six sample product images');
+for (const [index, tag] of productImages.entries()) {
+  assert.match(tag, /\balt="[^"]+"/, 'Product image ' + (index + 1) + ' needs alternative text');
+  assert.match(tag, /\bwidth="\d+"/, 'Product image ' + (index + 1) + ' needs width');
+  assert.match(tag, /\bheight="\d+"/, 'Product image ' + (index + 1) + ' needs height');
+  assert.match(tag, /\bsrc="https:\/\//, 'Product image ' + (index + 1) + ' must use HTTPS');
+}
+const heroImages = [...home.matchAll(/<img class="promo-art"[^>]*>/g)].map(([tag]) => tag);
+assert.equal(heroImages.length, 3, 'Expected three promotional banner images');
+for (const [index, tag] of heroImages.entries()) {
+  assert.match(tag, /\balt="[^"]+"/, 'Banner image ' + (index + 1) + ' needs alternative text');
+  assert.match(tag, /\bwidth="\d+"/, 'Banner image ' + (index + 1) + ' needs width');
+  assert.match(tag, /\bheight="\d+"/, 'Banner image ' + (index + 1) + ' needs height');
+}
+const categories = [...home.matchAll(/<button class="category-card[^"]*"[^>]*>[\s\S]*?<\/button>/g)].map(([card]) => card);
+assert.equal(categories.length, 6, 'Expected six category cards');
+assert.ok(categories.every((card) => card.includes('<svg')), 'Every category card must use a consistent SVG icon');
+
+assert.match(product, /<title>جزئیات محصول \| یاران سلام<\/title>/, 'Product page must use Yaran Salam branding');
+assert.match(product, /class="pd-skip-link"/, 'Product page must provide a skip link');
+assert.match(product, /id="main-content"/, 'Product page must expose a main-content landmark');
+assert.match(productScript, /\| یاران سلام/, 'Dynamic product title must use Yaran Salam branding');
+assert.match(homeCss, /:focus-visible/, 'Storefront must provide visible keyboard focus');
+assert.match(productCss, /:focus-visible/, 'Product page must provide visible keyboard focus');
+
+console.log('Storefront markup checks passed: Persian RTL, branding, image metadata, category icons and keyboard focus.');
