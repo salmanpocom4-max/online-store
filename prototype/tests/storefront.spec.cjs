@@ -78,9 +78,10 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
     await page.locator('#minPrice').fill('۹۰۰۰۰۰');
     await page.locator('#maxPrice').fill('۵۰۰۰۰۰');
     await expect(page.locator('#filterFeedback')).toContainText('بازه قیمت معتبر نیست');
-    await expect(page.locator('#resultCount')).toContainText('۶ محصول');
+    await expect(page.locator('#resultCount')).toContainText('۳ محصول');
     await page.locator('#resetFilters').click();
     await expect(page.locator('#filterFeedback')).toBeEmpty();
+    await expect(page.locator('#resultCount')).toContainText('۶ محصول');
   });
 
   test('فیلترهای کاتالوگ در موبایل قابل استفاده‌اند و اسکرول افقی نمی‌سازند', async ({ page }) => {
