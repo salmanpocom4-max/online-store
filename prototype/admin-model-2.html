@@ -266,12 +266,12 @@ $('managedCategoryRows').addEventListener('click',e=>{
   $('managedCategoryNotice').textContent='دسته‌بندی حذف شد.';
  }
 });
-let selectedProductPhoto='';
-function clearProductPhoto(){selectedProductPhoto='';$('productPhoto').value='';$('productPhotoPreviewWrap').hidden=true;$('productPhotoPreview').removeAttribute('src')}
-function showProductPhoto(data){selectedProductPhoto=data||'';if(data){$('productPhotoPreview').src=data;$('productPhotoPreviewWrap').hidden=false}else{$('productPhotoPreviewWrap').hidden=true;$('productPhotoPreview').removeAttribute('src')}}
+let selectedProductPhoto='', removeExistingProductPhoto=false;
+function clearProductPhoto(markForRemoval=false){selectedProductPhoto='';if(markForRemoval&&editing)removeExistingProductPhoto=true;else if(!markForRemoval)removeExistingProductPhoto=false;$('productPhoto').value='';$('productPhotoPreviewWrap').hidden=true;$('productPhotoPreview').removeAttribute('src')}
+function showProductPhoto(data){selectedProductPhoto=data||'';removeExistingProductPhoto=false;if(data){$('productPhotoPreview').src=data;$('productPhotoPreviewWrap').hidden=false}else{$('productPhotoPreviewWrap').hidden=true;$('productPhotoPreview').removeAttribute('src')}}
 function compressProductPhoto(file){return new Promise((resolve,reject)=>{if(!file.type.match(/^image\/(jpeg|png|webp)$/)){reject(new Error('فقط تصویر JPG، PNG یا WebP پذیرفته می‌شود.'));return}if(file.size>8*1024*1024){reject(new Error('حجم عکس بیشتر از ۸ مگابایت است.'));return}const reader=new FileReader();reader.onerror=()=>reject(new Error('خواندن عکس انجام نشد.'));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('فایل تصویر قابل خواندن نیست.'));img.onload=()=>{const scale=Math.min(1,1000/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);let data=canvas.toDataURL('image/webp',0.78);if(data.length>900000)data=canvas.toDataURL('image/jpeg',0.68);if(data.length>1400000){reject(new Error('حجم عکس پس از فشرده‌سازی هنوز زیاد است؛ عکس کوچک‌تری انتخاب کن.'));return}resolve(data)};img.src=reader.result};reader.readAsDataURL(file)})}
 $('productPhoto').addEventListener('change',async()=>{const file=$('productPhoto').files&&$('productPhoto').files[0];if(!file)return;$('notice').textContent='در حال آماده‌سازی تصویر…';try{showProductPhoto(await compressProductPhoto(file));$('notice').textContent='تصویر آماده است؛ با زدن «ثبت محصول» همراه محصول ذخیره می‌شود.'}catch(err){clearProductPhoto();$('notice').textContent=err.message||'آماده‌سازی تصویر انجام نشد.'}});
-$('removeProductPhoto').addEventListener('click',clearProductPhoto);
+$('removeProductPhoto').addEventListener('click',()=>clearProductPhoto(true));
 $('productForm').addEventListener('submit',e=>{
  e.preventDefault();
  const name=$('name').value.trim(),category=$('category').value,priceText=$('price').value,stockText=$('stock').value;
@@ -282,7 +282,7 @@ $('productForm').addEventListener('submit',e=>{
  if(stockText===''||!Number.isSafeInteger(stock)||stock<0){$('notice').textContent='موجودی باید یک عدد صحیحِ صفر یا بیشتر باشد.';$('stock').focus();return}
  const previous=editing?products.find(p=>String(p.id)===String(editing)):null;
  if(editing&&!previous){$('notice').textContent='محصول برای ویرایش پیدا نشد؛ فهرست را تازه‌سازی کن.';resetForm();return}
- const item={id:editing||(Date.now()+Math.floor(Math.random()*1000)),name,category,price,stock,image:selectedProductPhoto||(previous&&previous.image)||''};
+ const item={id:editing||(Date.now()+Math.floor(Math.random()*1000)),name,category,price,stock,image:selectedProductPhoto||(removeExistingProductPhoto?'':((previous&&previous.image)||''))};
  const priorProducts=products.slice();
  if(editing)products=products.map(p=>String(p.id)===String(editing)?item:p);else products.push(item);
  try{
