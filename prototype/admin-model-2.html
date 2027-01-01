@@ -123,7 +123,7 @@
 <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
 <h2>ورود گروهی از Excel</h2>
 <label class="field"><span>فایل Excel یا CSV را انتخاب کن</span><input id="excelFile" type="file" accept=".xlsx,.xls,.csv"></label>
-<div class="actions"><button class="secondary" type="button" id="importButton">افزودن محصولات فایل</button><button class="secondary" type="button" id="templateButton">دریافت فایل نمونه</button></div>
+<div class="actions"><button class="secondary" type="button" id="importButton">افزودن محصولات فایل</button><button class="secondary" type="button" id="templateButton">دریافت فایل نمونه</button><button class="secondary" type="button" id="exportProductsButton">دریافت خروجی محصولات</button></div>
 <div class="notice" id="importNotice" role="status"></div>
 <p class="hint">ستون‌های فایل باید شامل «نام محصول»، «دسته‌بندی»، «قیمت» و «موجودی» باشند. ورود گروهی در این نسخه فقط روی همین مرورگر انجام می‌شود.</p></section>
 </div>
@@ -310,6 +310,17 @@ function loadSheetLibrary(){
 function normalizeHeader(v){
  return String(v||'').trim().toLowerCase().replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\s_]+/g,'');
 }
+$('exportProductsButton').addEventListener('click',()=>{
+ if(!products.length){$('importNotice').textContent='هنوز محصولی برای دریافت خروجی وجود ندارد.';return}
+ const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+ const rows=[['نام محصول','دسته‌بندی','قیمت','موجودی'],...products.map(p=>[p.name,p.category,p.price,p.stock])];
+ const csv='\\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\\r\\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='محصولات-یاران-سلام.csv';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('importNotice').textContent=money(products.length)+' محصول در فایل خروجی آماده شد.';
+});
 $('templateButton').addEventListener('click',()=>{
  const csv='نام محصول,دسته‌بندی,قیمت,موجودی\nنمونه کالا,سایر,250000,5\n';
  const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});
