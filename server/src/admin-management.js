@@ -129,9 +129,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       }
       if (body.password !== undefined) {
         values.push(await bcrypt.hash(body.password, 12));
-        assignments.push('password_hash=$' + values.length);
-        assignments.push('token_version=token_version+1');
-      }
+        assignments.push('password_hash=
       if (!assignments.length) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'تغییری برای ذخیره وجود ندارد.' });
@@ -313,7 +311,8 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
   });
 
   return router;
-}; + values.length);
+};
+ + values.length);
         assignments.push('token_version=token_version+1');
       }
       if (!assignments.length) {
@@ -331,7 +330,7 @@ module.exports = function createAdminManagementRouter({ pool, requireAdmin, allo
       const action = body.password !== undefined && keys.length === 1 ? 'admin.password_change' : 'admin.update';
       await writeAudit(client, req, action, targetId, before, after);
       await client.query('COMMIT');
-      res.json({ item: after, message: body.password !== undefined ? 'رمز عبور تغییر کرد و نشست‌های قبلی این حساب باطل شدند؛ برای ادامه باید دوباره وارد شوید.' : 'اطلاعات حساب ذخیره شد. تغییر نقش یا غیرفعال‌سازی در درخواست بعدی اعمال می‌شود.' });
+      res.json({ item: after, message: 'اطلاعات حساب ذخیره شد. تغییر نقش یا غیرفعال‌سازی در درخواست بعدی اعمال می‌شود.' });
     } catch (error) {
       await client.query('ROLLBACK');
       if (error.code === '23505') return res.status(409).json({ error: 'این شماره موبایل قبلاً ثبت شده است.' });
