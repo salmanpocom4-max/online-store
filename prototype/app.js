@@ -182,7 +182,7 @@ sortSelect.addEventListener('change', () => {
   });
   sorted.forEach(card => grid.appendChild(card));
 });
-cards.forEach(card=>{attachVariantPicker(card);const button=card.querySelector('.add-button');if(button)button.addEventListener('click',()=>addCardToCart(card,button))});
+cards.forEach(card=>{if(card.dataset.localBound==='1')return;card.dataset.localBound='1';attachVariantPicker(card);const button=card.querySelector('.add-button');if(button)button.addEventListener('click',()=>addCardToCart(card,button))});
 ['filterBrand','filterModel','filterCountry','minPrice','maxPrice','stockFilter'].forEach(id=>document.getElementById(id)?.addEventListener('input',filterProducts));
 function updateCart() {
   for(const [key,item] of Object.entries(cart))if(!item||!Number.isSafeInteger(item.quantity)||item.quantity<=0)delete cart[key];
