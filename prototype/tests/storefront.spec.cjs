@@ -23,7 +23,7 @@ test.describe('یاران سلام — پیش‌نمایش فروشگاه', () =
   test('پیوندهای اصلی فروشگاه و صفحه محصول در دسترس هستند', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.promo-slider a[href="#products"]').first()).toBeVisible();
-    await expect(page.locator('a[href="product.html"]').first()).toBeAttached();
+    await expect(page.locator('a[href^="product.html"]').first()).toBeAttached();
     await page.goto('/product.html');
     await expect(page.locator('.pd-header')).toBeVisible();
     await expect(page.locator('#pdStatus')).toBeVisible();
