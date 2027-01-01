@@ -54,6 +54,8 @@ jobs:
         run: node server/scripts/check-basalam-image-matching.js
       - name: Check Basalam multiple product images
         run: node server/scripts/check-basalam-multiple-images.js
+      - name: Check bulk product import UI and price markup
+        run: node server/scripts/check-bulk-import-ui.js
       - name: Check AI product suggestion validation in isolation
         run: node server/scripts/check-product-ai.js
       - name: Check storefront JavaScript
