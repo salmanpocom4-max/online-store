@@ -16,6 +16,15 @@ assert.match(home, /<title>یاران سلام \| فروشگاه اینترنت�
 assert.match(home, /id="main-content"/, 'Storefront must expose a main-content landmark');
 assert.match(home, /class="skip-link"/, 'Storefront must provide a skip link');
 
+assert.match(homeCss, /--accent:#174f3d/, 'Storefront must use the Yaran Salam evergreen accent');
+assert.match(homeCss, /\.promo-slider\{[^}]*border-radius:22px/, 'Desktop hero must use the premium banner treatment');
+assert.match(homeCss, /\.search-box:focus-within/, 'Search must expose a visible keyboard focus state');
+assert.match(homeCss, /\.product-card:hover/, 'Product cards must provide restrained hover feedback');
+assert.match(homeCss, /\.product-art\{width:100%;height:100%;display:block;object-fit:cover/, 'Product imagery must use consistent cover cropping');
+assert.match(homeCss, /@media\(max-width:420px\)[\s\S]*?\.product-grid,\.showcase-products\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'Small phones must retain a two-column product grid');
+assert.match(homeCss, /@media\(prefers-reduced-motion:reduce\)/, 'Storefront must respect reduced-motion preferences');
+
+
 const productImages = [...home.matchAll(/<img class="product-art"[^>]*>/g)].map(([tag]) => tag);
 assert.equal(productImages.length, 6, 'Expected six sample product images');
 for (const [index, tag] of productImages.entries()) {
