@@ -37,6 +37,10 @@ assert.ok(categories.every((card) => card.includes('<svg')), 'Every category car
 assert.match(product, /<title>جزئیات محصول \| یاران سلام<\/title>/, 'Product page must use Yaran Salam branding');
 assert.match(product, /class="pd-skip-link"/, 'Product page must provide a skip link');
 assert.match(product, /id="main-content"/, 'Product page must expose a main-content landmark');
+assert.match(product, /id="compatibilitySection" hidden/, 'Product page must include a hidden-until-needed motorcycle compatibility section');
+assert.match(product, /id="compatibilityList" class="pd-chips"/, 'Product page must provide a compatibility list container');
+assert.match(productScript, /const compatibility=\(data\.compatibility\|\|\[\]\)/, 'Product compatibility must be rendered from the detail API');
+assert.match(productScript, /compatibilitySection'\)\.hidden=!compatibility\.length/, 'Empty compatibility data must stay hidden');
 assert.match(product, /role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر محصول"/, 'Product image lightbox must expose accessible dialog semantics');
 assert.match(productScript, /lightboxReturnFocus/, 'Product image lightbox must restore focus after closing');
 assert.match(productScript, /if\(e\.key==='Tab'\)/, 'Product image lightbox must contain keyboard focus');
